@@ -100,7 +100,7 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
 - Notes:
   - 2026-12-20 done: ran on a sample `slugify` step in a throwaway repo; returned `STATUS: DONE` with 6 passing tests and 3 assumptions (lowest confidence 0.7: non-ASCII letters become hyphens); git state and plan file untouched.
 
-### [ ] S3. Agent `reviewer`
+### [x] S3. Agent `reviewer`
 
 - Value: the quality gate. Without it the loop is just "let the agent write code".
 - Build `plugins/fa/agents/reviewer.md`:
@@ -117,6 +117,8 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
   - it returns `FIX` on a diff with a planted bug, and `PASS` on a clean one
   - it flags a new dependency that the developer added without reporting it
   - it flags a planted SQL injection, and new logic that has no test
+- Notes:
+  - 2026-12-20 done: 4 fixture diffs on the sample slugify repo. Clean → PASS, no findings. Planted bug (`strip` → `lstrip`) → FIX, Critical. Unreported `unidecode` dependency → FIX, Important (plus missing tests). f-string/concatenated SQL with no tests → FIX, 2 Critical + 1 Important. Fixtures are throwaway; S9 turns them into eval suites.
 
 ### [ ] S4. Orchestrator `run-plan` (one step)
 
