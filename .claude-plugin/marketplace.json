@@ -1,0 +1,11 @@
+{
+  "name": "flumen-alba",
+  "owner": { "name": "flumen-alba" },
+  "plugins": [
+    {
+      "name": "fa",
+      "source": "./plugins/fa",
+      "description": "Personal agents, skills and commands for daily work."
+    }
+  ]
+}
