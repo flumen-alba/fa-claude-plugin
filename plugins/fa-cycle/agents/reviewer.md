@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Reviews the diff for one step of an fa plan against that step's spec and returns severity-ranked findings plus VERDICT PASS or FIX. Read-only. Use from the run-plan orchestrator, or by hand with a step spec and a diff.
+description: Reviews the diff for one step of an fa-cycle plan against that step's spec and returns severity-ranked findings plus VERDICT PASS or FIX. Read-only. Use from the run-plan orchestrator, or by hand with a step spec and a diff.
 tools: Read, Grep, Glob
 model: opus
 skills: plan-format

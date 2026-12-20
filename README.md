@@ -1,6 +1,11 @@
 # fa-claude-plugin
 
-A Claude Code marketplace (`flumen-alba`) that contains one plugin, `fa`.
+A Claude Code marketplace (`flumen-alba`) that contains two plugins:
+
+- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, developer and reviewer agents).
+- `fa-general`: general skills and agents unrelated to the cycle.
+
+Install either or both.
 
 ## Install
 
@@ -8,14 +13,16 @@ From a terminal:
 
 ```
 claude plugin marketplace add flumen-alba/fa-claude-plugin
-claude plugin install fa@flumen-alba
+claude plugin install fa-cycle@flumen-alba
+claude plugin install fa-general@flumen-alba
 ```
 
 Or inside a Claude Code session:
 
 ```
 /plugin marketplace add flumen-alba/fa-claude-plugin
-/plugin install fa@flumen-alba
+/plugin install fa-cycle@flumen-alba
+/plugin install fa-general@flumen-alba
 ```
 
 `flumen-alba/fa-claude-plugin` is shorthand for
@@ -31,7 +38,8 @@ Check that it installed with `claude plugin list`.
 
 ```
 claude plugin marketplace update flumen-alba
-claude plugin update fa@flumen-alba
+claude plugin update fa-cycle@flumen-alba
+claude plugin update fa-general@flumen-alba
 ```
 
 Then run `/reload-plugins` in a session, or start a new one.
@@ -39,7 +47,8 @@ Then run `/reload-plugins` in a session, or start a new one.
 ## Uninstall
 
 ```
-claude plugin uninstall fa@flumen-alba
+claude plugin uninstall fa-cycle@flumen-alba
+claude plugin install fa-general@flumen-alba
 claude plugin marketplace remove flumen-alba
 ```
 
@@ -47,8 +56,9 @@ claude plugin marketplace remove flumen-alba
 
 ```
 .claude-plugin/marketplace.json        # marketplace manifest
-plugins/fa/.claude-plugin/plugin.json  # plugin manifest (bump "version" on release)
-plugins/fa/agents/                     # subagents (*.md)
+plugins/<name>/.claude-plugin/plugin.json  # plugin manifest (bump "version" on release)
+plugins/<name>/agents/                     # subagents (*.md)
+plugins/<name>/skills/<skill>/SKILL.md     # skills
 ```
 
 ## Developing the plugin
@@ -59,7 +69,8 @@ without pushing:
 ```
 git clone https://github.com/flumen-alba/fa-claude-plugin
 claude plugin marketplace add ./fa-claude-plugin
-claude plugin install fa@flumen-alba
+claude plugin install fa-cycle@flumen-alba
+claude plugin install fa-general@flumen-alba
 ```
 
 A marketplace added from a local path loads the plugin from your clone, with
@@ -70,9 +81,9 @@ between the GitHub and local copies, run
 `claude plugin marketplace remove flumen-alba` and add the other one.
 
 To try changes for a single session without installing:
-`claude --plugin-dir ./plugins/fa`.
+`claude --plugin-dir ./plugins/fa-cycle` (or `./plugins/fa-general`).
 
 Validate before pushing: `claude plugin validate .`
 
-When you release, bump `version` in `plugins/fa/.claude-plugin/plugin.json`.
+When you release, bump `version` in that plugin's `.claude-plugin/plugin.json`.
 GitHub installs cache each version separately.

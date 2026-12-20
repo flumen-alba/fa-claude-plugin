@@ -3,7 +3,7 @@
 - Date: 2026-12-20
 - Status: In progress
 - Source: [0001 — Agentic metaplan](0001-agentic-metaplan.md)
-- Plugin: `fa` (`plugins/fa/`)
+- Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: `claude plugin validate .` (from S9 on, plugin evals are added too)
 - Branch: one branch per phase. Phase 1 is built on `feat/phase-1-mvp`, and you merge it into `main` through a PR when S7 passes (K9).
 
@@ -15,7 +15,7 @@
   2. Within each group, the most valuable steps come first.
   3. Skills, agents and the orchestrator are mixed, not grouped by type.
 - Status markers: `[ ]` to do, `[~]` in progress, `[x]` done, `[!]` blocked.
-- Every step ends with: `claude plugin validate .` passes, `version` in `plugins/fa/.claude-plugin/plugin.json` is bumped, this plan's status is updated, and one commit.
+- Every step ends with: `claude plugin validate .` passes, `version` in `plugins/fa-cycle/.claude-plugin/plugin.json` is bumped, this plan's status is updated, and one commit.
 - This document follows the format defined in S1 (header, `Verify:` line, step IDs and markers), so later steps can test the loop on this plan. Each step's notes area is added when the loop first writes to it. Bring this header in line with S1 once S1 is done.
 
 ## Constraints (from 0001 §1)
@@ -66,12 +66,12 @@
 
 ## Phase 1 — MVP: one plan, built step by step with review
 
-Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is developed, its tests are run, it is reviewed and fixed, and it is committed. Decisions are handled safely.
+Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each step is developed, its tests are run, it is reviewed and fixed, and it is committed. Decisions are handled safely.
 
 ### [x] S1. Skill `plan-format`
 
 - Value: every other piece reads or writes the plan, so its format comes first.
-- Build `plugins/fa/skills/plan-format/SKILL.md`. It defines:
+- Build `plugins/fa-cycle/skills/plan-format/SKILL.md`. It defines:
   - the header: title, status, a `Verify:` line with the test command (it may chain linting, for example `npm test && npm run lint`), and an optional `Costly paths:` line, and an optional `Tests:` line. `Costly paths:` lists globs for public API or schema files, and the diff tripwires use it (K12). `Tests:` overrides the default kinds of tests (K14).
   - phases
   - step IDs (`S<n>`)
@@ -86,12 +86,12 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
 - Accept when: this document follows the format, and a step can be found and updated by its ID alone.
 - Notes:
   - 2026-12-20 from obra/superpowers `writing-plans`: `Files:`, `Interfaces:`, the sizing rule and the self-check come from there. Not taken for the MVP: its `Global Constraints` and `Review Focus` sections, TDD sub-steps inside each task, and a commit step written into each task (here the orchestrator commits, K10).
-  - 2026-12-20 done: built `plugins/fa/skills/plan-format/SKILL.md`; this plan follows it (20 steps, each with `Accept when:`).
+  - 2026-12-20 done: built `plugins/fa-cycle/skills/plan-format/SKILL.md`; this plan follows it (20 steps, each with `Accept when:`).
 
 ### [x] S2. Agent `developer`
 
 - Value: it does the actual work in the loop.
-- Build `plugins/fa/agents/developer.md`:
+- Build `plugins/fa-cycle/agents/developer.md`:
   - model `opus`; tools: Read, Edit, Write, Grep, Glob, Bash
   - builds exactly one step, including its tests, and runs them. The tests follow K14: the default, or the plan's `Tests:` line.
   - returns one fixed block, either `STATUS: DONE` (files changed, tests run with their results, and an `ASSUMPTIONS:` list of every decision it made without asking, which may be empty; see K12), `STATUS: DECISION_NEEDED` (the question, the options, its recommendation), or `STATUS: BLOCKED` (why it can't go on, such as missing access or a broken environment). See K2, K6 and K13.
@@ -103,7 +103,7 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
 ### [x] S3. Agent `reviewer`
 
 - Value: the quality gate. Without it the loop is just "let the agent write code".
-- Build `plugins/fa/agents/reviewer.md`:
+- Build `plugins/fa-cycle/agents/reviewer.md`:
   - model `opus`; tools Read, Grep and Glob only, with no Bash (K7)
   - input: the step's spec and the diff, passed in by the orchestrator. It may read the rest of the repo for context (K7).
   - output: findings, each with a severity (Critical, Important or Minor) and `file:line`, then a `VERDICT: PASS | FIX`
@@ -123,7 +123,7 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
 ### [x] S4. Orchestrator `run-plan` (one step)
 
 - Value: the first working loop, from start to finish.
-- Build the skill `plugins/fa/skills/run-plan/SKILL.md`, which runs in the main session (K1). For one step it:
+- Build the skill `plugins/fa-cycle/skills/run-plan/SKILL.md`, which runs in the main session (K1). For one step it:
   1. checks the work is on a feature branch, creating one if needed (K9)
   2. picks the first `[ ]` step and marks it `[~]`
   3. calls `developer`
@@ -136,12 +136,12 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
 - Accept when: a test plan with one step ends in one reviewed commit and the step marked `[x]`.
 - Notes:
   - 2026-12-20 resume check: a finished developer resumed via SendMessage recalled its regex and test names with no tool use, so K8 holds; the fresh-developer fallback stays in the skill.
-  - 2026-12-20 done: `/fa:run-plan` on a one-step `word_count` plan created `feat/plan` off `main`, verify passed, review PASS, one commit with the step `[x]`. The fix-round and `[!]` paths were not exercised; S7 should plant a failing step. Subagents launched in the background even when asked for foreground; harmless, the orchestrator waits.
+  - 2026-12-20 done: `/fa-cycle:run-plan` on a one-step `word_count` plan created `feat/plan` off `main`, verify passed, review PASS, one commit with the step `[x]`. The fix-round and `[!]` paths were not exercised; S7 should plant a failing step. Subagents launched in the background even when asked for foreground; harmless, the orchestrator waits.
 
 ### [x] S5. Skill `decision-policy` and the decision log
 
 - Value: carries out C1–C3. The loop can keep running without taking architectural risks.
-- Build `plugins/fa/skills/decision-policy/SKILL.md` with:
+- Build `plugins/fa-cycle/skills/decision-policy/SKILL.md` with:
   - the rule list that marks a decision as costly to reverse (K3)
   - how to classify a decision as C1, C2 or C3
   - how to ask the user (AskUserQuestion)
@@ -161,7 +161,7 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
   - a cheap naming decision is made automatically and logged
   - when the user rejects a decision caught after the fact, the developer undoes it before review
 - Notes:
-  - 2026-12-20 tripwires are `plugins/fa/skills/run-plan/tripwires.py`; script test flagged a lockfile, a migration and a `Costly paths:` file, and nothing on a clean tree.
+  - 2026-12-20 tripwires are `plugins/fa-cycle/skills/run-plan/tripwires.py`; script test flagged a lockfile, a migration and a `Costly paths:` file, and nothing on a clean tree.
   - 2026-12-20 done: run on a `regex`-dependency step. The developer asked first (C1, user chose built-in `re`), so the unreported-dependency path was covered by the script test, not live. A 0.7 underscore assumption went to the user (C3), was rejected, and the same developer undid it before review (1 round). Two cheap assumptions at ≥0.8 were logged as auto. Review PASS, one commit with `plan.decisions.md`.
   - Decisions file is named `<plan>.decisions.md`, not `decisions.md`, so several plans can share a folder.
 
@@ -184,7 +184,7 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
     - tokens and time for each step
     - how to review and merge the branch
   - leaves the branch local at the end. It never pushes and never opens a PR; you do that yourself (K11 guard).
-  - reloads the plugin when a committed step changed files under `plugins/fa/`, so the next step uses the new agents and skills. `/reload-plugins` is a built-in command, so if `run-plan` can't run it, it pauses and asks you to run it.
+  - reloads the plugin when a committed step changed files under `plugins/fa-cycle/`, so the next step uses the new agents and skills. `/reload-plugins` is a built-in command, so if `run-plan` can't run it, it pauses and asks you to run it.
 - Accept when:
   - stopping in the middle of a run and running again continues from the right step
   - a step that was resumed from a partial diff still ends in one reviewed commit
@@ -224,13 +224,13 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
 ### [ ] S10. Skill `review-rubric`
 
 - Value: makes reviews consistent and lets a second reviewer reuse them.
-- Move the severity definitions and the checklist out of `reviewer.md` into `plugins/fa/skills/review-rubric/SKILL.md`. Preload it with `skills:` in the agent's frontmatter.
+- Move the severity definitions and the checklist out of `reviewer.md` into `plugins/fa-cycle/skills/review-rubric/SKILL.md`. Preload it with `skills:` in the agent's frontmatter.
 - Accept when: `reviewer` gives the same verdicts on the S3 test diffs.
 
 ### [ ] S11. Agent `plan-refiner`
 
 - Value: most loop failures start with a vague step.
-- Build `plugins/fa/agents/plan-refiner.md`:
+- Build `plugins/fa-cycle/agents/plan-refiner.md`:
   - read-only
   - checks that a step is small, clear and has acceptance criteria
   - returns `READY`, `SPLIT` (with suggested smaller steps) or `UNCLEAR` (with questions)
@@ -242,13 +242,13 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
 - Value: K4 and K9 are enforced by code, not only by prompts.
 - Scope (K11): plugin agents ignore `hooks:` in their frontmatter, and the plugin is installed for every session. So:
   - **Run guards go in the `run-plan` skill's frontmatter.** A `PreToolUse` hook on Bash blocks `git push`, force operations and commits to `main`. Skill hooks are active only in the session running `run-plan`, so orchestrators running in parallel in other projects don't affect each other.
-  - **The test check goes in `plugins/fa/hooks/hooks.json`.** A `SubagentStop` hook with matcher `^fa:developer$` runs the verify command and blocks the stop if the tests fail. It uses `stop_hook_active` to avoid looping forever. It never fires for any other subagent.
+  - **The test check goes in `plugins/fa-cycle/hooks/hooks.json`.** A `SubagentStop` hook with matcher `^fa-cycle:developer$` runs the verify command and blocks the stop if the tests fail. It uses `stop_hook_active` to avoid looping forever. It never fires for any other subagent.
 - First, check whether skill-frontmatter hooks also fire for tool calls made inside subagents. If they don't, the guards move to `hooks.json` and match on `agent_type`.
 - Accept when:
   - a planted failing test stops the developer from finishing
   - `git push` is refused during a run
   - `git push` works normally in a session that isn't running `run-plan`
-  - finishing a non-`fa` subagent triggers nothing
+  - finishing a non-`fa-cycle` subagent triggers nothing
 
 ### [ ] S13. Skill `verify` (per project) plus lint and format
 
@@ -260,40 +260,40 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
 ### [ ] S14. Agent `security-reviewer`
 
 - Value: finds security issues that a general review misses, on risky steps.
-- Build `plugins/fa/agents/security-reviewer.md` with a checklist: injection, secrets, authorization, unsafe dependencies. It uses the same output format as `reviewer`.
+- Build `plugins/fa-cycle/agents/security-reviewer.md` with a checklist: injection, secrets, authorization, unsafe dependencies. It uses the same output format as `reviewer`.
 - Update `run-plan` to call it only when the diff touches risky areas, decided by file path and keyword rules.
 - Accept when: a planted hardcoded secret is flagged, and an unrelated step skips it.
 
 ### [ ] S15. Skill `commit-conventions`
 
 - Value: a clean, predictable history with one commit per step.
-- Build `plugins/fa/skills/commit-conventions/SKILL.md`: message format, how the step ID is referenced, and that each step is exactly one commit.
+- Build `plugins/fa-cycle/skills/commit-conventions/SKILL.md`: message format, how the step ID is referenced, and that each step is exactly one commit.
 - Accept when: every commit in a test run follows the format.
 
 ### [ ] S16. Skill `write-plan`
 
 - Value: makes it quick to write new plans that the loop can run.
-- Build `plugins/fa/skills/write-plan/SKILL.md`. It turns a goal or a PRD into a plan in the `plan-format` format, with small steps and acceptance criteria.
+- Build `plugins/fa-cycle/skills/write-plan/SKILL.md`. It turns a goal or a PRD into a plan in the `plan-format` format, with small steps and acceptance criteria.
 - Accept when: `plan-refiner` returns `READY` for at least 80% of the steps in a generated plan.
 
 ### [ ] S17. Agent `explorer`
 
 - Value: lower cost and better focus for the Opus developer.
-- Build `plugins/fa/agents/explorer.md`: read-only, a cheaper model (`haiku` or `sonnet`). It returns a short brief: relevant files, patterns to follow, and pitfalls.
+- Build `plugins/fa-cycle/agents/explorer.md`: read-only, a cheaper model (`haiku` or `sonnet`). It returns a short brief: relevant files, patterns to follow, and pitfalls.
 - Update `run-plan` to pass the brief to the developer.
 - Accept when: on the S7 sample plan, the developer uses at least 25% fewer tokens than the S7 baseline, and the same reviews still pass.
 
 ### [ ] S18. Agent `phase-reviewer`
 
 - Value: catches design drift that step-by-step review misses.
-- Build `plugins/fa/agents/phase-reviewer.md`. It reviews all of a phase's changes together (the diff since the phase began).
+- Build `plugins/fa-cycle/agents/phase-reviewer.md`. It reviews all of a phase's changes together (the diff since the phase began).
 - Update `run-plan` to call it when a phase is finished. Its findings become new steps, which the user approves.
 - Accept when: it runs once per finished phase and its findings are added to the plan.
 
 ### [ ] S19. Skill `run-report`
 
 - Value: a better report for checking unattended runs.
-- Build `plugins/fa/skills/run-report/SKILL.md`, a template covering:
+- Build `plugins/fa-cycle/skills/run-report/SKILL.md`, a template covering:
   - the steps done, with their commits
   - review rounds per step
   - decisions made automatically, with their confidence

@@ -1,6 +1,6 @@
 ---
 name: developer
-description: Builds exactly one step of an fa plan (code plus its tests), runs the tests, and returns a fixed STATUS block. Use from the run-plan orchestrator, or by hand with a plan path and step ID. Never commits, pushes or edits the plan.
+description: Builds exactly one step of an fa-cycle plan (code plus its tests), runs the tests, and returns a fixed STATUS block. Use from the run-plan orchestrator, or by hand with a plan path and step ID. Never commits, pushes or edits the plan.
 tools: Read, Edit, Write, Grep, Glob, Bash
 model: opus
 skills: plan-format

@@ -1,12 +1,12 @@
 ---
 name: run-plan
-description: Run one step of an fa plan through the develop → verify → review → fix → commit loop, using the fa:developer and fa:reviewer agents. Use when the user runs /fa:run-plan <plan.md> or asks to run, execute or continue an fa plan.
+description: Run one step of an fa-cycle plan through the develop → verify → review → fix → commit loop, using the fa-cycle:developer and fa-cycle:reviewer agents. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
 argument-hint: <path/to/plan.md>
 ---
 
 # run-plan
 
-You are the orchestrator. You run in the main session because subagents cannot spawn subagents or ask the user questions. Keep your own context small: pass paths and short blocks around, not whole files. The plan file is the run's state. Read the `fa:plan-format` skill if you are unsure of the format.
+You are the orchestrator. You run in the main session because subagents cannot spawn subagents or ask the user questions. Keep your own context small: pass paths and short blocks around, not whole files. The plan file is the run's state. Read the `fa-cycle:plan-format` skill if you are unsure of the format.
 
 Plan: `$ARGUMENTS`. If it is empty, ask the user for the plan path.
 
@@ -22,11 +22,11 @@ Pick the first step whose marker is `[ ]` and whose dependencies are all `[x]` (
 
 ## 3. Develop
 
-Call the `fa:developer` agent (foreground) with: the plan path, the step ID, and the repo root. Remember its agent ID: every fix round **resumes** this same agent with SendMessage to that ID, so it keeps its context (K8). If resuming fails, start a fresh developer instead and give it the step ID, the current `git diff`, the findings or verify output, and the step's notes.
+Call the `fa-cycle:developer` agent (foreground) with: the plan path, the step ID, and the repo root. Remember its agent ID: every fix round **resumes** this same agent with SendMessage to that ID, so it keeps its context (K8). If resuming fails, start a fresh developer instead and give it the step ID, the current `git diff`, the findings or verify output, and the step's notes.
 
 Handle its final block:
-- `STATUS: DONE` → classify every `ASSUMPTIONS:` item with `fa:decision-policy`. Log C2 items as `auto`. Handle C1 and C3 items as decisions caught after the fact (see Decisions below). Then go to 4.
-- `STATUS: DECISION_NEEDED` → classify it with the `fa:decision-policy` skill. C1 or C3: ask the user with AskUserQuestion. C2: take the developer's recommendation. Log it in the decisions file either way, resume the same developer with the answer, and handle its next block the same way.
+- `STATUS: DONE` → classify every `ASSUMPTIONS:` item with `fa-cycle:decision-policy`. Log C2 items as `auto`. Handle C1 and C3 items as decisions caught after the fact (see Decisions below). Then go to 4.
+- `STATUS: DECISION_NEEDED` → classify it with the `fa-cycle:decision-policy` skill. C1 or C3: ask the user with AskUserQuestion. C2: take the developer's recommendation. Log it in the decisions file either way, resume the same developer with the answer, and handle its next block the same way.
 - `STATUS: BLOCKED` → mark the step `[!]`, put REASON and NEEDS in its notes, and go to 7.
 
 ## 4. Verify (K4)
@@ -35,16 +35,16 @@ Run the plan's `Verify:` command yourself. Never trust the developer's claim tha
 
 ## 5. Review
 
-Collect the diff: `git add -N .` (so new files show up) then `git diff -- . ':!<plan file>'`. Call `fa:reviewer` with the plan path, the step ID, the plan header and step text, and the diff inline. Never pass the developer's reasoning or report (K7).
+Collect the diff: `git add -N .` (so new files show up) then `git diff -- . ':!<plan file>'`. Call `fa-cycle:reviewer` with the plan path, the step ID, the plan header and step text, and the diff inline. Never pass the developer's reasoning or report (K7).
 
 - `VERDICT: PASS` → go to 7 as done. Put any Minor findings in the step's notes.
 - `VERDICT: FIX` → if a finding says a costly decision went unreported, treat it as a C1 decision caught after the fact (see Decisions below) instead of sending it to the developer. Resume the same developer with the remaining Critical and Important findings verbatim; Minor findings are passed as optional. Go to 6.
 
-If the developer answers a finding with `DISPUTES:`, that dispute is a decision (K15): classify it with `fa:decision-policy`, with the finding, the developer's reason and both options. If the outcome sides with the developer, drop that finding.
+If the developer answers a finding with `DISPUTES:`, that dispute is a decision (K15): classify it with `fa-cycle:decision-policy`, with the finding, the developer's reason and both options. If the outcome sides with the developer, drop that finding.
 
 ## Decisions
 
-Follow the `fa:decision-policy` skill. Log every decision in `<plan-name>.decisions.md` next to the plan. For a decision caught after the fact (K12): ask the user. Approved → log it and continue. Rejected → resume the same developer with "Undo this: <decision>. Use <alternative> instead." and go back to 4; that counts as a round.
+Follow the `fa-cycle:decision-policy` skill. Log every decision in `<plan-name>.decisions.md` next to the plan. For a decision caught after the fact (K12): ask the user. Approved → log it and continue. Rejected → resume the same developer with "Undo this: <decision>. Use <alternative> instead." and go back to 4; that counts as a round.
 
 ## 6. Rounds (K5)
 

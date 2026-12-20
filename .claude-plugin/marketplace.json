@@ -3,9 +3,14 @@
   "owner": { "name": "flumen-alba" },
   "plugins": [
     {
-      "name": "fa",
-      "source": "./plugins/fa",
-      "description": "Personal agents, skills and commands for daily work."
+      "name": "fa-cycle",
+      "source": "./plugins/fa-cycle",
+      "description": "Agentic plan cycle: run a plan step by step with developer and reviewer agents."
+    },
+    {
+      "name": "fa-general",
+      "source": "./plugins/fa-general",
+      "description": "General personal skills, agents and commands for daily work."
     }
   ]
 }
