@@ -138,7 +138,7 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
   - 2026-12-20 resume check: a finished developer resumed via SendMessage recalled its regex and test names with no tool use, so K8 holds; the fresh-developer fallback stays in the skill.
   - 2026-12-20 done: `/fa:run-plan` on a one-step `word_count` plan created `feat/plan` off `main`, verify passed, review PASS, one commit with the step `[x]`. The fix-round and `[!]` paths were not exercised; S7 should plant a failing step. Subagents launched in the background even when asked for foreground; harmless, the orchestrator waits.
 
-### [ ] S5. Skill `decision-policy` and the decision log
+### [x] S5. Skill `decision-policy` and the decision log
 
 - Value: carries out C1–C3. The loop can keep running without taking architectural risks.
 - Build `plugins/fa/skills/decision-policy/SKILL.md` with:
@@ -160,6 +160,10 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
   - a decision about a new dependency is always sent to the user, even when the developer didn't report it
   - a cheap naming decision is made automatically and logged
   - when the user rejects a decision caught after the fact, the developer undoes it before review
+- Notes:
+  - 2026-12-20 tripwires are `plugins/fa/skills/run-plan/tripwires.py`; script test flagged a lockfile, a migration and a `Costly paths:` file, and nothing on a clean tree.
+  - 2026-12-20 done: run on a `regex`-dependency step. The developer asked first (C1, user chose built-in `re`), so the unreported-dependency path was covered by the script test, not live. A 0.7 underscore assumption went to the user (C3), was rejected, and the same developer undid it before review (1 round). Two cheap assumptions at ≥0.8 were logged as auto. Review PASS, one commit with `plan.decisions.md`.
+  - Decisions file is named `<plan>.decisions.md`, not `decisions.md`, so several plans can share a folder.
 
 ### [ ] S6. Orchestrator `run-plan` (whole plan, resumable)
 
