@@ -88,7 +88,7 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
   - 2026-12-20 from obra/superpowers `writing-plans`: `Files:`, `Interfaces:`, the sizing rule and the self-check come from there. Not taken for the MVP: its `Global Constraints` and `Review Focus` sections, TDD sub-steps inside each task, and a commit step written into each task (here the orchestrator commits, K10).
   - 2026-12-20 done: built `plugins/fa/skills/plan-format/SKILL.md`; this plan follows it (20 steps, each with `Accept when:`).
 
-### [ ] S2. Agent `developer`
+### [x] S2. Agent `developer`
 
 - Value: it does the actual work in the loop.
 - Build `plugins/fa/agents/developer.md`:
@@ -97,6 +97,8 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
   - returns one fixed block, either `STATUS: DONE` (files changed, tests run with their results, and an `ASSUMPTIONS:` list of every decision it made without asking, which may be empty; see K12), `STATUS: DECISION_NEEDED` (the question, the options, its recommendation), or `STATUS: BLOCKED` (why it can't go on, such as missing access or a broken environment). See K2, K6 and K13.
   - must not commit, push or edit the plan file
 - Accept when: called by hand on a sample step, it builds the step and returns the fixed block.
+- Notes:
+  - 2026-12-20 done: ran on a sample `slugify` step in a throwaway repo; returned `STATUS: DONE` with 6 passing tests and 3 assumptions (lowest confidence 0.7: non-ASCII letters become hyphens); git state and plan file untouched.
 
 ### [ ] S3. Agent `reviewer`
 
