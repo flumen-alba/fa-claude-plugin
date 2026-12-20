@@ -120,7 +120,7 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
 - Notes:
   - 2026-12-20 done: 4 fixture diffs on the sample slugify repo. Clean → PASS, no findings. Planted bug (`strip` → `lstrip`) → FIX, Critical. Unreported `unidecode` dependency → FIX, Important (plus missing tests). f-string/concatenated SQL with no tests → FIX, 2 Critical + 1 Important. Fixtures are throwaway; S9 turns them into eval suites.
 
-### [ ] S4. Orchestrator `run-plan` (one step)
+### [x] S4. Orchestrator `run-plan` (one step)
 
 - Value: the first working loop, from start to finish.
 - Build the skill `plugins/fa/skills/run-plan/SKILL.md`, which runs in the main session (K1). For one step it:
@@ -134,6 +134,9 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
 - For now a `DECISION_NEEDED` result always goes to the user.
 - First, confirm that a finished subagent can be resumed with its context (K8). If it can't, every fix round starts a fresh developer with the diff, the findings and the step's notes.
 - Accept when: a test plan with one step ends in one reviewed commit and the step marked `[x]`.
+- Notes:
+  - 2026-12-20 resume check: a finished developer resumed via SendMessage recalled its regex and test names with no tool use, so K8 holds; the fresh-developer fallback stays in the skill.
+  - 2026-12-20 done: `/fa:run-plan` on a one-step `word_count` plan created `feat/plan` off `main`, verify passed, review PASS, one commit with the step `[x]`. The fix-round and `[!]` paths were not exercised; S7 should plant a failing step. Subagents launched in the background even when asked for foreground; harmless, the orchestrator waits.
 
 ### [ ] S5. Skill `decision-policy` and the decision log
 
