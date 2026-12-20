@@ -1,7 +1,7 @@
 # 0002 — v1 implementation plan: plan-driven develop/review loop
 
 - Date: 2026-12-20
-- Status: Not started
+- Status: In progress
 - Source: [0001 — Agentic metaplan](0001-agentic-metaplan.md)
 - Plugin: `fa` (`plugins/fa/`)
 - Verify: `claude plugin validate .` (from S9 on, plugin evals are added too)
@@ -68,7 +68,7 @@
 
 Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is developed, its tests are run, it is reviewed and fixed, and it is committed. Decisions are handled safely.
 
-### [ ] S1. Skill `plan-format`
+### [x] S1. Skill `plan-format`
 
 - Value: every other piece reads or writes the plan, so its format comes first.
 - Build `plugins/fa/skills/plan-format/SKILL.md`. It defines:
@@ -83,8 +83,10 @@ Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is d
   - a sizing rule: a step is the smallest unit with its own test cycle that a fresh reviewer can gate
   - a self-check for plan authors: no `TBD` or vague lines such as "handle edge cases"
 - Include one short example plan.
-- Notes (from obra/superpowers `writing-plans`, skimmed 2026-12-20): `Files:`, `Interfaces:`, the sizing rule and the self-check come from there. Not taken for the MVP: its `Global Constraints` and `Review Focus` sections, TDD sub-steps inside each task, and a commit step written into each task (here the orchestrator commits, K10).
 - Accept when: this document follows the format, and a step can be found and updated by its ID alone.
+- Notes:
+  - 2026-12-20 from obra/superpowers `writing-plans`: `Files:`, `Interfaces:`, the sizing rule and the self-check come from there. Not taken for the MVP: its `Global Constraints` and `Review Focus` sections, TDD sub-steps inside each task, and a commit step written into each task (here the orchestrator commits, K10).
+  - 2026-12-20 done: built `plugins/fa/skills/plan-format/SKILL.md`; this plan follows it (20 steps, each with `Accept when:`).
 
 ### [ ] S2. Agent `developer`
 
