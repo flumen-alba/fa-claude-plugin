@@ -1,0 +1,299 @@
+# 0002 — v1 implementation plan: plan-driven develop/review loop
+
+- Date: 2026-12-20
+- Status: Not started
+- Source: [0001 — Agentic metaplan](0001-agentic-metaplan.md)
+- Plugin: `fa` (`plugins/fa/`)
+- Verify: `claude plugin validate .` (from S8 on, plugin evals are added too)
+- Branch: one branch per phase. Phase 1 is built on `feat/phase-1-mvp`, and you merge it into `main` through a PR when S7 passes (K9).
+
+## How to read this plan
+
+- Steps are listed in the order they will be built. Each step is one small change that can be released on its own.
+- Order rules:
+  1. Steps that make a minimum viable product (MVP) come before enhancements.
+  2. Within each group, the most valuable steps come first.
+  3. Skills, agents and the orchestrator are mixed, not grouped by type.
+- Status markers: `[ ]` to do, `[~]` in progress, `[x]` done, `[!]` blocked.
+- Every step ends with: `claude plugin validate .` passes, `version` in `plugins/fa/.claude-plugin/plugin.json` is bumped, this plan's status is updated, and one commit.
+- This document follows the format defined in S1 (header, `Verify:` line, step IDs and markers), so later steps can test the loop on this plan. Each step's notes area is added when the loop first writes to it. Bring this header in line with S1 once S1 is done.
+
+## Constraints (from 0001 §1)
+
+- K1. The orchestrator runs in the **main session** as a skill. Subagents cannot start other subagents, so it can never be a subagent.
+- K2. Subagents cannot ask the user questions. When a decision is needed, an agent stops and returns a `DECISION_NEEDED` block. The orchestrator decides or asks the user, then resumes the agent.
+- K3. Whether a decision is costly to reverse is set by a **fixed list of rules**, not by the model's judgment. The model's confidence is only a tie-breaker. These are always costly to reverse:
+  - schema changes
+  - public API
+  - new dependencies
+  - auth and security
+  - data migrations
+  - structure that spans modules
+- K4. A developer's claim that tests pass is not trusted. The orchestrator, or a hook, runs the tests itself before review and before committing.
+- K5. The develop → review → fix cycle is capped at 3 rounds. If verify or review still fails after that, the step is marked `[!]` blocked, with the latest findings in its notes, and the run goes on (K13).
+- K6. Subagents return short reports in a fixed format. The plan file holds the run's state, so a run can stop and resume.
+- K7. The reviewer is independent:
+  - It gets the step's spec and the diff in its prompt from the orchestrator. It never sees the developer's reasoning or conversation.
+  - It may read the whole repo, but its tools are only Read, Grep and Glob. It has no Bash, so it can't change anything.
+- K8. Within one run, fixes after a review or a failed verify go to the **same** developer agent, resumed with its context. After a run stops, that context is lost, so a `[~]` step is handed to a fresh developer along with the current diff (see S6).
+- K9. Work happens on a feature branch or a worktree, never directly on `main`.
+- K10. Fixed tasks (tests, lint, formatting, commits) are done by scripts or hooks, not agents.
+- K11. Hooks must never affect sessions that aren't running `run-plan`. The plugin is installed for the whole user account, and plugin agents can't have their own hooks. So guards are scoped to the `run-plan` skill, and plugin-wide hooks match only `fa:` agents.
+- K12. The decision policy does not trust the developer to report every decision. Three checks catch unreported costly decisions:
+  - the developer must list its assumptions
+  - fixed rules scan the diff for risky changes (tripwires)
+  - the reviewer flags any it finds
+
+  A decision caught after the fact is treated as C1: the user is asked. If the user approves, it is logged and the run continues. If the user rejects it, the developer is resumed to undo it.
+- K13. Waiting, blocking and dependencies:
+  - **Questions wait.** When the user must answer (C1, C3, or a decision caught after the fact), the run pauses until they do. In v1, "unattended" means unattended between questions. Running fully away from the keyboard comes with S19.
+  - **A step becomes `[!]` blocked** in three cases, and the reason goes in its notes:
+    - the 3-round cap is reached (K5)
+    - `plan-refiner` returns `UNCLEAR` (from S10 on)
+    - the developer returns `STATUS: BLOCKED`
+  - **Dependencies.** A step may declare `Depends on: S2, S3`. A step without that line depends on the step before it. A step is ready when it is `[ ]` and every step it depends on is `[x]`. Steps that depend on a `[!]` step, directly or indirectly, are skipped.
+  - **Unblocking.** The user fixes the cause, sets the step back to `[ ]`, and runs `run-plan` again.
+- K14. Every step comes with tests:
+  - unit tests for new or changed logic
+  - integration tests when the step crosses a boundary, such as an API, a database, the file system or another module
+
+  A plan's `Tests:` header line overrides this default (for example `unit + e2e`). Missing tests are an **Important** review finding.
+- K15. How findings are handled:
+  - **Minor findings never block a step.** They go into the step's notes.
+  - **Disputes are decisions.** If the developer disputes a Critical or Important finding, the dispute goes through C1–C3: if the choice is costly, the user is asked; if it is cheap and clear, the orchestrator decides and logs it.
+
+---
+
+## Phase 0 — Learn from prior work
+
+### [ ] S0. Study obra/superpowers
+
+- Value: avoids rebuilding what already works, and avoids its known mistakes.
+- Read superpowers' plan-writing, plan-execution and subagent-driven-development skills. Note what to copy and what to avoid.
+- Deliverable: `docs/research/0003-superpowers-notes.md`. No code.
+- Accept when:
+  - the notes name the concrete prompt patterns to reuse in S1–S6
+  - any change this plan needs is recorded as a note on the affected step
+
+## Phase 1 — MVP: one plan, built step by step with review
+
+Goal: `/fa:run-plan <plan.md>` builds every step of a small plan. Each step is developed, its tests are run, it is reviewed and fixed, and it is committed. Decisions are handled safely.
+
+### [ ] S1. Skill `plan-format`
+
+- Value: every other piece reads or writes the plan, so its format comes first.
+- Build `plugins/fa/skills/plan-format/SKILL.md`. It defines:
+  - the header: title, status, a `Verify:` line with the test command (it may chain linting, for example `npm test && npm run lint`), and an optional `Costly paths:` line, and an optional `Tests:` line. `Costly paths:` lists globs for public API or schema files, and the diff tripwires use it (K12). `Tests:` overrides the default kinds of tests (K14).
+  - phases
+  - step IDs (`S<n>`)
+  - status markers
+  - for each step: goal, deliverables and acceptance criteria
+  - an optional `Depends on:` line for each step. Without it, the step depends on the step before it (K13).
+  - a notes area for each step that the orchestrator writes to
+- Include one short example plan.
+- Accept when: this document follows the format, and a step can be found and updated by its ID alone.
+
+### [ ] S2. Agent `developer`
+
+- Value: it does the actual work in the loop.
+- Build `plugins/fa/agents/developer.md`:
+  - model `opus`; tools: Read, Edit, Write, Grep, Glob, Bash
+  - builds exactly one step, including its tests, and runs them. The tests follow K14: the default, or the plan's `Tests:` line.
+  - returns one fixed block, either `STATUS: DONE` (files changed, tests run with their results, and an `ASSUMPTIONS:` list of every decision it made without asking, which may be empty; see K12), `STATUS: DECISION_NEEDED` (the question, the options, its recommendation), or `STATUS: BLOCKED` (why it can't go on, such as missing access or a broken environment). See K2, K6 and K13.
+  - must not commit, push or edit the plan file
+- Accept when: called by hand on a sample step, it builds the step and returns the fixed block.
+
+### [ ] S3. Agent `reviewer`
+
+- Value: the quality gate. Without it the loop is just "let the agent write code".
+- Build `plugins/fa/agents/reviewer.md`:
+  - model `opus`; tools Read, Grep and Glob only, with no Bash (K7)
+  - input: the step's spec and the diff, passed in by the orchestrator. It may read the rest of the repo for context (K7).
+  - output: findings, each with a severity (Critical, Important or Minor) and `file:line`, then a `VERDICT: PASS | FIX`
+  - its checklist covers:
+    - correctness against the step's acceptance criteria
+    - **basic security**: injection, secrets in code, missing authorization checks, unsafe handling of input
+    - **missing tests** under K14, which is an **Important** finding
+    - a costly-to-reverse decision the developer didn't report, which is an **Important** finding (K12)
+  - S13 later adds a deeper, focused security pass. This checklist stays as the baseline.
+- Accept when:
+  - it returns `FIX` on a diff with a planted bug, and `PASS` on a clean one
+  - it flags a new dependency that the developer added without reporting it
+  - it flags a planted SQL injection, and new logic that has no test
+
+### [ ] S4. Orchestrator `run-plan` (one step)
+
+- Value: the first working loop, from start to finish.
+- Build the skill `plugins/fa/skills/run-plan/SKILL.md`, which runs in the main session (K1). For one step it:
+  1. checks the work is on a feature branch, creating one if needed (K9)
+  2. picks the first `[ ]` step and marks it `[~]`
+  3. calls `developer`
+  4. runs the plan's `Verify:` command itself (K4); if it fails, resumes the same developer with the output (K8)
+  5. calls `reviewer`, passing it the spec and the output of `git diff`
+  6. on `FIX` with Critical or Important findings, resumes the developer (disputes and Minor findings follow K15), at most 3 rounds, then marks the step `[!]` with the latest findings (K5)
+  7. marks the step `[x]`, adds notes and commits
+- For now a `DECISION_NEEDED` result always goes to the user.
+- First, confirm that a finished subagent can be resumed with its context (K8). If it can't, every fix round starts a fresh developer with the diff, the findings and the step's notes.
+- Accept when: a test plan with one step ends in one reviewed commit and the step marked `[x]`.
+
+### [ ] S5. Skill `decision-policy` and the decision log
+
+- Value: carries out C1–C3. The loop can keep running without taking architectural risks.
+- Build `plugins/fa/skills/decision-policy/SKILL.md` with:
+  - the rule list that marks a decision as costly to reverse (K3)
+  - how to classify a decision as C1, C2 or C3
+  - how to ask the user (AskUserQuestion)
+  - the format of `decisions.md`, kept next to the plan: decision, options, choice, confidence, rule that applied, step
+- Update `run-plan`:
+  - C2 decides automatically and logs the decision; C1 and C3 ask the user.
+  - After `DONE`, apply the K3 rules to the developer's `ASSUMPTIONS:` list.
+  - Before review, run **diff tripwires**. Changes to any of these force a C1 question:
+    - dependency manifests and lockfiles
+    - schema or migration files
+    - files matching `Costly paths:`
+
+    This is a fixed check, not one the model judges (K10).
+  - When a decision is caught after the fact, apply K12: ask, then log and continue, or resume the developer to undo it.
+- Accept when:
+  - a decision about a new dependency is always sent to the user, even when the developer didn't report it
+  - a cheap naming decision is made automatically and logged
+  - when the user rejects a decision caught after the fact, the developer undoes it before review
+
+### [ ] S6. Orchestrator `run-plan` (whole plan, resumable)
+
+- Value: long runs across many steps that pause only for your questions.
+- Update `run-plan` so it:
+  - picks the first **ready** step each time (K13), and stops when no step is ready (O6)
+  - on start, resumes any `[~]` step it finds (K6, K8):
+    1. starts a **fresh** developer
+    2. gives it the step's spec, the current uncommitted diff and the step's notes
+    3. tells it to continue the partial work or redo it, and to say which it chose
+    4. then runs verify and review as usual, from round 1
+  - skips `[!]` steps and every step that depends on them
+  - writes a short report at the end (O7). It covers:
+    - steps done
+    - decisions made automatically
+    - questions asked
+    - blocked or skipped steps, with the reasons
+    - tokens and time for each step
+    - how to review and merge the branch
+  - leaves the branch local at the end. It never pushes and never opens a PR; you do that yourself (K11 guard).
+  - reloads the plugin when a committed step changed files under `plugins/fa/`, so the next step uses the new agents and skills. `/reload-plugins` is a built-in command, so if `run-plan` can't run it, it pauses and asks you to run it.
+- Accept when:
+  - stopping in the middle of a run and running again continues from the right step
+  - a step that was resumed from a partial diff still ends in one reviewed commit
+  - in a test plan where S1 is blocked, S2 depends on S1 and S3 doesn't, S3 is built, S2 is skipped, and the report says why
+
+### [ ] S7. MVP test run
+
+- Value: shows the MVP works before anything is added.
+- Write a sample plan with 3 steps in a throwaway repo and run it to the end.
+- Record what failed in this plan, as new steps or as notes on existing steps.
+- Accept when:
+  - there are 3 reviewed commits, a `decisions.md`, a report, and no steps left unfinished
+  - the report records tokens and time for each step, as the **baseline** for S15 and S16
+
+---
+
+## Phase 2 — Enhancements, most valuable first
+
+### [ ] S8. Plugin evals
+
+- Value: catches regressions in the prompts. Without it, editing a prompt can quietly break an agent.
+- Build `claude plugin eval` suites:
+  - `reviewer`: the planted-bug, injection and missing-test diffs from S3, plus a clean diff
+  - `developer`: a small sample step that must return a valid `DONE` block, including `ASSUMPTIONS:`
+- Add the eval command to this plan's `Verify:` line.
+- Accept when:
+  - the evals pass on the current prompts
+  - deliberately weakening the reviewer's checklist makes them fail
+
+### [ ] S9. Skill `review-rubric`
+
+- Value: makes reviews consistent and lets a second reviewer reuse them.
+- Move the severity definitions and the checklist out of `reviewer.md` into `plugins/fa/skills/review-rubric/SKILL.md`. Preload it with `skills:` in the agent's frontmatter.
+- Accept when: `reviewer` gives the same verdicts on the S3 test diffs.
+
+### [ ] S10. Agent `plan-refiner`
+
+- Value: most loop failures start with a vague step.
+- Build `plugins/fa/agents/plan-refiner.md`:
+  - read-only
+  - checks that a step is small, clear and has acceptance criteria
+  - returns `READY`, `SPLIT` (with suggested smaller steps) or `UNCLEAR` (with questions)
+- Update `run-plan` to call it before the developer. Splitting a step changes the plan, so the user approves the split. `UNCLEAR` marks the step `[!]`, with the questions in its notes (K13).
+- Accept when: a vague test step is flagged, and a clear one passes.
+
+### [ ] S11. Hooks that enforce the rules
+
+- Value: K4 and K9 are enforced by code, not only by prompts.
+- Scope (K11): plugin agents ignore `hooks:` in their frontmatter, and the plugin is installed for every session. So:
+  - **Run guards go in the `run-plan` skill's frontmatter.** A `PreToolUse` hook on Bash blocks `git push`, force operations and commits to `main`. Skill hooks are active only in the session running `run-plan`, so orchestrators running in parallel in other projects don't affect each other.
+  - **The test check goes in `plugins/fa/hooks/hooks.json`.** A `SubagentStop` hook with matcher `^fa:developer$` runs the verify command and blocks the stop if the tests fail. It uses `stop_hook_active` to avoid looping forever. It never fires for any other subagent.
+- First, check whether skill-frontmatter hooks also fire for tool calls made inside subagents. If they don't, the guards move to `hooks.json` and match on `agent_type`.
+- Accept when:
+  - a planted failing test stops the developer from finishing
+  - `git push` is refused during a run
+  - `git push` works normally in a session that isn't running `run-plan`
+  - finishing a non-`fa` subagent triggers nothing
+
+### [ ] S12. Skill `verify` (per project) plus lint and format
+
+- Value: carries out O5 and moves the test command out of the plan header.
+- In the plugin, write a template and convention for `verify`. Each project keeps its own copy in `.claude/skills/verify/` with its test, lint and format commands.
+- Update `run-plan` to run lint and format, then verify again, before committing (K10). If no project `verify` exists, fall back to the plan's `Verify:` line.
+- Accept when: a step with a style mistake is committed only after it is fixed.
+
+### [ ] S13. Agent `security-reviewer`
+
+- Value: finds security issues that a general review misses, on risky steps.
+- Build `plugins/fa/agents/security-reviewer.md` with a checklist: injection, secrets, authorization, unsafe dependencies. It uses the same output format as `reviewer`.
+- Update `run-plan` to call it only when the diff touches risky areas, decided by file path and keyword rules.
+- Accept when: a planted hardcoded secret is flagged, and an unrelated step skips it.
+
+### [ ] S14. Skill `commit-conventions`
+
+- Value: a clean, predictable history with one commit per step.
+- Build `plugins/fa/skills/commit-conventions/SKILL.md`: message format, how the step ID is referenced, and that each step is exactly one commit.
+- Accept when: every commit in a test run follows the format.
+
+### [ ] S15. Skill `write-plan`
+
+- Value: makes it quick to write new plans that the loop can run.
+- Build `plugins/fa/skills/write-plan/SKILL.md`. It turns a goal or a PRD into a plan in the `plan-format` format, with small steps and acceptance criteria.
+- Accept when: `plan-refiner` returns `READY` for at least 80% of the steps in a generated plan.
+
+### [ ] S16. Agent `explorer`
+
+- Value: lower cost and better focus for the Opus developer.
+- Build `plugins/fa/agents/explorer.md`: read-only, a cheaper model (`haiku` or `sonnet`). It returns a short brief: relevant files, patterns to follow, and pitfalls.
+- Update `run-plan` to pass the brief to the developer.
+- Accept when: on the S7 sample plan, the developer uses at least 25% fewer tokens than the S7 baseline, and the same reviews still pass.
+
+### [ ] S17. Agent `phase-reviewer`
+
+- Value: catches design drift that step-by-step review misses.
+- Build `plugins/fa/agents/phase-reviewer.md`. It reviews all of a phase's changes together (the diff since the phase began).
+- Update `run-plan` to call it when a phase is finished. Its findings become new steps, which the user approves.
+- Accept when: it runs once per finished phase and its findings are added to the plan.
+
+### [ ] S18. Skill `run-report`
+
+- Value: a better report for checking unattended runs.
+- Build `plugins/fa/skills/run-report/SKILL.md`, a template covering:
+  - the steps done, with their commits
+  - review rounds per step
+  - decisions made automatically, with their confidence
+  - questions asked of the user
+  - blocked steps
+- Accept when: the S7 sample run produces a report in this template.
+
+---
+
+## Phase 3 — Headless (later, optional)
+
+### [ ] S19. Outer loop with the Agent SDK or `claude -p`
+
+- Value: reliable long runs that nobody watches.
+- Write a script that runs `run-plan` one step at a time. Code enforces the retry limit, and questions for the user go to a pause file or a Slack message.
+- Accept when: a sample plan with 5 steps finishes with no one at the terminal, pausing only on C1 or C3 decisions.
