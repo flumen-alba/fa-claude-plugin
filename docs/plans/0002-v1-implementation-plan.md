@@ -225,12 +225,14 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 
 - Notes: done 2026-12-20, see `docs/research/0003-superpowers-notes.md`. Problems 1–4 from S7 became S21–S23; other ideas are notes on S10, S16, S17, S18, S19.
 
-### [ ] S21. Guard against a second developer on resume
+### [x] S21. Guard against a second developer on resume
 
 - Value: fixes S7 Problem 1. After Esc a background developer keeps writing, so a rerun can start a second one on the same files.
 - Before calling the developer, `run-plan` writes the agent ID and start time into the step's notes (`in flight: <id> since <time>`) as soon as it has the ID.
 - On resume of a `[~]` step that has an in-flight line: check whether that agent is still running (ListAgents). If it is, wait for it in bounded stretches and use its result. If it has finished, resume it with SendMessage instead of starting a fresh developer. Start a fresh one only if neither works.
+- Found in testing (2026-12-20): ListAgents lists a subagent only while it runs. A finished one is not listed, but SendMessage to its ID still resumes it. So "not listed" means "try to resume", not "gone".
 - Accept when: Esc during a developer, then an immediate rerun, ends with one developer's work, and no second developer is started while the first is live.
+- Notes: done 2026-12-20, tested on a copy of the S7 sample plan. Still running: a rerun found the S4 developer running and waited; one developer, one commit. Finished: a rerun resumed the finished S3 developer by its ID and got its result again. Esc in the main prompt changes little, because agents run in the background and the orchestrator is usually idle; the real risk is any rerun while a developer is live. Follow-up: a rerun during review starts a new reviewer (harmless, wasted work); record the reviewer ID the same way.
 
 ### [ ] S22. Stable decision classes
 

@@ -21,7 +21,12 @@ Plan: `$ARGUMENTS`. If it is empty, ask the user for the plan path.
 
 Re-read the plan's markers each time you come here; the plan file is the only state.
 
-1. **Resume (K6, K8).** If a step is marked `[~]`, a run stopped in the middle of it. Take that step, start a **fresh** developer (the old one is gone), and give it the step ID, the current `git diff` (after `git add -N .`), and the step's notes, with: "A previous run stopped during this step. Continue the partial work or redo it, and say which you chose in ASSUMPTIONS." Then go on as in 3, with rounds counted from 1.
+1. **Resume (K6, K8).** If a step is marked `[~]`, a run stopped in the middle of it. Take that step. Esc does not stop a subagent, so the last developer may still be writing. Never start a second developer while the first is live. Look in the step's notes for an `in flight: <id>` or `last developer: <id>` line (see 3), then run ListAgents. It lists this session's subagents only while they run; a finished one is not listed but can still be resumed by its ID.
+   - **Listed as running:** don't touch the files. Wait for its completion notification. If none comes within 10 minutes, check ListAgents again; after 3 such waits, ask the user whether to keep waiting or stop it (TaskStop) and start fresh. When it finishes, use its final block as in 3.
+   - **Not listed:** resume it with SendMessage to the ID: "The run stopped before your result was read. Check the files are as you left them and repeat your final block." Write a new in-flight line and use that block as in 3.
+   - **No ID line, or the send fails** (another session, or the agent is gone): start a **fresh** developer and give it the step ID, the current `git diff` (after `git add -N .`), and the step's notes, with: "A previous run stopped during this step. Continue the partial work or redo it, and say which you chose in ASSUMPTIONS."
+
+   Then go on as in 3, with rounds counted from 1.
 2. Otherwise pick the first **ready** step (K13): marker `[ ]`, and every dependency `[x]` (see plan-format, Readiness). A step that depends, directly or through other steps, on a `[!]` step is never ready: skip it and remember it as skipped, with the blocked step as the reason.
 3. If no step is ready, go to 9 (O6).
 
@@ -30,6 +35,8 @@ Replace the step's marker with `[~]`, set the plan's `Status:` to `In progress`,
 ## 3. Develop
 
 Call the `fa-cycle:developer` agent (foreground) with: the plan path, the step ID, and the repo root. Remember its agent ID: every fix round **resumes** this same agent with SendMessage to that ID, so it keeps its context (K8). If resuming fails, start a fresh developer instead and give it the step ID, the current `git diff`, the findings or verify output, and the step's notes.
+
+**In-flight line.** As soon as you have a developer's agent ID (a new call, a fresh replacement, or a resume), write `in flight: <id> since <time>` into the step's notes, replacing any older in-flight line, and save the plan. When the developer's final block arrives, change it to `last developer: <id>`. A rerun relies on this line (see 2); remove it when the step is finished (7).
 
 Handle its final block:
 - `STATUS: DONE` → classify every `ASSUMPTIONS:` item with `fa-cycle:decision-policy`. Log C2 items as `auto`. Handle C1 and C3 items as decisions caught after the fact (see Decisions below). Then go to 4.
@@ -61,6 +68,7 @@ A round is one resume of the developer after a failed verify or a FIX verdict. A
 
 ## 7. Finish the step
 
+- Done or blocked: first remove the step's `in flight:` or `last developer:` line.
 - Done: mark the step `[x]` and add a notes line: date, rounds used, and the number of decisions (asked and auto). Then commit everything, plan and decisions file included: `git add -A` then `git commit -m "<type>(<scope>): <step title> (S<n>)"`. Use `feat` unless the step is clearly docs, test or fix work.
 - Blocked: don't commit the step's code. Commit only the plan and decisions files with the `[!]` marker and notes: `git commit -m "chore(plan): block S<n>" -- <plan file> <decisions file>`. Then put the step's code aside so the next step starts clean: `git stash push -u -m "fa-cycle: blocked S<n>"`. Preflight made sure every uncommitted change is this step's own. Add the stash name to the step's notes (amend that same commit) so the user can `git stash apply` it later.
 
