@@ -1,0 +1,137 @@
+"""Tests for security_scope.py. Run: python -m unittest discover -s plugins/fa-cycle/skills/run-plan"""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPT = os.path.join(HERE, "security_scope.py")
+sys.path.insert(0, HERE)
+import security_scope  # noqa: E402
+
+SLUG = 'import re\n\n\ndef slugify(text):\n    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")\n'
+PLAN = "# Plan\n\n- Status: In progress\n- Verify: `exit 0`\n{extra}\n### [~] S1. Thing\n"
+
+
+def sh(repo, *args):
+    return subprocess.run(args, cwd=repo, check=True, capture_output=True, text=True).stdout
+
+
+def write(repo, name, text):
+    path = os.path.join(repo, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", newline="\n") as f:
+        f.write(text)
+
+
+def make_repo(extra=""):
+    d = tempfile.mkdtemp(prefix="fa-sec-")
+    sh(d, "git", "init", "-q")
+    sh(d, "git", "config", "user.email", "t@example.invalid")
+    sh(d, "git", "config", "user.name", "t")
+    sh(d, "git", "config", "core.autocrlf", "false")
+    write(d, "plan.md", PLAN.format(extra=extra))
+    write(d, "slug.py", SLUG)
+    sh(d, "git", "add", "-A")
+    sh(d, "git", "commit", "-qm", "init")
+    return d
+
+
+def run(repo, *args):
+    p = subprocess.run([sys.executable, SCRIPT, "plan.md", *args], cwd=repo, capture_output=True, text=True)
+    return p.returncode, p.stdout
+
+
+def snapshot(repo):
+    env = dict(os.environ, GIT_INDEX_FILE=os.path.join(repo, ".git", "snap-index"))
+    for cmd in (["git", "read-tree", "--empty"], ["git", "add", "-A"]):
+        subprocess.run(cmd, cwd=repo, env=env, check=True, capture_output=True)
+    return subprocess.run(["git", "write-tree"], cwd=repo, env=env, check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+
+class SecurityScope(unittest.TestCase):
+    def test_unrelated_step_skips(self):
+        d = make_repo()
+        write(d, "slug.py", SLUG + '\n\ndef unslug(slug):\n    return slug.replace("-", " ")\n')
+        write(d, "test_slug.py", "import unittest\nfrom slug import unslug\n\n\nclass T(unittest.TestCase):\n"
+              "    def test_it(self):\n        self.assertEqual(unslug('a-b'), 'a b')\n")
+        write(d, "plan.md", PLAN.format(extra="") + "- token = 'abcdefghij' in the plan is ignored\n")
+        code, out = run(d)
+        self.assertEqual((code, out.strip()), (0, "SECURITY: skip"))
+
+    def test_hardcoded_secret_in_new_file(self):
+        d = make_repo()
+        write(d, "client.py", 'import requests\n\nAPI_KEY = "sk-live-4f9a8b7c6d5e4f3a2b1c0d9e"\n')
+        code, out = run(d)
+        self.assertEqual(code, 1)
+        self.assertIn("SECURITY: secret: client.py:3", out)
+
+    def test_secret_in_modified_file_reports_its_line(self):
+        d = make_repo()
+        write(d, "slug.py", SLUG + '\nDB_PASSWORD = "hunter2-prod"\n')
+        code, out = run(d)
+        self.assertEqual(code, 1)
+        self.assertIn("SECURITY: secret: slug.py:7", out)
+
+    def test_secret_patterns(self):
+        for line in ['aws = "AKIAABCDEFGHIJKLMNOP"', "-----BEGIN RSA PRIVATE KEY-----",
+                     'url = "postgres://admin:s3cret@db/prod"', "token: 'ghp_abcdefghijklmnopqrstuvwxyz0123'",
+                     '"client_secret": "a8f7e6d5c4"']:
+            with self.subTest(line=line):
+                self.assertTrue(any(rx.search(line) for rx in security_scope.SECRET_RULES))
+        for line in ['password = os.environ["DB_PASSWORD"]', 'token = get_token()', 'key = "short"']:
+            with self.subTest(line=line):
+                self.assertFalse(any(rx.search(line) for rx in security_scope.SECRET_RULES))
+
+    def test_sinks_in_code_but_not_in_docs(self):
+        d = make_repo()
+        write(d, "users.py", 'def find(conn, n):\n    return conn.execute(f"SELECT * FROM users WHERE n=\'{n}\'")\n')
+        write(d, "notes.md", "We call subprocess and eval( here.\n")
+        code, out = run(d)
+        self.assertEqual(code, 1)
+        self.assertIn("SECURITY: sink: users.py:2", out)
+        self.assertNotIn("notes.md", out)
+
+    def test_risky_paths(self):
+        d = make_repo()
+        write(d, "app/auth/session.py", "x = 1\n")
+        write(d, "requirements.txt", "requests==2.32.0\n")
+        write(d, ".github/workflows/ci.yml", "on: push\n")
+        code, out = run(d)
+        self.assertEqual(code, 1)
+        for want in ("auth-code: app/auth/session.py", "dependency: requirements.txt",
+                     "deploy-config: .github/workflows/ci.yml"):
+            self.assertIn("SECURITY: " + want, out)
+
+    def test_plan_security_paths(self):
+        d = make_repo(extra="- Security paths: `billing/**`\n")
+        write(d, "billing/invoice.py", "x = 1\n")
+        code, out = run(d)
+        self.assertEqual(code, 1)
+        self.assertIn("SECURITY: security-path: billing/invoice.py", out)
+
+    def test_fix_diff_between_trees(self):
+        d = make_repo()
+        write(d, "client.py", 'KEY = "sk-live-4f9a8b7c6d5e4f3a2b1c0d9e"\n')
+        old = snapshot(d)
+        write(d, "client.py", 'import os\n\nKEY = os.environ["KEY"]\n')
+        new = snapshot(d)
+        self.assertEqual(run(d, old, new), (0, "SECURITY: skip\n"))
+        write(d, "client.py", 'import os\n\nKEY = os.environ["KEY"]\nOTHER = "sk-live-0000aaaa1111bbbb2222"\n')
+        newer = snapshot(d)
+        code, out = run(d, new, newer)
+        self.assertEqual(code, 1)
+        self.assertIn("SECURITY: secret: client.py:4", out)
+
+    def test_hits_are_capped(self):
+        d = make_repo()
+        write(d, "big.py", "".join(f'k{i} = "sk-live-{i:024d}"\n' for i in range(30)))
+        code, out = run(d)
+        self.assertEqual(code, 1)
+        self.assertIn("SECURITY: ... and 10 more", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

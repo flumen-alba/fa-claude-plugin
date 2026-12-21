@@ -339,12 +339,14 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
     - Accept check, live `/fa-cycle:run-plan` in a scratch repo with a stdlib lint (trailing whitespace, tabs) and formatter, and a planted mistake in `greet.py`, which the step edits: the developer saw lint fail and fixed it; polish ran `fix` and `check` (both PASS) and the commit has no mistake. 0 rounds, $0.90. The formatter fixing a mistake on its own is covered by unit tests (`test_verify.py`, 9 tests; gate 10 tests).
     - Cost: in this repo the developer gate now runs the evals too (as the old `Verify:` did).
 
-### [ ] S14. Agent `security-reviewer`
+### [x] S14. Agent `security-reviewer`
 
 - Value: finds security issues that a general review misses, on risky steps.
 - Build `plugins/fa-cycle/agents/security-reviewer.md` with a checklist: injection, secrets, authorization, unsafe dependencies. It uses the same output format as `reviewer`.
 - Update `run-plan` to call it only when the diff touches risky areas, decided by file path and keyword rules.
 - Accept when: a planted hardcoded secret is flagged, and an unrelated step skips it.
+- Notes:
+  - 2026-12-20 done: `skills/run-plan/security_scope.py` (path rules, secret and sink keyword rules on added lines, the plan's optional `Security paths:`, and an `<old-tree> <new-tree>` mode for fix diffs) decides whether the security reviewer runs; run-plan §5 calls it next to the reviewer, each reviewer re-checks its own open findings, and either FIX makes the verdict FIX. 9 unit tests (36 in all): a planted secret is flagged at its line, an unrelated slug step gives `SECURITY: skip`. Evals `security-secret` (hardcoded `sk-live` key → Critical, FIX) and `security-clean` (key from the environment → PASS) pass 2/2 ($0.77). Live run-plan on a scratch two-step plan: the unrelated S1 committed with `security: skipped`; the S2 run (an `api/` path with SQL, which should call both reviewers) was still going at commit time. The rules over-trigger on purpose (a fake `"test-key"` in a test fires); a needless review costs about $0.20.
 
 ### [ ] S15. Skill `commit-conventions`
 

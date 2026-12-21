@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:plan-refiner, fa-cycle:developer and fa-cycle:reviewer agents. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
+description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:plan-refiner, fa-cycle:developer and fa-cycle:reviewer agents, plus fa-cycle:security-reviewer on risky diffs. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
 argument-hint: <path/to/plan.md>
 hooks:
   PreToolUse:
@@ -88,10 +88,17 @@ It prints a tree ID. The throwaway index stays in `.git`; don't delete it, the n
 
 Never pass the developer's reasoning or report (K7).
 
+**Security review (S14).** Some steps also get `fa-cycle:security-reviewer`, which uses the same input and output block as the reviewer. Whether it runs is decided by a script, not by you (K10):
+
+- **Full review:** after `git add -N .`, run `python "<this skill's base directory>/security_scope.py" <plan file>` from the repo root. Exit 0 (`SECURITY: skip`) → no security review; add `security: skipped` to the step's notes. Exit 1 → call `fa-cycle:security-reviewer` with the same input as the reviewer plus `Why you were called:` and the `SECURITY:` lines, and add `security: ran` to the notes. Call both reviewers in the same message, so they run side by side.
+- **Re-review:** call the security reviewer again if it has open findings, or if `security_scope.py <plan file> <reviewed tree> <new tree>` flags the fix diff (then with `Open findings: none`, and the notes line becomes `security: ran`). Each reviewer gets back only its own open findings.
+
+Treat the two results as one review: the verdict is `FIX` if either says `FIX`. Send the developer both lists, under `Review findings:` and `Security findings:`, so you know which reviewer re-checks each in the next round.
+
 - `VERDICT: PASS` → go to 7 as done. Put any Minor findings in the step's notes.
 - `VERDICT: FIX` → if a finding says a costly decision went unreported, treat it as a C1 decision caught after the fact (see Decisions below) instead of sending it to the developer. Resume the same developer with the remaining Critical and Important findings verbatim; Minor findings are passed as optional. Go to 6.
 
-Pass the findings on as the reviewer wrote them. Don't drop, merge or re-grade any yourself: severity is the reviewer's call (see `fa-cycle:review-rubric`), and only a dispute can drop a finding.
+Pass the findings on as the reviewers wrote them. Don't drop, merge or re-grade any yourself, even when both reviewers report the same problem: severity is the reviewer's call (see `fa-cycle:review-rubric`), and only a dispute can drop a finding.
 
 If the developer answers a finding with `DISPUTES:`, that dispute is a decision (K15): classify it with `fa-cycle:decision-policy`, with the finding, the developer's reason and both options. If the outcome sides with the developer, drop that finding.
 

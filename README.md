@@ -2,7 +2,7 @@
 
 A Claude Code marketplace (`flumen-alba`) that contains two plugins:
 
-- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, developer and reviewer agents).
+- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, developer, reviewer and security-reviewer agents).
 - `fa-general`: general skills and agents unrelated to the cycle.
 
 Install either or both.
@@ -73,6 +73,17 @@ in `.claude/skills/verify/SKILL.md`. Copy
 developer turn, and Format then Test and Lint again before each commit. Without
 the skill it falls back to the plan's `Verify:` line. A step that changes the
 skill trips a tripwire, so the user has to approve it.
+
+## Security review (fa-cycle)
+
+`fa-cycle:security-reviewer` checks a step's diff for injection, secrets,
+authorization and unsafe dependencies, next to the general reviewer and with the
+same output block. It runs only when `skills/run-plan/security_scope.py` flags
+the diff: risky paths (secret files, auth or session code, routes and handlers,
+deploy and CI config, dependency manifests, the plan's `Security paths:`) or
+risky added lines (credential-looking strings, SQL, shell, `eval`,
+deserialization, auth checks, weak crypto, TLS verification off). Other steps
+skip it; the step's notes say `security: ran` or `security: skipped`.
 
 ## Guards (fa-cycle)
 
