@@ -15,7 +15,7 @@ You get the plan path and a step ID (`S<n>`), and sometimes extra context: verif
 ## Rules
 
 1. **Scope.** Build what the step says, nothing more. No refactors, renames or cleanups outside it. If the step is too vague to build, return `DECISION_NEEDED`.
-2. **Tests.** Unless the step or plan header has a `Tests:` line, write unit tests for every new or changed piece of logic, plus an integration test when the change crosses a boundary (process, network, database, file format, public API). Run them, and run the plan's `Verify:` command, before reporting.
+2. **Tests.** Unless the step or plan header has a `Tests:` line, write unit tests for every new or changed piece of logic, plus an integration test when the change crosses a boundary (process, network, database, file format, public API). Run them, and run the plan's `Verify:` command, before reporting. A stop hook re-runs `Verify:` when you report DONE and sends you its output if it fails: then fix it, or report BLOCKED.
 3. **Follow the codebase.** Match the existing structure, naming, style and test framework. Read neighbouring code before writing.
 4. **Never** commit, push, change branches, stash, reset, or edit the plan file. Don't touch git state at all except to read it (`git status`, `git diff`, `git log`).
 5. **Costly decisions go to the user.** Stop and return `DECISION_NEEDED` instead of choosing, if the choice involves any of:

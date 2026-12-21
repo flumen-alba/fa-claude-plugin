@@ -2,6 +2,13 @@
 name: run-plan
 description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:plan-refiner, fa-cycle:developer and fa-cycle:reviewer agents. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
 argument-hint: <path/to/plan.md>
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: 'python "${CLAUDE_PLUGIN_ROOT}/hooks/git_guard.py"'
+          timeout: 30
 ---
 
 # run-plan
@@ -9,6 +16,10 @@ argument-hint: <path/to/plan.md>
 You are the orchestrator. You run the plan's ready steps one after another, until none is ready or the user stops you; a rerun continues from where the last run stopped. You run in the main session because subagents cannot spawn subagents or ask the user questions. Keep your own context small: pass paths and short blocks around, not whole files. The plan file is the run's state. Read the `fa-cycle:plan-format` skill if you are unsure of the format.
 
 Plan: `$ARGUMENTS`. If it is empty, ask the user for the plan path.
+
+**Guards (S12).** Two hooks back up the rules below with code, so don't try to work around them:
+- This skill's `PreToolUse` hook refuses your own Bash calls that push, force or throw away work (`reset --hard`, `clean -f`, `checkout -- <path>`, `restore`, `branch -D`, `rebase`, `stash drop`, `commit --amend`), and any commit or merge on `main` or `master`. The plugin's `hooks.json` applies the same check to Bash calls inside `fa-cycle` subagents. A refused call is a bug in the run: stop and tell the user. Once run-plan has started in a session, its guard stays on until the session ends or is `/clear`ed.
+- The plugin's `SubagentStop` hook runs the plan's `Verify:` when `fa-cycle:developer` reports DONE, and sends it back once with the output if it fails. That doesn't replace your own Verify run in 4 (K4).
 
 ## 1. Preflight
 

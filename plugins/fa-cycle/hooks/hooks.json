@@ -1,0 +1,23 @@
+{
+  "description": "fa-cycle guards. Each hook acts only on fa-cycle subagents (K11): the Bash guard checks agent_type itself and starts only for git, bash and sh commands; the test gate matches fa-cycle:developer.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "if": "Bash(git *)", "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/git_guard.py\" --fa-agents", "timeout": 30 },
+          { "type": "command", "if": "Bash(bash *)", "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/git_guard.py\" --fa-agents", "timeout": 30 },
+          { "type": "command", "if": "Bash(sh *)", "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/git_guard.py\" --fa-agents", "timeout": 30 }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "^fa-cycle:developer$",
+        "hooks": [
+          { "type": "command", "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/verify_gate.py\"", "timeout": 900 }
+        ]
+      }
+    ]
+  }
+}

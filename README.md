@@ -59,7 +59,27 @@ claude plugin marketplace remove flumen-alba
 plugins/<name>/.claude-plugin/plugin.json  # plugin manifest (bump "version" on release)
 plugins/<name>/agents/                     # subagents (*.md)
 plugins/<name>/skills/<skill>/SKILL.md     # skills
+plugins/fa-cycle/hooks/                    # hooks.json, guard scripts and their tests
 ```
+
+## Guards (fa-cycle)
+
+`fa-cycle` enforces two rules with hooks, not only with prompts:
+
+- **Run guard.** In a session that has started `/fa-cycle:run-plan`, and inside
+  `fa-cycle` subagents anywhere, Bash calls that push, force or throw away work,
+  or commit on `main`/`master`, are refused (`hooks/git_guard.py`). Other sessions
+  and other subagents are not affected; `git push` works as usual there. The
+  guard stays on in a run-plan session until it ends or is `/clear`ed.
+- **Test gate.** When `fa-cycle:developer` reports DONE, the plan's `Verify:`
+  command runs, and a failure sends the developer back once with the output
+  (`hooks/verify_gate.py`).
+
+In sessions that aren't running run-plan, the plugin-wide guard starts only for
+Bash commands that run `git`, `bash` or `sh` (an `if` filter on the hook), and
+it exits at once outside `fa-cycle` agents (about 0.4 s on Windows).
+
+Hook tests: `python -m unittest discover -s plugins/fa-cycle/hooks`
 
 ## Developing the plugin
 

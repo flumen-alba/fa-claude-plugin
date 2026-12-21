@@ -306,7 +306,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
     - Evals `refiner-clear` (READY), `refiner-vague` (UNCLEAR with questions) and `refiner-big` (SPLIT into S2 and new IDs): 9/9 at 3 runs ($1.00).
     - Not tried in a real `run-plan` yet; the session must reload first to see the new agent.
 
-### [ ] S12. Hooks that enforce the rules
+### [x] S12. Hooks that enforce the rules
 
 - Value: K4 and K9 are enforced by code, not only by prompts.
 - Scope (K11): plugin agents ignore `hooks:` in their frontmatter, and the plugin is installed for every session. So:
@@ -318,6 +318,13 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - `git push` is refused during a run
   - `git push` works normally in a session that isn't running `run-plan`
   - finishing a non-`fa-cycle` subagent triggers nothing
+- Notes:
+    - 2026-12-20 done. Checked first with a probe plugin: a skill's frontmatter hooks fire only for the main session's own tool calls, not inside the subagents it starts. Plugin hooks do fire there, with `agent_type` set (`<plugin>:<agent>`; `null` in the main session). So the guard is in both places: the `run-plan` frontmatter (main session, no filter) and `hooks/hooks.json` with `--fa-agents` (only `fa-cycle:*` subagents). `${CLAUDE_PLUGIN_ROOT}` works in skill hooks too.
+    - `hooks/git_guard.py` refuses push, `reset --hard`, `clean -f`, forced checkout/switch, `checkout -- <path>`, worktree `restore`, `branch -D`, `rebase`, `filter-branch`, `update-ref -d`, `reflog expire`, `stash drop/clear`, `commit --amend`, and commits/merges on `main`/`master`. It looks inside `bash -c`/`sh -c`. It is a guard against slips, not a sandbox (eval or a script file get past it).
+    - `hooks/verify_gate.py` (SubagentStop, `^fa-cycle:developer$`): on DONE or DONE_WITH_CONCERNS it finds the plan in the developer's first prompt (`agent_transcript_path`), runs `Verify:` through bash from the repo root, and blocks once with the last 60 lines. It lets the stop through on `stop_hook_active`, other statuses, or no plan found; run-plan's own Verify stays the backstop (K4).
+    - Cost in other sessions (K11): the plugin-wide Bash hook uses `if` filters (`Bash(git *)`, `Bash(bash *)`, `Bash(sh *)`), so other commands start no process; a git command costs ~0.4 s of Python start-up.
+    - Accept checks, live with `claude -p` in scratch repos with local bare remotes: planted failing test → the developer's DONE was blocked and it reported BLOCKED without touching the test ($0.27); `git push` after `/fa-cycle:run-plan` in the same session → refused, remote empty; `git push` in a plain session → pushed; a general-purpose subagent's push → pushed, no SubagentStop hook ran (debug log). The developer refuses to push by its own rule, so the subagent guard was checked with a scratch copy whose rule 4 was loosened: refused (also via `bash -c`), and `echo` started no hook. 17 unit tests: `python -m unittest discover -s plugins/fa-cycle/hooks`.
+    - Not checked: whether the skill hook survives compaction or `/reload-plugins` mid-session.
 
 ### [ ] S13. Skill `verify` (per project) plus lint and format
 
