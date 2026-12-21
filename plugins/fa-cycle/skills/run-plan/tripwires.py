@@ -3,8 +3,9 @@
 Usage: python tripwires.py <plan.md>   (run from the repo root)
 
 Lists uncommitted changed files (tracked and untracked) that are costly to
-reverse: dependency manifests and lockfiles, schema or migration files, and
-files matching the plan's `Costly paths:` globs. Prints one `TRIPWIRE: <rule>:
+reverse: dependency manifests and lockfiles, schema or migration files, the
+project's verify commands (`.claude/skills/verify/`, which decide whether a
+step passes), and files matching the plan's `Costly paths:` globs. Prints one `TRIPWIRE: <rule>:
 <path>` line per hit and exits 1 if there are any, else prints `TRIPWIRES:
 none` and exits 0. The plan file itself is ignored.
 """
@@ -61,7 +62,9 @@ def main():
         if path == plan_rel or path.endswith(".decisions.md"):
             continue
         name = path.rsplit("/", 1)[-1]
-        if name in MANIFESTS or any(fnmatch.fnmatch(name, g) for g in MANIFEST_GLOBS):
+        if path.startswith(".claude/skills/verify/"):
+            hits.append(("verify-commands", path))
+        elif name in MANIFESTS or any(fnmatch.fnmatch(name, g) for g in MANIFEST_GLOBS):
             hits.append(("dependency", path))
         elif any(match(path, g) for g in SCHEMA_GLOBS):
             hits.append(("schema", path))

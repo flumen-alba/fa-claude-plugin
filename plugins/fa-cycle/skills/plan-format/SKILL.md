@@ -14,7 +14,7 @@ The first line is `# <title>`. Right under it is a bullet list of `- Key: value`
 | Key | Required | Meaning |
 |---|---|---|
 | `Status:` | yes | `Not started`, `In progress`, `Done` or `Blocked` |
-| `Verify:` | yes | One shell command, in backticks, that must pass after every step. It may chain linting: `` `npm test && npm run lint` `` |
+| `Verify:` | yes, unless the project has a verify skill | One shell command, in backticks, that must pass after every step. It may chain linting: `` `npm test && npm run lint` ``. A project's `.claude/skills/verify/SKILL.md` (with `Test:`, `Lint:` and `Format:` lines) takes its place; without backticks the line is only a pointer, e.g. `- Verify: from .claude/skills/verify` |
 | `Costly paths:` | no | Comma-separated globs (public API, schema). Changes there always go to the user (diff tripwires). |
 | `Tests:` | no | Kinds of tests required, overriding the default "unit, plus integration across a boundary". Example: `unit + e2e` |
 | `Branch:` | no | Branch the plan is built on. |

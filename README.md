@@ -60,7 +60,19 @@ plugins/<name>/.claude-plugin/plugin.json  # plugin manifest (bump "version" on 
 plugins/<name>/agents/                     # subagents (*.md)
 plugins/<name>/skills/<skill>/SKILL.md     # skills
 plugins/fa-cycle/hooks/                    # hooks.json, guard scripts and their tests
+plugins/fa-cycle/templates/verify/          # template for a project's verify skill
+.claude/skills/verify/                     # this repo's own verify commands
 ```
+
+## Project verify commands (fa-cycle)
+
+Each project that runs fa-cycle plans keeps its test, lint and format commands
+in `.claude/skills/verify/SKILL.md`. Copy
+`plugins/fa-cycle/templates/verify/SKILL.md` there and edit its `- Test:`,
+`- Lint:` and `- Format:` lines. `run-plan` runs Test and Lint after every
+developer turn, and Format then Test and Lint again before each commit. Without
+the skill it falls back to the plan's `Verify:` line. A step that changes the
+skill trips a tripwire, so the user has to approve it.
 
 ## Guards (fa-cycle)
 
@@ -71,15 +83,17 @@ plugins/fa-cycle/hooks/                    # hooks.json, guard scripts and their
   or commit on `main`/`master`, are refused (`hooks/git_guard.py`). Other sessions
   and other subagents are not affected; `git push` works as usual there. The
   guard stays on in a run-plan session until it ends or is `/clear`ed.
-- **Test gate.** When `fa-cycle:developer` reports DONE, the plan's `Verify:`
-  command runs, and a failure sends the developer back once with the output
+- **Test gate.** When `fa-cycle:developer` reports DONE, the project's verify
+  check runs, and a failure sends the developer back once with the output
   (`hooks/verify_gate.py`).
 
 In sessions that aren't running run-plan, the plugin-wide guard starts only for
 Bash commands that run `git`, `bash` or `sh` (an `if` filter on the hook), and
 it exits at once outside `fa-cycle` agents (about 0.4 s on Windows).
 
-Hook tests: `python -m unittest discover -s plugins/fa-cycle/hooks`
+Unit tests: `python -m unittest discover -s plugins/fa-cycle/hooks` and
+`python -m unittest discover -s plugins/fa-cycle/skills/run-plan`, or run
+this repo's `/verify`.
 
 ## Developing the plugin
 

@@ -41,6 +41,7 @@ class Gate(unittest.TestCase):
         out = verify_gate.decide(event(repo, f"Plan: {repo}/plan.md, step S1, repo root {repo}"))
         self.assertEqual(out["decision"], "block")
         self.assertIn("planted-failure", out["reason"])
+        self.assertIn("plan Verify:", out["reason"])
         self.assertIn("STATUS: BLOCKED", out["reason"])
 
     def test_relative_plan_path_and_concerns(self):
@@ -76,6 +77,15 @@ class Gate(unittest.TestCase):
         repo = make_repo("exit 1")
         for agent in ["fa-cycle:reviewer", "Explore", None, "other:developer"]:
             self.assertIsNone(verify_gate.decide(event(repo, f"Plan: {repo}/plan.md", agent=agent)))
+
+    def test_project_verify_skill_is_used(self):
+        repo = make_repo("exit 0")  # plan Verify passes, but the project skill wins
+        os.makedirs(os.path.join(repo, ".claude", "skills", "verify"))
+        with open(os.path.join(repo, ".claude", "skills", "verify", "SKILL.md"), "w") as f:
+            f.write("---\nname: verify\ndescription: x\n---\n- Test: `exit 0`\n- Lint: `echo lint-broke; exit 1`\n")
+        out = verify_gate.decide(event(repo, "no plan path in this prompt"))
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("lint-broke", out["reason"])
 
     def test_no_plan_in_prompt(self):
         repo = make_repo("exit 1")

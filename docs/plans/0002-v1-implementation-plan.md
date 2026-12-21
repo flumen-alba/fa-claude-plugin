@@ -4,7 +4,7 @@
 - Status: In progress
 - Source: [0001 — Agentic metaplan](0001-agentic-metaplan.md)
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
-- Verify: `claude plugin validate . && claude plugin eval plugins/fa-cycle --ablation none --runs 1 --trust-plugin --no-publish --scaffold --allow-tools Write Edit -j 5` (the evals since S9; see `plugins/fa-cycle/evals/README.md`)
+- Verify: from .claude/skills/verify/SKILL.md (since S13: plugin validation, unit tests, and the evals since S9)
 - Branch: one branch per phase. Phase 1 is built on `feat/phase-1-mvp`, and you merge it into `main` through a PR when S7 passes (K9).
 
 ## How to read this plan
@@ -326,12 +326,18 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
     - Accept checks, live with `claude -p` in scratch repos with local bare remotes: planted failing test → the developer's DONE was blocked and it reported BLOCKED without touching the test ($0.27); `git push` after `/fa-cycle:run-plan` in the same session → refused, remote empty; `git push` in a plain session → pushed; a general-purpose subagent's push → pushed, no SubagentStop hook ran (debug log). The developer refuses to push by its own rule, so the subagent guard was checked with a scratch copy whose rule 4 was loosened: refused (also via `bash -c`), and `echo` started no hook. 17 unit tests: `python -m unittest discover -s plugins/fa-cycle/hooks`.
     - Not checked: whether the skill hook survives compaction or `/reload-plugins` mid-session.
 
-### [ ] S13. Skill `verify` (per project) plus lint and format
+### [x] S13. Skill `verify` (per project) plus lint and format
 
 - Value: carries out O5 and moves the test command out of the plan header.
 - In the plugin, write a template and convention for `verify`. Each project keeps its own copy in `.claude/skills/verify/` with its test, lint and format commands.
 - Update `run-plan` to run lint and format, then verify again, before committing (K10). If no project `verify` exists, fall back to the plan's `Verify:` line.
 - Accept when: a step with a style mistake is committed only after it is fixed.
+- Notes:
+    - 2026-12-20 done. Convention: a project's `.claude/skills/verify/SKILL.md` holds `- Test:`, `- Lint:` and `- Format:` lines, one backticked command each; `{files}` stands for the step's changed files. Template in `plugins/fa-cycle/templates/verify/SKILL.md`. This repo has its own (validate, unit tests, evals), and this plan's `Verify:` line now only points to it.
+    - `skills/run-plan/verify.py` (`show`, `check`, `fix`) reads the project skill, else the plan's `Verify:` line. run-plan uses it in preflight, in 4, and for a new **polish** before each commit: `fix` (Format), then `check` again; a failure is a round. `fix` keeps the plan and decisions files as they were and reverts tracked files outside the step that the formatter touched (they were clean, so nothing is lost). The S12 gate hook now runs the same `check`.
+    - The developer runs Test and Lint, but not Format (K10). A change to `.claude/skills/verify/` is a tripwire (`verify-commands`), so a developer can't weaken the checks unnoticed.
+    - Accept check, live `/fa-cycle:run-plan` in a scratch repo with a stdlib lint (trailing whitespace, tabs) and formatter, and a planted mistake in `greet.py`, which the step edits: the developer saw lint fail and fixed it; polish ran `fix` and `check` (both PASS) and the commit has no mistake. 0 rounds, $0.90. The formatter fixing a mistake on its own is covered by unit tests (`test_verify.py`, 9 tests; gate 10 tests).
+    - Cost: in this repo the developer gate now runs the evals too (as the old `Verify:` did).
 
 ### [ ] S14. Agent `security-reviewer`
 

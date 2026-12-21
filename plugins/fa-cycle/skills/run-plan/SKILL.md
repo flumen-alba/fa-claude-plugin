@@ -19,11 +19,11 @@ Plan: `$ARGUMENTS`. If it is empty, ask the user for the plan path.
 
 **Guards (S12).** Two hooks back up the rules below with code, so don't try to work around them:
 - This skill's `PreToolUse` hook refuses your own Bash calls that push, force or throw away work (`reset --hard`, `clean -f`, `checkout -- <path>`, `restore`, `branch -D`, `rebase`, `stash drop`, `commit --amend`), and any commit or merge on `main` or `master`. The plugin's `hooks.json` applies the same check to Bash calls inside `fa-cycle` subagents. A refused call is a bug in the run: stop and tell the user. Once run-plan has started in a session, its guard stays on until the session ends or is `/clear`ed.
-- The plugin's `SubagentStop` hook runs the plan's `Verify:` when `fa-cycle:developer` reports DONE, and sends it back once with the output if it fails. That doesn't replace your own Verify run in 4 (K4).
+- The plugin's `SubagentStop` hook runs the verify check (see 4) when `fa-cycle:developer` reports DONE, and sends it back once with the output if it fails. That doesn't replace your own Verify run in 4 (K4).
 
 ## 1. Preflight
 
-1. Read the plan header. Stop and tell the user if it has no `Verify:` line.
+1. Read the plan header. Run `python "<this skill's base directory>/verify.py" <plan file> show` from the repo root: it prints where the verify commands come from, the project's `.claude/skills/verify/SKILL.md` or else the plan's `Verify:` line. If it prints `VERIFY: none`, stop and tell the user to add one (template: `templates/verify/SKILL.md` in this plugin, two levels above this skill's base directory).
 2. Branch (K9). Run `git branch --show-current`. If it is `main` or `master`, switch to the plan's `Branch:` value (creating it if needed), or else create `feat/<plan-file-name>`. If you are on some other branch that differs from the plan's `Branch:` line, ask the user which to use. Never work on `main` or `master`.
 3. Run `git status --porcelain`. If a step is marked `[~]`, uncommitted changes are expected: they are that step's partial work (see 2). Otherwise, if there are uncommitted changes outside the plan and decisions files, stop and ask the user what to do. Don't stash or discard them yourself.
 4. Note the run's start time (`date`).
@@ -68,7 +68,7 @@ Handle its final block:
 
 ## 4. Verify (K4)
 
-Run the plan's `Verify:` command yourself. Never trust the developer's claim that tests pass. If it fails, resume the same developer with the last 60 lines of output and "Verify failed; fix it". That counts as one round (see 6). When it passes, run the **tripwires** from the repo root: `python "<this skill's base directory>/tripwires.py" <plan file>`. Each `TRIPWIRE:` line is a C1 decision caught after the fact, unless `decisions.md` already approves that change for this step. Handle them (see Decisions below), then go to 5. This check is a script, not a judgement (K10): never skip it.
+Run the verify check yourself, from the repo root: `python "<this skill's base directory>/verify.py" <plan file> check`. It runs the project's Test and Lint commands (or the plan's `Verify:` line when the project has no verify skill) and prints the tail of any failure. Never trust the developer's claim that tests pass. If it fails, resume the same developer with that output and "Verify failed; fix it". That counts as one round (see 6). When it passes, run the **tripwires** from the repo root: `python "<this skill's base directory>/tripwires.py" <plan file>`. Each `TRIPWIRE:` line is a C1 decision caught after the fact, unless `decisions.md` already approves that change for this step. Handle them (see Decisions below), then go to 5. This check is a script, not a judgement (K10): never skip it.
 
 **Stray files.** Running Verify can leave build or cache output (`__pycache__`, `*.pyc`, `.pytest_cache`, `coverage` files, `node_modules/.cache` and the like). Before review, run `git status --porcelain` and look at the untracked files the developer did not list in FILES. Delete the ones that are clearly build or cache output. Treat any other unlisted file as a decision caught after the fact (see Decisions below). Never let such files reach the `git add -A` in 7.
 
@@ -101,7 +101,7 @@ Follow the `fa-cycle:decision-policy` skill. Log every decision in `<plan-name>.
 
 ## 6. Rounds (K5)
 
-A round is one resume of the developer after a failed verify or a FIX verdict. Before each round, add a line `round <R>/3: <reason in a few words>` to the step's notes and save the plan, so the rounds can be checked afterwards. After the fix, go back to 4.
+A round is one resume of the developer after a failed verify, a FIX verdict, or a failed polish (see 7). Before each round, add a line `round <R>/3: <reason in a few words>` to the step's notes and save the plan, so the rounds can be checked afterwards. After the fix, go back to 4.
 
 Rounds 1 and 2 resume the same developer. For **round 3**, start a **fresh** developer instead (the stuck one may be anchored on a wrong approach): give it the step ID, the current `git diff` (after `git add -N .`), the latest findings or verify output, and the step's notes, with "Two fix rounds did not pass. Take a fresh look; you may redo the approach." Update the in-flight line to its ID.
 
@@ -110,7 +110,7 @@ After **3 rounds** that still fail, mark the step `[!]`, put the latest findings
 ## 7. Finish the step
 
 - Done or blocked: first remove the step's `in flight:`, `last developer:` and `reviewed:` lines.
-- Done: mark the step `[x]` and add a notes line: date, rounds used, and the number of decisions (asked and auto). Then commit everything, plan and decisions file included: `git add -A` then `git commit -m "<type>(<scope>): <step title> (S<n>)"`. Use `feat` unless the step is clearly docs, test or fix work.
+- Done: first **polish** (O5, K10). Run `python "<this skill's base directory>/verify.py" <plan file> fix`, which runs the project's Format commands on the step's files, then the `check` command again. If either fails, that's a round (see 6): resume the developer with the output and "Formatting or lint failed after review; fix it", then go back to 4. `fix` keeps the plan and decisions files as they were and reverts files outside the step that the formatter touched; copy its `KEPT:` and `REVERTED` lines, if any, into the step's notes. Apply the stray-files rule (see 4) again. When both pass, mark the step `[x]` and add a notes line: date, rounds used, and the number of decisions (asked and auto). Then commit everything, plan and decisions file included: `git add -A` then `git commit -m "<type>(<scope>): <step title> (S<n>)"`. Use `feat` unless the step is clearly docs, test or fix work.
 - Blocked: add a notes line `blocked <date>: <reason in a few words>`. Also add `stash: "fa-cycle: blocked S<n>"` to the notes, so the user can `git stash apply` it later. Don't commit the step's code. Commit only the plan and decisions files with the `[!]` marker and notes: `git commit -m "chore(plan): block S<n>" -- <plan file> <decisions file>`. Then put the step's code aside under that name so the next step starts clean: `git stash push -u -m "fa-cycle: blocked S<n>"`. Preflight made sure every uncommitted change is this step's own. Don't amend the commit afterwards: the stash would then sit on a commit that is no longer on the branch.
 
 Never push and never open a PR (K11).
