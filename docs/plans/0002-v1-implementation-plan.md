@@ -246,13 +246,19 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
     - Retest on S4 with the rules frozen: 8 shared decisions, all 8 the same class. Rule 1 caught the whole-file rewrite of the inventory as C1 in both copies.
     - Open: two classes still rest on the orchestrator's reading of a quote (does "creates a line" cover creating a missing file). The orchestrator is the only classifier; an independent classifier was not tried.
 
-### [ ] S23. Fix-loop and stop-path test run
+### [x] S23. Fix-loop and stop-path test run
 
 - Value: fixes S7 Problems 3 and 4. The fix loop, the 3-round cap, `[!]`, the blocked-step stash and the plugin-reload stop have never run.
 - Make a throwaway sample plan with: a step whose first attempt the reviewer must reject (a planted spec requirement), a step that can't pass in 3 rounds, a step that depends on it, and a step that edits a file under the running plugin's folder (a copy pointed at by `--plugin-dir`).
 - Record each round as a line in the step notes (`round R/3: <reason>`) so the result can be checked.
 - Accept when: the FIX step finishes in more than one round; the impossible step ends `[!]` with its stash named and its dependent skipped; the reload stop fires with a final report.
 - Try while here: after 2 rounds on the same developer, use a fresh developer on a stronger model for round 3 (superpowers rounds 4–5). Add a cap on re-dispatching a `BLOCKED` step.
+- Notes:
+    - 2026-12-20 done. Test repo `C:/code/fa-s23-test`, run in a session started with `--plugin-dir` on a plugin copy inside the repo (it replaces the installed fa-cycle for that session). A planted `gate.py` in `Verify:` passes while the notes say `in flight:` and fails once they say `last developer:`, so the rounds were deterministic.
+    - Results: S1 done after 1 round; S2 ran 3 rounds (round 3 on a fresh developer) and ended `[!]` with its code in stash `fa-cycle: blocked S2`; S3 skipped; S4 changed the plugin copy and the run stopped for `/reload-plugins` with a final report. The rerun after reloading found nothing ready and reported S3 as skipped.
+    - Added to run-plan: a `round R/3: <reason>` notes line per round; a fresh developer for round 3; a `blocked <date>` notes line, and a question before running a step that has been blocked twice.
+    - Fixed after the test: the blocked commit was amended to add the stash name, which left the stash on a commit that was no longer on the branch. Now the stash name is written before the commit, so there's no amend.
+    - Not done: a stronger model for round 3 (the developer already runs on Opus). The reviewer's FIX path was not forced; the gate only forces failed verifies.
 
 ### [ ] S9. Plugin evals
 

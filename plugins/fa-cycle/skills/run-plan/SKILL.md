@@ -28,7 +28,8 @@ Re-read the plan's markers each time you come here; the plan file is the only st
 
    Then go on as in 3, with rounds counted from 1.
 2. Otherwise pick the first **ready** step (K13): marker `[ ]`, and every dependency `[x]` (see plan-format, Readiness). A step that depends, directly or through other steps, on a `[!]` step is never ready: skip it and remember it as skipped, with the blocked step as the reason.
-3. If no step is ready, go to 9 (O6).
+3. **Blocked before.** A ready step whose notes already hold 2 or more `blocked` lines (the user put it back to `[ ]` after earlier blocks) is not run again on its own: ask the user whether to run it once more or leave it `[!]`. Don't count it as ready until they answer.
+4. If no step is ready, go to 9 (O6).
 
 Replace the step's marker with `[~]`, set the plan's `Status:` to `In progress`, and note the step's start time.
 
@@ -66,13 +67,17 @@ Follow the `fa-cycle:decision-policy` skill. Log every decision in `<plan-name>.
 
 ## 6. Rounds (K5)
 
-A round is one resume of the developer after a failed verify or a FIX verdict. After the fix, go back to 4. After **3 rounds** that still fail, mark the step `[!]`, put the latest findings or verify output in its notes, and go to 7.
+A round is one resume of the developer after a failed verify or a FIX verdict. Before each round, add a line `round <R>/3: <reason in a few words>` to the step's notes and save the plan, so the rounds can be checked afterwards. After the fix, go back to 4.
+
+Rounds 1 and 2 resume the same developer. For **round 3**, start a **fresh** developer instead (the stuck one may be anchored on a wrong approach): give it the step ID, the current `git diff` (after `git add -N .`), the latest findings or verify output, and the step's notes, with "Two fix rounds did not pass. Take a fresh look; you may redo the approach." Update the in-flight line to its ID.
+
+After **3 rounds** that still fail, mark the step `[!]`, put the latest findings or verify output in its notes, and go to 7.
 
 ## 7. Finish the step
 
 - Done or blocked: first remove the step's `in flight:` or `last developer:` line.
 - Done: mark the step `[x]` and add a notes line: date, rounds used, and the number of decisions (asked and auto). Then commit everything, plan and decisions file included: `git add -A` then `git commit -m "<type>(<scope>): <step title> (S<n>)"`. Use `feat` unless the step is clearly docs, test or fix work.
-- Blocked: don't commit the step's code. Commit only the plan and decisions files with the `[!]` marker and notes: `git commit -m "chore(plan): block S<n>" -- <plan file> <decisions file>`. Then put the step's code aside so the next step starts clean: `git stash push -u -m "fa-cycle: blocked S<n>"`. Preflight made sure every uncommitted change is this step's own. Add the stash name to the step's notes (amend that same commit) so the user can `git stash apply` it later.
+- Blocked: add a notes line `blocked <date>: <reason in a few words>`. Also add `stash: "fa-cycle: blocked S<n>"` to the notes, so the user can `git stash apply` it later. Don't commit the step's code. Commit only the plan and decisions files with the `[!]` marker and notes: `git commit -m "chore(plan): block S<n>" -- <plan file> <decisions file>`. Then put the step's code aside under that name so the next step starts clean: `git stash push -u -m "fa-cycle: blocked S<n>"`. Preflight made sure every uncommitted change is this step's own. Don't amend the commit afterwards: the stash would then sit on a commit that is no longer on the branch.
 
 Never push and never open a PR (K11).
 
