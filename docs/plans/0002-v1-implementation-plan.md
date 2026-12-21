@@ -216,12 +216,37 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 
 ## Phase 2 — Enhancements, most valuable first
 
-### [ ] S8. Compare with obra/superpowers
+### [x] S8. Compare with obra/superpowers
 
 - Value: the MVP's real pain points now show which of superpowers' ideas are worth taking.
 - Read its plan-execution and subagent-driven-development skills, and re-read `writing-plans`, against what went wrong in S7.
 - Deliverable: `docs/research/0003-superpowers-notes.md`. No code.
 - Accept when: each idea worth taking is recorded as a note on the step it changes, or as a new step.
+
+- Notes: done 2026-12-20, see `docs/research/0003-superpowers-notes.md`. Problems 1–4 from S7 became S21–S23; other ideas are notes on S10, S16, S17, S18, S19.
+
+### [ ] S21. Guard against a second developer on resume
+
+- Value: fixes S7 Problem 1. After Esc a background developer keeps writing, so a rerun can start a second one on the same files.
+- Before calling the developer, `run-plan` writes the agent ID and start time into the step's notes (`in flight: <id> since <time>`) as soon as it has the ID.
+- On resume of a `[~]` step that has an in-flight line: check whether that agent is still running (ListAgents). If it is, wait for it in bounded stretches and use its result. If it has finished, resume it with SendMessage instead of starting a fresh developer. Start a fresh one only if neither works.
+- Accept when: Esc during a developer, then an immediate rerun, ends with one developer's work, and no second developer is started while the first is live.
+
+### [ ] S22. Stable decision classes
+
+- Value: fixes S7 Problem 2. The developers' confidence numbers drift (0.7 vs 0.8 for the same choice), so the C2/C3 split is unstable.
+- The developer reports facts for each assumption: what it chose, the alternatives, and what is affected (public API, data, dependencies, files outside the step). It gives no confidence number.
+- `decision-policy` classifies from fixed rules on those facts. The orchestrator is the only decider. Every log entry gets `cost if wrong`.
+- Add the `DONE_WITH_CONCERNS` and `NEEDS_CONTEXT` developer statuses (from superpowers) and say how `run-plan` handles each.
+- Accept when: classifying the 9 S7 decisions twice, from two fresh developers' reports, gives the same classes.
+
+### [ ] S23. Fix-loop and stop-path test run
+
+- Value: fixes S7 Problems 3 and 4. The fix loop, the 3-round cap, `[!]`, the blocked-step stash and the plugin-reload stop have never run.
+- Make a throwaway sample plan with: a step whose first attempt the reviewer must reject (a planted spec requirement), a step that can't pass in 3 rounds, a step that depends on it, and a step that edits a file under the running plugin's folder (a copy pointed at by `--plugin-dir`).
+- Record each round as a line in the step notes (`round R/3: <reason>`) so the result can be checked.
+- Accept when: the FIX step finishes in more than one round; the impossible step ends `[!]` with its stash named and its dependent skipped; the reload stop fires with a final report.
+- Try while here: after 2 rounds on the same developer, use a fresh developer on a stronger model for round 3 (superpowers rounds 4–5). Add a cap on re-dispatching a `BLOCKED` step.
 
 ### [ ] S9. Plugin evals
 
@@ -239,6 +264,8 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Value: makes reviews consistent and lets a second reviewer reuse them.
 - Move the severity definitions and the checklist out of `reviewer.md` into `plugins/fa-cycle/skills/review-rubric/SKILL.md`. Preload it with `skills:` in the agent's frontmatter.
 - Accept when: `reviewer` gives the same verdicts on the S3 test diffs.
+
+- Notes (S8): add a scoped re-review for fix rounds, where the reviewer marks each open finding ADDRESSED or NOT ADDRESSED and doesn't review the whole diff again. The orchestrator re-grades severity by effect and never filters findings before review.
 
 ### [ ] S11. Agent `plan-refiner`
 
@@ -289,6 +316,8 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Build `plugins/fa-cycle/skills/write-plan/SKILL.md`. It turns a goal or a PRD into a plan in the `plan-format` format, with small steps and acceptance criteria.
 - Accept when: `plan-refiner` returns `READY` for at least 80% of the steps in a generated plan.
 
+- Notes (S8): add `Review Focus` (likely failure modes, each with its test) to the plan header, `Files:` and `Interfaces:` to each step, and `Run:`/`Expected:` lines for verification.
+
 ### [ ] S17. Agent `explorer`
 
 - Value: lower cost and better focus for the Opus developer.
@@ -296,12 +325,16 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Update `run-plan` to pass the brief to the developer.
 - Accept when: on the S7 sample plan, the developer uses at least 25% fewer tokens than the S7 baseline, and the same reviews still pass.
 
+- Notes (S8): pass a brief file (plan header, constraints, the step) instead of the plan path. The developer writes its long report to a file and returns a short final block. Name the model for every dispatch, by kind of work.
+
 ### [ ] S18. Agent `phase-reviewer`
 
 - Value: catches design drift that step-by-step review misses.
 - Build `plugins/fa-cycle/agents/phase-reviewer.md`. It reviews all of a phase's changes together (the diff since the phase began).
 - Update `run-plan` to call it when a phase is finished. Its findings become new steps, which the user approves.
 - Accept when: it runs once per finished phase and its findings are added to the plan.
+
+- Notes (S8): review the whole branch on the strongest model, then run one fix wave only.
 
 ### [ ] S19. Skill `run-report`
 
@@ -313,6 +346,8 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - questions asked of the user
   - blocked steps
 - Accept when: the S7 sample run produces a report in this template.
+
+- Notes (S8): log Minor findings as deferred and list them in the report.
 
 ---
 
