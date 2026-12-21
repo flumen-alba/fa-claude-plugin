@@ -41,6 +41,8 @@ Call the `fa-cycle:developer` agent (foreground) with: the plan path, the step I
 Handle its final block:
 - `STATUS: DONE` → classify every `ASSUMPTIONS:` item with `fa-cycle:decision-policy`. Log C2 items as `auto`. Handle C1 and C3 items as decisions caught after the fact (see Decisions below). Then go to 4.
 - `STATUS: DECISION_NEEDED` → classify it with the `fa-cycle:decision-policy` skill. C1 or C3: ask the user with AskUserQuestion. C2: take the developer's recommendation. Log it in the decisions file either way, resume the same developer with the answer, and handle its next block the same way.
+- `STATUS: DONE_WITH_CONCERNS` → as `DONE`, and also handle each `CONCERNS:` item with `fa-cycle:decision-policy`: a concern that the spec may be wrong is asked; any other goes in the step's notes and the final report. Never pass concerns to the reviewer (K7).
+- `STATUS: NEEDS_CONTEXT` → look for MISSING yourself (read the files at WHERE, or the repo). If you find it, resume the same developer with it. If not, ask the user, then resume with the answer. This doesn't count as a round. A second `NEEDS_CONTEXT` for the same thing → treat as `BLOCKED`.
 - `STATUS: BLOCKED` → mark the step `[!]`, put REASON and NEEDS in its notes, and go to 7.
 
 ## 4. Verify (K4)

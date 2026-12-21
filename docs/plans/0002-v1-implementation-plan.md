@@ -234,13 +234,17 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Accept when: Esc during a developer, then an immediate rerun, ends with one developer's work, and no second developer is started while the first is live.
 - Notes: done 2026-12-20, tested on a copy of the S7 sample plan. Still running: a rerun found the S4 developer running and waited; one developer, one commit. Finished: a rerun resumed the finished S3 developer by its ID and got its result again. Esc in the main prompt changes little, because agents run in the background and the orchestrator is usually idle; the real risk is any rerun while a developer is live. Follow-up: a rerun during review starts a new reviewer (harmless, wasted work); record the reviewer ID the same way.
 
-### [ ] S22. Stable decision classes
+### [x] S22. Stable decision classes
 
 - Value: fixes S7 Problem 2. The developers' confidence numbers drift (0.7 vs 0.8 for the same choice), so the C2/C3 split is unstable.
 - The developer reports facts for each assumption: what it chose, the alternatives, and what is affected (public API, data, dependencies, files outside the step). It gives no confidence number.
 - `decision-policy` classifies from fixed rules on those facts. The orchestrator is the only decider. Every log entry gets `cost if wrong`.
 - Add the `DONE_WITH_CONCERNS` and `NEEDS_CONTEXT` developer statuses (from superpowers) and say how `run-plan` handles each.
 - Accept when: classifying the 9 S7 decisions twice, from two fresh developers' reports, gives the same classes.
+- Notes:
+    - 2026-12-20 done. Tested on two fresh copies of the S7 sample (S1–S3, one developer per copy per step): 12 shared decisions, all 12 the same class. Three rule refinements were made during that test (a cited quote must rule out every alternative; message wording is not visible; the orchestrator looks for a deciding phrase itself, whatever the basis label).
+    - Retest on S4 with the rules frozen: 8 shared decisions, all 8 the same class. Rule 1 caught the whole-file rewrite of the inventory as C1 in both copies.
+    - Open: two classes still rest on the orchestrator's reading of a quote (does "creates a line" cover creating a missing file). The orchestrator is the only classifier; an independent classifier was not tried.
 
 ### [ ] S23. Fix-loop and stop-path test run
 
