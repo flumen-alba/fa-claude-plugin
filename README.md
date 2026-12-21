@@ -85,6 +85,24 @@ risky added lines (credential-looking strings, SQL, shell, `eval`,
 deserialization, auth checks, weak crypto, TLS verification off). Other steps
 skip it; the step's notes say `security: ran` or `security: skipped`.
 
+## Commits (fa-cycle)
+
+Each finished step is one commit, in the `fa-cycle:commit-conventions` format:
+
+```
+feat(slugs): Slugify helper (S1)
+
+Rounds: 0
+Decisions: asked 0, auto 2
+Security: skipped
+```
+
+A blocked step commits only the plan as `chore(plan): block S<n>`.
+`skills/run-plan/commits.py` checks each message before `run-plan` commits it,
+and the run's whole range for its final report (`COMMITS:` line). To check a
+branch by hand: `python plugins/fa-cycle/skills/run-plan/commits.py range
+main..HEAD --plan <plan file>`.
+
 ## Guards (fa-cycle)
 
 `fa-cycle` enforces two rules with hooks, not only with prompts:

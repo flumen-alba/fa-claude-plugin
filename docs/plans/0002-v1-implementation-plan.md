@@ -348,11 +348,13 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Notes:
   - 2026-12-20 done: `skills/run-plan/security_scope.py` (path rules, secret and sink keyword rules on added lines, the plan's optional `Security paths:`, and an `<old-tree> <new-tree>` mode for fix diffs) decides whether the security reviewer runs; run-plan §5 calls it next to the reviewer, each reviewer re-checks its own open findings, and either FIX makes the verdict FIX. 9 unit tests (36 in all): a planted secret is flagged at its line, an unrelated slug step gives `SECURITY: skip`. Evals `security-secret` (hardcoded `sk-live` key → Critical, FIX) and `security-clean` (key from the environment → PASS) pass 2/2 ($0.77). Live run-plan on a scratch two-step plan: the unrelated S1 committed with `security: skipped`; S2 (an `api/` path with SQL) was flagged by the scope script, ran both reviewers side by side and committed with `security: ran`; the security reviewer passed it (bound parameter, with a test). Both steps passed in 0 rounds, $1.24 for the run. The rules over-trigger on purpose (a fake `"test-key"` in a test fires); a needless review costs about $0.20.
 
-### [ ] S15. Skill `commit-conventions`
+### [x] S15. Skill `commit-conventions`
 
 - Value: a clean, predictable history with one commit per step.
 - Build `plugins/fa-cycle/skills/commit-conventions/SKILL.md`: message format, how the step ID is referenced, and that each step is exactly one commit.
 - Accept when: every commit in a test run follows the format.
+- Notes:
+  - 2026-12-20 done: subject `<type>(<scope>): <step title> (S<n>)` (at most 72 characters, scope required) plus `Rounds:`, `Decisions:` and `Security:` git trailers; a blocked step is `chore(plan): block S<n>`; other commits have no step ID and no trailers. `skills/run-plan/commits.py` checks a message before run-plan commits it (`message <file> --step S<n>`, then `git commit -F` from a file inside `.git`), and `range <start>..HEAD --plan <plan>` checks a run's history for the final report's `COMMITS:` line: the format, no step ID in two step commits, and that each step commit marks its step `[x]`. 15 unit tests (51 in all). Live run-plan on a scratch three-step plan (two code steps and one docs step): 3 commits (`feat(text)` ×2, `docs(readme)`), all with trailers, `COMMIT: 3 checked, 0 bad`, 0 rounds, $1.29. The orchestrator kept the titles' capitals, so the skill now says to use the title as written. A rule to lowercase the first letter would need judgement about names, which the script can't check. The orchestrator also skipped the `in flight:` line, because it waited for each developer in the foreground. That predates S15 and is harmless when nothing is interrupted.
 
 ### [ ] S16. Skill `write-plan`
 
