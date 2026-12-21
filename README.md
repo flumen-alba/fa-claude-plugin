@@ -2,7 +2,7 @@
 
 A Claude Code marketplace (`flumen-alba`) that contains two plugins:
 
-- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, developer and reviewer agents).
+- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, developer and reviewer agents).
 - `fa-general`: general skills and agents unrelated to the cycle.
 
 Install either or both.

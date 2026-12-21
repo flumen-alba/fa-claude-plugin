@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:developer and fa-cycle:reviewer agents. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
+description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:plan-refiner, fa-cycle:developer and fa-cycle:reviewer agents. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
 argument-hint: <path/to/plan.md>
 ---
 
@@ -30,6 +30,15 @@ Re-read the plan's markers each time you come here; the plan file is the only st
 2. Otherwise pick the first **ready** step (K13): marker `[ ]`, and every dependency `[x]` (see plan-format, Readiness). A step that depends, directly or through other steps, on a `[!]` step is never ready: skip it and remember it as skipped, with the blocked step as the reason.
 3. **Blocked before.** A ready step whose notes already hold 2 or more `blocked` lines (the user put it back to `[ ]` after earlier blocks) is not run again on its own: ask the user whether to run it once more or leave it `[!]`. Don't count it as ready until they answer.
 4. If no step is ready, go to 9 (O6).
+5. **Refine.** For a step picked in 2.2 (not a resume), call `fa-cycle:plan-refiner` with the plan path and step ID, unless the step's notes already have a `refiner:` line. Handle its verdict:
+   - `READY` → add `refiner: READY <date>` to the notes and go on.
+   - `UNCLEAR` (K13) → mark the step `[!]` and add the refiner's questions to its notes, one per line. Go to 7 (blocked) with the reason `unclear`. No code was written, so leave out the stash line and the `git stash`. The user unblocks it by answering the questions in the step's text and setting it back to `[ ]`.
+   - `SPLIT` → the split changes the plan, so ask the user with AskUserQuestion. Show the refiner's reasons and its proposed steps (titles and `Accept when:` lines), with the options: apply the split, run the step as it is, or block it.
+     - **Apply**: replace the step in the plan with the proposed steps, in place. Check the new IDs are unused. Any other step whose `Depends on:` names the old ID now names the last new piece instead. Add `refiner: split approved <date>` to the notes of every piece, so they aren't refined again. Go back to 2.
+     - **As it is**: add `refiner: user kept as is <date>` and go on.
+     - **Block**: as UNCLEAR, with the refiner's reasons in place of questions.
+
+   Log the answer in the decisions file (see Decisions). Never apply a split without the user.
 
 Replace the step's marker with `[~]`, set the plan's `Status:` to `In progress`, and note the step's start time.
 

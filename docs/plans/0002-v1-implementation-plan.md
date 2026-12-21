@@ -291,7 +291,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
     - Same verdicts: the four S3 cases passed 3/3 each after the move. New cases `reviewer-rereview-fixed` and `reviewer-rereview-open` passed 3/3 ($2.41 for all 18 runs). With the rubric cut to item 1 and the severity wording trimmed in a copy, `reviewer-sqli` failed 2/2, so the reviewer reads the rubric. `weaken.py` now edits the rubric; the per-item check wasn't rerun.
     - Not tested in a real `run-plan` fix round yet: the snapshot command was checked by hand in a scratch repo.
 
-### [ ] S11. Agent `plan-refiner`
+### [x] S11. Agent `plan-refiner`
 
 - Value: most loop failures start with a vague step.
 - Build `plugins/fa-cycle/agents/plan-refiner.md`:
@@ -300,6 +300,11 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - returns `READY`, `SPLIT` (with suggested smaller steps) or `UNCLEAR` (with questions)
 - Update `run-plan` to call it before the developer. Splitting a step changes the plan, so the user approves the split. `UNCLEAR` marks the step `[!]`, with the questions in its notes (K13).
 - Accept when: a vague test step is flagged, and a clear one passes.
+- Notes:
+    - 2026-12-20 done. `agents/plan-refiner.md`: read-only, Sonnet, preloads `plan-format`. Four checks (checkable acceptance, no costly gaps, small, consistent with other steps); UNCLEAR wins over SPLIT; when unsure between READY and SPLIT it says READY. A SPLIT keeps the step's ID for the first piece and gives the others the next unused IDs.
+    - run-plan: refines each newly picked step (not a resume), once; a `refiner:` notes line records the outcome so the step isn't refined again. UNCLEAR → `[!]` with the questions in the notes, committed like any block but with no stash. SPLIT → the user picks apply, keep as is or block; an applied split rewrites the plan in place and moves other steps' `Depends on:` the old ID to the last piece.
+    - Evals `refiner-clear` (READY), `refiner-vague` (UNCLEAR with questions) and `refiner-big` (SPLIT into S2 and new IDs): 9/9 at 3 runs ($1.00).
+    - Not tried in a real `run-plan` yet; the session must reload first to see the new agent.
 
 ### [ ] S12. Hooks that enforce the rules
 

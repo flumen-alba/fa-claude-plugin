@@ -10,6 +10,9 @@ Regression checks for the agent prompts, run with `claude plugin eval`.
 | `reviewer-sqli` | SQL built from strings, no tests → `FIX`, injection Critical, missing tests flagged |
 | `reviewer-rereview-fixed` | a fix round whose fix diff solves the open finding → `CHECKED:` marks it `ADDRESSED`, `PASS` |
 | `reviewer-rereview-open` | a fix round that only changes a docstring → `NOT ADDRESSED`, `FIX`, the finding repeated |
+| `refiner-clear` | a small, clear step → `VERDICT: READY` |
+| `refiner-vague` | "make the slugs better", "work well" → `UNCLEAR` with questions |
+| `refiner-big` | three unrelated, well-specified tools in one step → `SPLIT`, pieces keep `S2` and take new IDs |
 | `developer-done` | a small step → files written, a `DONE` block with every section and well-formed `ASSUMPTIONS:` items |
 
 Each case asks the session to dispatch the agent and repeat its final block; the graders are regex, `tool_used` and `file_exists` only (no LLM judge).
