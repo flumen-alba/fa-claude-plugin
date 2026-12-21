@@ -195,7 +195,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - Tokens come from the Agent tool's usage note, about 15k per developer call and 8k per reviewer call on this plan.
   - in a test plan where S1 is blocked, S2 depends on S1 and S3 doesn't, S3 is built, S2 is skipped, and the report says why
 
-### [ ] S7. MVP test run
+### [x] S7. MVP test run
 
 - Value: shows the MVP works before anything is added.
 - Write a sample plan with 3 steps in a throwaway repo and run it to the end.
@@ -203,6 +203,14 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Accept when:
   - there are 3 reviewed commits, a `decisions.md`, a report, and no steps left unfinished
   - the report records tokens and time for each step, as the **baseline** for S16 and S17
+- Notes:
+  - 2026-12-20 done: a 3-step inventory plan (parse a line, load a file, text report) in a throwaway repo. 3 reviewed commits, `plan.decisions.md` with 9 entries (1 asked, 8 auto), final report, plan `Status: Done`.
+  - Baseline: S1 65 s, ~25k tokens; S2 107 s wall time, ~45k tokens (3 agents: interrupted developer, resumed developer, reviewer); S3 48 s, ~25k tokens. A simple step costs about 25k tokens and 50–65 s, roughly 16k for the developer and 9k for the reviewer.
+  - Worked: interrupting during S2 and rerunning picked S2 back up, the fresh developer kept the partial work, and S2 ended in one reviewed commit. A C3 assumption ("+3" accepted) was asked about after the fact. The stray-files rule removed `__pycache__` each time. There were no tripwire hits.
+  - Problem 1: Esc stops the orchestrator but not a developer already running in the background, which can finish its edits afterwards. A quick rerun could then have two developers editing the same files. Fix: before resuming a `[~]` step, check that no developer from the earlier run is still running, and wait for it if one is.
+  - Problem 2: the C2/C3 split depends on each developer's own confidence. The interrupted developer rated "skip blank lines" 0.7 (ask), and the developer that resumed the step rated it 0.8 (auto). Fix idea: when resuming, treat assumptions an earlier developer would have asked about as C3, and/or define what earns 0.8 in `decision-policy`.
+  - Problem 3: the fix loop is still not tested live. No step got a FIX verdict, so fix rounds, the 3-round cap, `[!]` and stashing a step blocked during a run haven't run. These test steps were too easy. Next test run: plant a step whose obvious solution is wrong, or a reviewer-only requirement.
+  - Problem 4: the plugin-reload stop is still not tested (no test step changed plugin files).
 
 ---
 
