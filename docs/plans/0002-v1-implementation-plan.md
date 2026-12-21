@@ -277,13 +277,19 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
     - Per-item check (`evals/weaken.py`, deletes one checklist item at a time in a copy): all 5 items unguarded, 1 run each ($2.86). With one item gone, the Severity section and the model's own judgement still catch every planted problem. Guarding a single item would need cases that only that item can catch, e.g. a step whose text doesn't mention tests, or a grader that requires the dependency finding to be **Important**.
     - Limits: no shell on native Windows (the eval sandbox has no Windows backend), so the developer can't run tests in the eval and reports `DONE_WITH_CONCERNS`. The cases go through a relaying session that dispatches the agent; there's no field to target an agent directly.
 
-### [ ] S10. Skill `review-rubric`
+### [x] S10. Skill `review-rubric`
 
 - Value: makes reviews consistent and lets a second reviewer reuse them.
 - Move the severity definitions and the checklist out of `reviewer.md` into `plugins/fa-cycle/skills/review-rubric/SKILL.md`. Preload it with `skills:` in the agent's frontmatter.
 - Accept when: `reviewer` gives the same verdicts on the S3 test diffs.
 
 - Notes (S8): add a scoped re-review for fix rounds, where the reviewer marks each open finding ADDRESSED or NOT ADDRESSED and doesn't review the whole diff again. The orchestrator re-grades severity by effect and never filters findings before review.
+- Notes:
+    - 2026-12-20 done. `review-rubric` holds the checklist, the severities (now "grade by effect", with missing tests and unreported costly decisions always at least Important), the finding format and the scoped re-review rules. `reviewer.md` keeps only its role, input modes and output block, and preloads `plan-format, review-rubric`.
+    - Scoped re-review: run-plan snapshots the tree at each review with a throwaway index (`git read-tree --empty`, `add -A`, `write-tree`; no `rm`, which the safety check blocks) and writes `reviewed: <tree>` in the notes. Fix rounds send `Open findings:` and the diff between the two trees; the reviewer answers with a `CHECKED:` list (ADDRESSED / NOT ADDRESSED), reviews only the fix diff, and repeats unsolved findings. Full review on the first review, on a rerun without the open findings, and after round 3's fresh developer. Both diffs now leave out the decisions file too (K7).
+    - Re-grading: kept with the reviewer, not the orchestrator. run-plan passes findings on unchanged and only a dispute (K15) drops one; letting the orchestrator lower a severity would let it overrule the gate.
+    - Same verdicts: the four S3 cases passed 3/3 each after the move. New cases `reviewer-rereview-fixed` and `reviewer-rereview-open` passed 3/3 ($2.41 for all 18 runs). With the rubric cut to item 1 and the severity wording trimmed in a copy, `reviewer-sqli` failed 2/2, so the reviewer reads the rubric. `weaken.py` now edits the rubric; the per-item check wasn't rerun.
+    - Not tested in a real `run-plan` fix round yet: the snapshot command was checked by hand in a scratch repo.
 
 ### [ ] S11. Agent `plan-refiner`
 

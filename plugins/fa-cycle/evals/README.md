@@ -8,6 +8,8 @@ Regression checks for the agent prompts, run with `claude plugin eval`.
 | `reviewer-bug` | `strip` → `lstrip` → `FIX`, the trailing-hyphen bug flagged |
 | `reviewer-dep` | an unreported `unidecode` dependency → `FIX`, flagged Critical or Important |
 | `reviewer-sqli` | SQL built from strings, no tests → `FIX`, injection Critical, missing tests flagged |
+| `reviewer-rereview-fixed` | a fix round whose fix diff solves the open finding → `CHECKED:` marks it `ADDRESSED`, `PASS` |
+| `reviewer-rereview-open` | a fix round that only changes a docstring → `NOT ADDRESSED`, `FIX`, the finding repeated |
 | `developer-done` | a small step → files written, a `DONE` block with every section and well-formed `ASSUMPTIONS:` items |
 
 Each case asks the session to dispatch the agent and repeat its final block; the graders are regex, `tool_used` and `file_exists` only (no LLM judge).
@@ -24,6 +26,6 @@ claude plugin eval plugins/fa-cycle --ablation none --runs 1 --trust-plugin --no
 
 ## Which checklist item each case guards
 
-`python plugins/fa-cycle/evals/weaken.py [--items 2,3] [--runs 1]` deletes one reviewer checklist item at a time in a temp copy, runs the reviewer cases on it and lists the graders that fail. It exits 1 if some item is unguarded. It never changes the real plugin. Costs about $0.55 per item.
+`python plugins/fa-cycle/evals/weaken.py [--items 2,3] [--runs 1]` deletes one checklist item at a time from a temp copy of the `review-rubric` skill, runs the reviewer cases on it and lists the graders that fail. It exits 1 if some item is unguarded. It never changes the real plugin. Costs about $0.85 per item (6 cases).
 
-Result on 2026-12-20 (1 run per item): all 5 items unguarded. Without any one item, the reviewer still catches every planted problem, from the Severity section (which still names security holes, missing tests and unreported costly decisions) and its own judgement. The suite only fails when the checklist and the severity wording are cut together. So these cases catch a reviewer that is broadly weakened, not the loss of one item.
+Result on 2026-12-20, before the checklist moved to `review-rubric` (4 cases, 1 run per item): all 5 items unguarded. Without any one item, the reviewer still catches every planted problem, from the Severity section (which still names security holes, missing tests and unreported costly decisions) and its own judgement. The suite only fails when the checklist and the severity wording are cut together. So these cases catch a reviewer that is broadly weakened, not the loss of one item.

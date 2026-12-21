@@ -54,10 +54,24 @@ Run the plan's `Verify:` command yourself. Never trust the developer's claim tha
 
 ## 5. Review
 
-Collect the diff: `git add -N .` (so new files show up) then `git diff -- . ':!<plan file>'`. Call `fa-cycle:reviewer` with the plan path, the step ID, the plan header and step text, and the diff inline. Never pass the developer's reasoning or report (K7).
+**Snapshot.** Each review records the tree it saw, so a fix round can show the reviewer only what changed since. Take a snapshot with a throwaway index, which leaves the real index alone:
+
+```
+idx="$(git rev-parse --git-path fa-review-index)"; GIT_INDEX_FILE="$idx" git read-tree --empty && GIT_INDEX_FILE="$idx" git add -A && GIT_INDEX_FILE="$idx" git write-tree
+```
+
+It prints a tree ID. The throwaway index stays in `.git`; don't delete it, the next snapshot empties it first. Write `reviewed: <tree>` into the step's notes after each review, replacing any older one.
+
+**Full review** (the step's first review; a rerun that no longer has the open findings; or after round 3's fresh developer, who may have redone the approach): `git add -N .` (so new files show up), then `git diff -- . ':!<plan file>' ':!<decisions file>'`. Call `fa-cycle:reviewer` with the plan path, the step ID, the plan header and step text, and the diff inline.
+
+**Re-review** (every other review after a fix round): take a new snapshot and diff the two trees, `git diff <reviewed tree> <new tree> -- . ':!<plan file>' ':!<decisions file>'`. Call `fa-cycle:reviewer` with the plan header and step text, `Open findings:` (the Critical and Important findings you sent the developer, verbatim), and that fix diff. The reviewer marks each open finding ADDRESSED or NOT ADDRESSED and reviews only the fix diff.
+
+Never pass the developer's reasoning or report (K7).
 
 - `VERDICT: PASS` → go to 7 as done. Put any Minor findings in the step's notes.
 - `VERDICT: FIX` → if a finding says a costly decision went unreported, treat it as a C1 decision caught after the fact (see Decisions below) instead of sending it to the developer. Resume the same developer with the remaining Critical and Important findings verbatim; Minor findings are passed as optional. Go to 6.
+
+Pass the findings on as the reviewer wrote them. Don't drop, merge or re-grade any yourself: severity is the reviewer's call (see `fa-cycle:review-rubric`), and only a dispute can drop a finding.
 
 If the developer answers a finding with `DISPUTES:`, that dispute is a decision (K15): classify it with `fa-cycle:decision-policy`, with the finding, the developer's reason and both options. If the outcome sides with the developer, drop that finding.
 
@@ -75,7 +89,7 @@ After **3 rounds** that still fail, mark the step `[!]`, put the latest findings
 
 ## 7. Finish the step
 
-- Done or blocked: first remove the step's `in flight:` or `last developer:` line.
+- Done or blocked: first remove the step's `in flight:`, `last developer:` and `reviewed:` lines.
 - Done: mark the step `[x]` and add a notes line: date, rounds used, and the number of decisions (asked and auto). Then commit everything, plan and decisions file included: `git add -A` then `git commit -m "<type>(<scope>): <step title> (S<n>)"`. Use `feat` unless the step is clearly docs, test or fix work.
 - Blocked: add a notes line `blocked <date>: <reason in a few words>`. Also add `stash: "fa-cycle: blocked S<n>"` to the notes, so the user can `git stash apply` it later. Don't commit the step's code. Commit only the plan and decisions files with the `[!]` marker and notes: `git commit -m "chore(plan): block S<n>" -- <plan file> <decisions file>`. Then put the step's code aside under that name so the next step starts clean: `git stash push -u -m "fa-cycle: blocked S<n>"`. Preflight made sure every uncommitted change is this step's own. Don't amend the commit afterwards: the stash would then sit on a commit that is no longer on the branch.
 

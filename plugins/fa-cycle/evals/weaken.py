@@ -1,7 +1,7 @@
 """Check which reviewer eval cases guard which checklist item.
 
 For each numbered item in the reviewer's checklist, copy the plugin to a temp
-folder, delete that one item from the copy's reviewer.md, run the reviewer
+folder, delete that one item from the copy's review-rubric skill, run the reviewer
 cases on the copy, and report the graders that failed. An item that no case
 catches is unguarded: deleting it from the real prompt would go unnoticed.
 
@@ -35,7 +35,7 @@ def run(item, line, runs, tmp):
     copy = Path(tmp) / f"item{item}"
     for part in (".claude-plugin", "agents", "skills", "evals"):
         shutil.copytree(PLUGIN / part, copy / part, ignore=shutil.ignore_patterns("results"))
-    reviewer = copy / "agents" / "reviewer.md"
+    reviewer = copy / "skills" / "review-rubric" / "SKILL.md"
     text = reviewer.read_text(encoding="utf-8")
     reviewer.write_text(text.replace(line, "", 1), encoding="utf-8")
     out = Path(tmp) / f"item{item}.json"
@@ -60,7 +60,7 @@ def main():
     ap.add_argument("--runs", type=int, default=1)
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    items = checklist((PLUGIN / "agents" / "reviewer.md").read_text(encoding="utf-8"))
+    items = checklist((PLUGIN / "skills" / "review-rubric" / "SKILL.md").read_text(encoding="utf-8"))
     chosen = [int(n) for n in args.items.split(",")] if args.items else sorted(items)
     unguarded, total = [], 0.0
     with tempfile.TemporaryDirectory(prefix="fa-weaken-") as tmp:
