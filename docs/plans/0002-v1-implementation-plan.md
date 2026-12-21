@@ -165,7 +165,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - 2026-12-20 done: run on a `regex`-dependency step. The developer asked first (C1, user chose built-in `re`), so the unreported-dependency path was covered by the script test, not live. A 0.7 underscore assumption went to the user (C3), was rejected, and the same developer undid it before review (1 round). Two cheap assumptions at ≥0.8 were logged as auto. Review PASS, one commit with `plan.decisions.md`.
   - Decisions file is named `<plan>.decisions.md`, not `decisions.md`, so several plans can share a folder.
 
-### [ ] S6. Orchestrator `run-plan` (whole plan, resumable)
+### [x] S6. Orchestrator `run-plan` (whole plan, resumable)
 
 - Value: long runs across many steps that pause only for your questions.
 - Update `run-plan` so it:
@@ -188,6 +188,11 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Accept when:
   - stopping in the middle of a run and running again continues from the right step
   - a step that was resumed from a partial diff still ends in one reviewed commit
+- Notes:
+  - 2026-12-20 done: on a 4-step sample plan, one run resumed a `[~]` step from its uncommitted partial diff. The fresh developer redid the partial work and said so. Verify and review passed, and the step ended in one commit. The run then skipped S3, which depends on the `[!]` S2, built S4, and stopped with no step ready. The final report listed steps, rounds, time, tokens, auto decisions, skipped steps and how to review and merge.
+  - Not tried live: stopping in the middle of a step and running again (the resumed `[~]` step was set up by hand), stashing a step that gets blocked during the run, and stopping for a plugin reload. S7 should cover them.
+  - Found: Verify leaves cache output such as `__pycache__`, which `git add -A` would commit. Added a Stray-files rule: after Verify, untracked files the developer didn't list are deleted if they are build or cache output, and anything else is asked about as a decision.
+  - Tokens come from the Agent tool's usage note, about 15k per developer call and 8k per reviewer call on this plan.
   - in a test plan where S1 is blocked, S2 depends on S1 and S3 doesn't, S3 is built, S2 is skipped, and the report says why
 
 ### [ ] S7. MVP test run

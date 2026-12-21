@@ -1,6 +1,6 @@
 ---
 name: plan-format
-description: The Markdown format of an fa implementation plan (header lines, phases, S<n> steps, status markers, dependencies, notes). Use when reading, writing, validating or updating a plan file, including when run-plan picks or marks a step.
+description: The Markdown format of an fa-cycle implementation plan (header lines, phases, S<n> steps, status markers, dependencies, notes). Use when reading, writing, validating or updating a plan file, including when run-plan picks or marks a step.
 ---
 
 # Plan format

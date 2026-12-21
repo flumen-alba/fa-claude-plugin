@@ -1,6 +1,6 @@
 ---
 name: decision-policy
-description: How the fa run-plan orchestrator classifies a decision as C1, C2 or C3, when it must ask the user, and how it logs decisions in decisions.md. Use whenever run-plan meets a developer question, an ASSUMPTIONS list, a diff tripwire, a review flag about an unreported decision, or a dispute.
+description: How the fa-cycle run-plan orchestrator classifies a decision as C1, C2 or C3, when it must ask the user, and how it logs decisions in decisions.md. Use whenever run-plan meets a developer question, an ASSUMPTIONS list, a diff tripwire, a review flag about an unreported decision, or a dispute.
 ---
 
 # Decision policy

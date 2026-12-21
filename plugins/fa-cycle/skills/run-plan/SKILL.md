@@ -1,12 +1,12 @@
 ---
 name: run-plan
-description: Run one step of an fa-cycle plan through the develop → verify → review → fix → commit loop, using the fa-cycle:developer and fa-cycle:reviewer agents. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
+description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:developer and fa-cycle:reviewer agents. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
 argument-hint: <path/to/plan.md>
 ---
 
 # run-plan
 
-You are the orchestrator. You run in the main session because subagents cannot spawn subagents or ask the user questions. Keep your own context small: pass paths and short blocks around, not whole files. The plan file is the run's state. Read the `fa-cycle:plan-format` skill if you are unsure of the format.
+You are the orchestrator. You run the plan's ready steps one after another, until none is ready or the user stops you; a rerun continues from where the last run stopped. You run in the main session because subagents cannot spawn subagents or ask the user questions. Keep your own context small: pass paths and short blocks around, not whole files. The plan file is the run's state. Read the `fa-cycle:plan-format` skill if you are unsure of the format.
 
 Plan: `$ARGUMENTS`. If it is empty, ask the user for the plan path.
 
@@ -14,11 +14,18 @@ Plan: `$ARGUMENTS`. If it is empty, ask the user for the plan path.
 
 1. Read the plan header. Stop and tell the user if it has no `Verify:` line.
 2. Branch (K9). Run `git branch --show-current`. If it is `main` or `master`, switch to the plan's `Branch:` value (creating it if needed), or else create `feat/<plan-file-name>`. If you are on some other branch that differs from the plan's `Branch:` line, ask the user which to use. Never work on `main` or `master`.
-3. Run `git status --porcelain`. If there are uncommitted changes outside the plan file, stop and ask the user what to do. Don't stash or discard them yourself.
+3. Run `git status --porcelain`. If a step is marked `[~]`, uncommitted changes are expected: they are that step's partial work (see 2). Otherwise, if there are uncommitted changes outside the plan and decisions files, stop and ask the user what to do. Don't stash or discard them yourself.
+4. Note the run's start time (`date`).
 
 ## 2. Pick the step
 
-Pick the first step whose marker is `[ ]` and whose dependencies are all `[x]` (see plan-format, Readiness). If there is none, report that and stop. Replace its marker with `[~]` and set the plan's `Status:` to `In progress`.
+Re-read the plan's markers each time you come here; the plan file is the only state.
+
+1. **Resume (K6, K8).** If a step is marked `[~]`, a run stopped in the middle of it. Take that step, start a **fresh** developer (the old one is gone), and give it the step ID, the current `git diff` (after `git add -N .`), and the step's notes, with: "A previous run stopped during this step. Continue the partial work or redo it, and say which you chose in ASSUMPTIONS." Then go on as in 3, with rounds counted from 1.
+2. Otherwise pick the first **ready** step (K13): marker `[ ]`, and every dependency `[x]` (see plan-format, Readiness). A step that depends, directly or through other steps, on a `[!]` step is never ready: skip it and remember it as skipped, with the blocked step as the reason.
+3. If no step is ready, go to 9 (O6).
+
+Replace the step's marker with `[~]`, set the plan's `Status:` to `In progress`, and note the step's start time.
 
 ## 3. Develop
 
@@ -32,6 +39,8 @@ Handle its final block:
 ## 4. Verify (K4)
 
 Run the plan's `Verify:` command yourself. Never trust the developer's claim that tests pass. If it fails, resume the same developer with the last 60 lines of output and "Verify failed; fix it". That counts as one round (see 6). When it passes, run the **tripwires** from the repo root: `python "<this skill's base directory>/tripwires.py" <plan file>`. Each `TRIPWIRE:` line is a C1 decision caught after the fact, unless `decisions.md` already approves that change for this step. Handle them (see Decisions below), then go to 5. This check is a script, not a judgement (K10): never skip it.
+
+**Stray files.** Running Verify can leave build or cache output (`__pycache__`, `*.pyc`, `.pytest_cache`, `coverage` files, `node_modules/.cache` and the like). Before review, run `git status --porcelain` and look at the untracked files the developer did not list in FILES. Delete the ones that are clearly build or cache output. Treat any other unlisted file as a decision caught after the fact (see Decisions below). Never let such files reach the `git add -A` in 7.
 
 ## 5. Review
 
@@ -53,19 +62,29 @@ A round is one resume of the developer after a failed verify or a FIX verdict. A
 ## 7. Finish the step
 
 - Done: mark the step `[x]` and add a notes line: date, rounds used, and the number of decisions (asked and auto). Then commit everything, plan and decisions file included: `git add -A` then `git commit -m "<type>(<scope>): <step title> (S<n>)"`. Use `feat` unless the step is clearly docs, test or fix work.
-- Blocked: don't commit the step's code. Commit only the plan and decisions files with the `[!]` marker and notes: `git commit -m "chore(plan): block S<n>" -- <plan file> <decisions file>`. Leave the step's code uncommitted, and say so in the report.
+- Blocked: don't commit the step's code. Commit only the plan and decisions files with the `[!]` marker and notes: `git commit -m "chore(plan): block S<n>" -- <plan file> <decisions file>`. Then put the step's code aside so the next step starts clean: `git stash push -u -m "fa-cycle: blocked S<n>"`. Preflight made sure every uncommitted change is this step's own. Add the stash name to the step's notes (amend that same commit) so the user can `git stash apply` it later.
 
-Never push and never open a PR.
+Never push and never open a PR (K11).
 
-## 8. Report
+**Plugin reload.** If the commit changed files of the plugin you are running from (the folder two levels above this skill's base directory), the agents and skills in this session are out of date. Stop the run and tell the user: "Run `/reload-plugins`, then run `/fa-cycle:run-plan <plan>` again to continue." You cannot run that command yourself. Write the final report (9) before stopping.
 
-Reply with a short block:
+## 8. Step report
+
+Record, for the final report: step, result, rounds, decisions, time taken (from the start and end times), and tokens if the Agent tool results reported them (else `n/a`). Print a one-line progress note, then go back to 2.
+
+## 9. Final report (O7)
+
+When no step is ready, or the run stops for any reason, reply with:
 
 ```
-STEP: S<n> <title> → DONE | BLOCKED
-ROUNDS: <n>
-COMMIT: <sha> | none
-DECISIONS: asked <n>, auto <n>, caught after the fact <n>
-MINOR FINDINGS: <n> (in notes)
-NEXT: S<m> <title> | none ready
+RUN: <plan> on <branch> — <n> done, <n> blocked, <n> skipped, <n> left
+STEPS:
+- S<n> <title> → DONE <sha> | BLOCKED | SKIPPED — rounds <n>, <time>, <tokens>
+DECISIONS AUTO: <one line each: S<n> — decision>
+QUESTIONS ASKED: <one line each: S<n> — question → answer>
+BLOCKED / SKIPPED: <S<n> — reason; for blocked, the stash name>
+NEXT: <S<m> title | none ready | rerun after /reload-plugins>
+REVIEW AND MERGE: git log --oneline <base>..<branch>, then git diff <base>...<branch>; push and open a PR yourself when happy.
 ```
+
+Set the plan's `Status:` to `Done` if every step is `[x]`.
