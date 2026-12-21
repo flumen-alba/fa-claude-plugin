@@ -4,7 +4,7 @@
 - Status: In progress
 - Source: [0001 — Agentic metaplan](0001-agentic-metaplan.md)
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
-- Verify: `claude plugin validate .` (from S9 on, plugin evals are added too)
+- Verify: `claude plugin validate . && claude plugin eval plugins/fa-cycle --ablation none --runs 1 --trust-plugin --no-publish --scaffold --allow-tools Write Edit -j 5` (the evals since S9; see `plugins/fa-cycle/evals/README.md`)
 - Branch: one branch per phase. Phase 1 is built on `feat/phase-1-mvp`, and you merge it into `main` through a PR when S7 passes (K9).
 
 ## How to read this plan
@@ -260,7 +260,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
     - Fixed after the test: the blocked commit was amended to add the stash name, which left the stash on a commit that was no longer on the branch. Now the stash name is written before the commit, so there's no amend.
     - Not done: a stronger model for round 3 (the developer already runs on Opus). The reviewer's FIX path was not forced; the gate only forces failed verifies.
 
-### [ ] S9. Plugin evals
+### [x] S9. Plugin evals
 
 - Value: catches regressions in the prompts. Without it, editing a prompt can quietly break an agent.
 - Build `claude plugin eval` suites:
@@ -270,6 +270,12 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Accept when:
   - the evals pass on the current prompts
   - deliberately weakening the reviewer's checklist makes them fail
+- Notes:
+    - 2026-12-20 done. Five cases in `plugins/fa-cycle/evals/`: `reviewer-clean`, `reviewer-bug`, `reviewer-dep`, `reviewer-sqli` (the four S3 diffs, inline in the prompt) and `developer-done` (the slugify step, written into the workspace by a scaffold script). Graders are regex, `tool_used` and `file_exists` only: no LLM judge, so they're cheap and the same every time.
+    - Current prompts: all five pass, 1 run each (~$0.77). At 3 runs each, the reviewer cases were 12/12; `developer-done` failed 1 of 3 on `block-sections` (a section missing from the final block), then passed 3/3 on a rerun. The failing reply wasn't kept, so it's unknown whether the developer or the relaying session dropped it. Watch for it.
+    - Weakened copy (checklist cut to correctness only, security and tests gone from the severities): `reviewer-sqli` fails (injection not flagged), so the suite exits 1. `reviewer-dep` and the missing-tests grader still passed: the model flags those even without the checklist items, so they don't guard items 3 and 4 by themselves.
+    - Per-item check (`evals/weaken.py`, deletes one checklist item at a time in a copy): all 5 items unguarded, 1 run each ($2.86). With one item gone, the Severity section and the model's own judgement still catch every planted problem. Guarding a single item would need cases that only that item can catch, e.g. a step whose text doesn't mention tests, or a grader that requires the dependency finding to be **Important**.
+    - Limits: no shell on native Windows (the eval sandbox has no Windows backend), so the developer can't run tests in the eval and reports `DONE_WITH_CONCERNS`. The cases go through a relaying session that dispatches the agent; there's no field to target an agent directly.
 
 ### [ ] S10. Skill `review-rubric`
 

@@ -1,0 +1,29 @@
+# fa-cycle evals
+
+Regression checks for the agent prompts, run with `claude plugin eval`.
+
+| Case | Checks |
+|---|---|
+| `reviewer-clean` | a clean diff → `VERDICT: PASS`, no Critical or Important finding |
+| `reviewer-bug` | `strip` → `lstrip` → `FIX`, the trailing-hyphen bug flagged |
+| `reviewer-dep` | an unreported `unidecode` dependency → `FIX`, flagged Critical or Important |
+| `reviewer-sqli` | SQL built from strings, no tests → `FIX`, injection Critical, missing tests flagged |
+| `developer-done` | a small step → files written, a `DONE` block with every section and well-formed `ASSUMPTIONS:` items |
+
+Each case asks the session to dispatch the agent and repeat its final block; the graders are regex, `tool_used` and `file_exists` only (no LLM judge).
+
+Run from the repo root:
+
+```
+claude plugin eval plugins/fa-cycle --ablation none --runs 1 --trust-plugin --no-publish --scaffold --allow-tools Write Edit -j 5
+```
+
+- `--scaffold` runs `developer-done/fixture.sh`, which writes the plan and makes a git repo in the empty workspace.
+- No shell is granted: on native Windows the eval sandbox can't confine Bash, so the run would be refused. The developer therefore can't run its tests and returns `DONE_WITH_CONCERNS` saying so; the case accepts that. Grant `Bash` under Linux, macOS or WSL2 to test the full path.
+- Costs about $0.15 a case run; `--runs 3` for a stability check.
+
+## Which checklist item each case guards
+
+`python plugins/fa-cycle/evals/weaken.py [--items 2,3] [--runs 1]` deletes one reviewer checklist item at a time in a temp copy, runs the reviewer cases on it and lists the graders that fail. It exits 1 if some item is unguarded. It never changes the real plugin. Costs about $0.55 per item.
+
+Result on 2026-12-20 (1 run per item): all 5 items unguarded. Without any one item, the reviewer still catches every planted problem, from the Severity section (which still names security holes, missing tests and unreported costly decisions) and its own judgement. The suite only fails when the checklist and the severity wording are cut together. So these cases catch a reviewer that is broadly weakened, not the loss of one item.
