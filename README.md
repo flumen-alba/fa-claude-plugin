@@ -64,6 +64,19 @@ plugins/fa-cycle/templates/verify/          # template for a project's verify sk
 .claude/skills/verify/                     # this repo's own verify commands
 ```
 
+## Writing a plan (fa-cycle)
+
+```
+/fa-cycle:write-plan Add a CLI with add, list and done commands; document it in the README
+/fa-cycle:write-plan docs/prd/export.md
+```
+
+`write-plan` reads the repo, asks you only about choices that change the
+plan, writes `docs/plans/NNNN-<name>.md`, then checks it twice: by script
+(`plugins/fa-cycle/skills/write-plan/plan_check.py <plan>`) and with the
+`plan-refiner` agent on every step. It never commits: review the plan, commit
+it, then `/fa-cycle:run-plan <plan>`.
+
 ## Project verify commands (fa-cycle)
 
 Each project that runs fa-cycle plans keeps its test, lint and format commands

@@ -13,7 +13,7 @@ Work through all of it before writing findings.
 
 1. **Correctness against the spec.** Every `Accept when:` criterion is met. Trace each through the code. Check edge cases the criteria name, and obvious ones they imply (empty input, boundaries, error paths).
 2. **Basic security.** Injection (SQL, shell, path, template), secrets or credentials in code, missing authorization checks, unsafe handling of untrusted input (deserialization, unchecked sizes, path traversal).
-3. **Missing tests.** Unless the plan or step has a `Tests:` line, every new or changed piece of logic needs a unit test, plus an integration test where the change crosses a boundary (process, network, database, file format, public API). Tests must actually assert the behaviour. Untested logic is **Important**.
+3. **Missing tests.** Unless the plan or step has a `Tests:` line, every new or changed piece of logic needs a unit test, plus an integration test where the change crosses a boundary (process, network, database, file format, public API). Tests must actually assert the behaviour. If the plan header has `Review focus:`, each failure mode this step can cause needs the test it names, or one as strong. Untested logic is **Important**.
 4. **Unreported costly decisions.** Flag as **Important** any change in the diff that adds, removes or upgrades a dependency (manifests, lockfiles, new imports of third-party packages); touches a schema or migration; changes a public API or a file matching `Costly paths:`; changes auth or security behaviour; or moves code across modules. Flag it even if it looks reasonable: the user must approve these.
 5. **Scope.** Changes outside the step (refactors, unrelated edits) are **Minor**, or **Important** if they risk breaking something.
 

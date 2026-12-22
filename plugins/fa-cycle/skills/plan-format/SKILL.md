@@ -19,6 +19,7 @@ The first line is `# <title>`. Right under it is a bullet list of `- Key: value`
 | `Security paths:` | no | Comma-separated globs. Changes there always get the security reviewer, on top of its built-in path and keyword rules. |
 | `Tests:` | no | Kinds of tests required, overriding the default "unit, plus integration across a boundary". Example: `unit + e2e` |
 | `Branch:` | no | Branch the plan is built on. |
+| `Review focus:` | no | Sub-bullets, one per likely failure mode of the whole plan, each with the test that would catch it: `- <failure mode> — <test>`. The developer and the reviewer both see it. |
 
 Other header keys (Date, Source, ...) are allowed. Text after the backticked command on the `Verify:` line is a comment.
 
@@ -46,6 +47,7 @@ The step body is a bullet list. Recognised bullets, in this order:
 - `Files:` — optional. Paths to create, modify and test.
 - `Interfaces:` — optional, with `Consumes:` and `Produces:` sub-bullets giving exact names or signatures. A developer sees only its own step, so this is how it learns its neighbours' names.
 - `Tests:` — optional. Overrides the plan's `Tests:` for this step.
+- `Run:` and `Expected:` — optional, always together. One command, in backticks, that shows the step works, and what it should print or do. The developer runs it before reporting.
 - `Accept when:` — required. Checkable criteria, inline or as sub-bullets.
 - `Notes:` — optional, written by the orchestrator: decisions, findings, reasons for `[!]`. Append; never rewrite earlier notes.
 
@@ -56,7 +58,7 @@ A step is **ready** when its marker is `[ ]` and every step it depends on is `[x
 ## Sizing and self-check
 
 - A step is the smallest unit with its own test cycle that a fresh reviewer can gate.
-- Before handing a plan over, check: every step has `Accept when:`; no line says `TBD`, "handle edge cases" or similar vagueness; names used in `Interfaces:` match across steps; every `Depends on:` ID exists.
+- Before handing a plan over, check: every step has `Accept when:`; no line says `TBD`, "handle edge cases" or similar vagueness; names used in `Interfaces:` match across steps; every `Depends on:` ID exists. `python <fa-cycle>/skills/write-plan/plan_check.py <plan>` checks these by script; the `write-plan` skill runs it and then the plan-refiner.
 
 ## Example
 
@@ -67,6 +69,9 @@ A step is **ready** when its marker is `[ ]` and every step it depends on is `[x
 - Verify: `npm test && npm run lint`
 - Costly paths: `src/api/**`
 - Branch: `feat/csv-export`
+- Review focus:
+  - a field with a newline splits a row — a test with `"a\nb"` in a field
+  - the export loads every record at once — a test that counts rows held in memory
 
 ## Phase 1 — Export
 
@@ -77,6 +82,8 @@ A step is **ready** when its marker is `[ ]` and every step it depends on is `[x
 - Files: `src/export/csv.ts`, `src/export/csv.test.ts`
 - Interfaces:
   - Produces: `toCsvRow(record: Record<string, unknown>): string`
+- Run: `npm test -- csv`
+- Expected: the csv tests pass, none skipped
 - Accept when: the tests cover quoting, empty values and unicode.
 - Notes:
   - 2026-12-20 auto-decision (C2, 0.9): empty values become `""`.

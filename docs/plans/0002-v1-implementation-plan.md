@@ -356,13 +356,16 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Notes:
   - 2026-12-20 done: subject `<type>(<scope>): <step title> (S<n>)` (at most 72 characters, scope required) plus `Rounds:`, `Decisions:` and `Security:` git trailers; a blocked step is `chore(plan): block S<n>`; other commits have no step ID and no trailers. `skills/run-plan/commits.py` checks a message before run-plan commits it (`message <file> --step S<n>`, then `git commit -F` from a file inside `.git`), and `range <start>..HEAD --plan <plan>` checks a run's history for the final report's `COMMITS:` line: the format, no step ID in two step commits, and that each step commit marks its step `[x]`. 15 unit tests (51 in all). Live run-plan on a scratch three-step plan (two code steps and one docs step): 3 commits (`feat(text)` ×2, `docs(readme)`), all with trailers, `COMMIT: 3 checked, 0 bad`, 0 rounds, $1.29. The orchestrator kept the titles' capitals, so the skill now says to use the title as written. A rule to lowercase the first letter would need judgement about names, which the script can't check. The orchestrator also skipped the `in flight:` line, because it waited for each developer in the foreground. That predates S15 and is harmless when nothing is interrupted.
 
-### [ ] S16. Skill `write-plan`
+### [x] S16. Skill `write-plan`
 
 - Value: makes it quick to write new plans that the loop can run.
 - Build `plugins/fa-cycle/skills/write-plan/SKILL.md`. It turns a goal or a PRD into a plan in the `plan-format` format, with small steps and acceptance criteria.
 - Accept when: `plan-refiner` returns `READY` for at least 80% of the steps in a generated plan.
 
 - Notes (S8): add `Review Focus` (likely failure modes, each with its test) to the plan header, `Files:` and `Interfaces:` to each step, and `Run:`/`Expected:` lines for verification.
+- Notes:
+  - 2026-12-22 done: `skills/write-plan/SKILL.md` (read the repo, ask only plan-shaping questions or list them under `## Assumptions`, write the plan, check it by script, then run `plan-refiner` on every step in parallel, apply SPLIT or answer UNCLEAR, at most two passes) and `plan_check.py`, which checks shape by script: header, headings and markers, `Accept when:`, `Depends on:` IDs and cycles, `Consumes:` names against the producing step's dependencies, `Run:`/`Expected:` pairs, vague words outside quotes and notes. 10 tests (61 in all). The S8 notes are in: `Review focus:` in the header and `Run:`/`Expected:` in steps (plan-format), the developer runs `Run:` and writes the `Review focus:` tests, and the rubric checks them. Evals 12/12.
+  - Live run: a todo CLI goal (add, list `--all`, done, remove, `TODO_FILE`, README) in a scratch repo, non-interactive: a 5-step plan in 86 s, $0.70, 14 turns, `plan_check` 0 problems. A fresh `plan-refiner` per step gave 5/5 READY (bar: 80%). One plan of 5 steps is a small sample. Minor gap the refiner noted on S4: "share the error code with `done`" asks for a helper no step produces.
 
 ### [ ] S17. Agent `explorer`
 
