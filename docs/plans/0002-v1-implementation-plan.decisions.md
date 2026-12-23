@@ -71,3 +71,15 @@
 - By: auto
 - Cost if wrong: none
 - Date: 2026-12-23
+
+## S28 — developer left the plugin version bump to the orchestrator
+
+- Class: C2
+- Rule: rule 3 (not visible; step only)
+- Basis: code: commit c31d35c (S27 did not bump it either)
+- Source: assumption
+- Options: no bump in this step; bump the patch version
+- Choice: no bump in this step (deferred as a minor finding on S27)
+- By: auto
+- Cost if wrong: none
+- Date: 2026-12-23

@@ -48,7 +48,7 @@ Then run `/reload-plugins` in a session, or start a new one.
 
 ```
 claude plugin uninstall fa-cycle@flumen-alba
-claude plugin install fa-general@flumen-alba
+claude plugin uninstall fa-general@flumen-alba
 claude plugin marketplace remove flumen-alba
 ```
 
