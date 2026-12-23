@@ -87,6 +87,41 @@ class Gate(unittest.TestCase):
         self.assertEqual(out["decision"], "block")
         self.assertIn("lint-broke", out["reason"])
 
+    def test_brief_in_git_dir_is_not_the_plan(self):
+        repo = make_repo("exit 0")
+        os.makedirs(os.path.join(repo, ".git", "fa-cycle"))
+        os.makedirs(os.path.join(repo, "docs"))
+        with open(os.path.join(repo, ".git", "fa-cycle", "S2-brief.md"), "w", encoding="utf-8") as f:
+            f.write("# Brief\n\n- Verify: `exit 0`\n\n### [~] S2. Thing\n")
+        os.replace(os.path.join(repo, "plan.md"), os.path.join(repo, "docs", "plan.md"))
+        prompt = "Brief: .git/fa-cycle/S2-brief.md\nPlan: docs/plan.md\nStep: S2"
+        self.assertEqual(os.path.normcase(verify_gate.find_plan(prompt, repo)),
+                         os.path.normcase(os.path.join(repo, "docs/plan.md")))
+        win = prompt.replace(".git/fa-cycle/", ".GIT\\fa-cycle\\")
+        self.assertEqual(os.path.normcase(verify_gate.find_plan(win, repo)),
+                         os.path.normcase(os.path.join(repo, "docs/plan.md")))
+        self.assertIsNone(verify_gate.find_plan(f"Brief: {repo}/.git/fa-cycle/S2-brief.md", repo))
+
+    def test_files_lint_skips_plan_and_decisions_when_brief_listed_first(self):
+        # realpath: Windows temp dirs can be 8.3 short names, git's root is the long one
+        repo = os.path.realpath(make_repo("exit 0"))
+        os.makedirs(os.path.join(repo, ".git", "fa-cycle"))
+        with open(os.path.join(repo, ".git", "fa-cycle", "S2-brief.md"), "w", encoding="utf-8") as f:
+            f.write("# Brief\n\n- Verify: `exit 0`\n\n### [~] S2. Thing\n")
+        for name in ["plan.decisions.md", "a.py"]:
+            with open(os.path.join(repo, name), "w", encoding="utf-8") as f:
+                f.write("x\n")
+        os.makedirs(os.path.join(repo, ".claude", "skills", "verify"))
+        with open(os.path.join(repo, ".claude", "skills", "verify", "SKILL.md"), "w") as f:
+            f.write("---\nname: verify\ndescription: x\n---\n- Test: `exit 0`\n"
+                    "- Lint: `printf 'got:%s\\n' {files}; exit 1`\n")
+        out = verify_gate.decide(event(
+            repo, f"Brief: {repo}/.git/fa-cycle/S2-brief.md\nPlan: {repo}/plan.md\nStep: S2"))
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("got:a.py", out["reason"])
+        self.assertNotIn("got:plan.md", out["reason"])
+        self.assertNotIn("got:plan.decisions.md", out["reason"])
+
     def test_no_plan_in_prompt(self):
         repo = make_repo("exit 1")
         self.assertIsNone(verify_gate.decide(event(repo, "Fix README.md please")))

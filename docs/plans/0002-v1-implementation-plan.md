@@ -462,7 +462,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - Live run: the S7 sample plan (3 steps), fresh repo, unattended: 3 steps done in 0 rounds, phase 1 reviewed (2 Minor), plan `Done`, and the final reply was the report in this template (8 auto decisions, 6 questions, 2 deferred Minor findings, `COMMIT: 4 checked, 0 bad`, `STOPPED:` line with tokens per step: S1 47.3k, S2 55.0k, S3 54.5k). $2.41, 7 min. Changed after it: a rule shows as `rule 2`, not a bare `2`, and phase review Minor findings join the deferred list.
   - Not shown live: rounds, blocked, skipped and concerns sections with content (the sample has no failing step); the unit tests cover them.
 
-### [ ] S24. Test gate finds the real plan, not the brief
+### [x] S24. Test gate finds the real plan, not the brief
 
 - Value: phase 2 review: [Important] verify_gate.py `find_plan` takes the step brief as the plan, so `{files}` lint in the gate also gets the plan and decisions files, and can block the developer on files it may not edit
 - Make `find_plan` skip files inside the git dir (or follow the brief's `Plan:` line), and add a gate test with the brief path listed before the plan path.
@@ -471,6 +471,12 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Accept when: with a prompt listing `.git/fa-cycle/S2-brief.md` before `docs/plan.md`, `find_plan` returns `docs/plan.md`; a new test with a `{files}` lint command shows the plan and decisions files are not passed to it in the gate; all existing gate tests pass
 - Notes:
   - from phase 2 review 2026-12-23
+  - refiner: READY 2026-12-23
+  - security: skipped
+  - concern: verify.py `side_files`/`step_files` compare paths with abspath+normcase only, so a plan path given as a Windows 8.3 short name (e.g. `IGORSO~1`) misses git's long-name root and the plan and decisions files still go to `{files}`; the S24 test works around it with `realpath`; fix (realpath in `side_files`) is outside S24
+  - minor: plugins/fa-cycle/hooks/verify_gate.py:56 — `in_git_dir` checks every component of the absolute path, so a repo that itself sits under a directory named `.git` would have its real plan skipped (side files then reach `{files}` again) — check only the components of the path relative to the repo root, or skip only paths under `<repo_root>/.git`
+  - minor: plugins/fa-cycle/hooks/test_verify_gate.py:115 — SKILL.md opened without `encoding="utf-8"`, unlike the other writes in the test — add `encoding="utf-8"`
+  - 2026-12-23 done. `verify_gate.py`: `in_git_dir` helper; `find_plan` skips paths with a `.git` component, so the step brief is never taken for the plan. 2 tests (20 hook tests). 0 rounds, 3 decisions (0 asked, 3 auto).
 
 ### [ ] S25. Blocked-step commit works without a decisions file
 
@@ -481,6 +487,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Accept when: run-plan §7 says to leave the decisions file out of the block commit when it doesn't exist, as §10 does, and to check the message with `commits.py message <file> --blocked S<n>` before `git commit -F`; commit-conventions and run-plan describe the same blocked-commit procedure
 - Notes:
   - from phase 2 review 2026-12-23
+  - refiner: READY 2026-12-23
 
 ### [ ] S26. Phase diff limited to the plan's own commits
 
@@ -491,6 +498,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Accept when: `commits_for` considers only commits that touch the plan file; a new test with two plans in one repo whose phases both have S1/S2 shows `phase.py <second plan> diff 1` prints a RANGE and STEPS covering only the second plan's commits; existing phase tests pass
 - Notes:
   - from phase 2 review 2026-12-23
+  - refiner: READY 2026-12-23
 
 ---
 
