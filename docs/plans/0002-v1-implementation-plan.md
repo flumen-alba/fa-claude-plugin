@@ -216,6 +216,16 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 
 ## Phase 2 — Enhancements, most valuable first
 
+- Phase review: 2026-12-23 37b1da079e3c..b35ea3811643 — 8 findings, added S24, S25, S26
+  - [Important] hooks/verify_gate.py:53 `find_plan` takes the step brief (`.git/fa-cycle/S<n>-brief.md`, listed first since S17) as the plan, so the gate's `{files}` lint also gets the plan and decisions files — added S24
+  - [Important] run-plan/SKILL.md:127 the block commit always names the decisions file, which may not exist yet; §7 also skips the `commits.py message --blocked` check — added S25
+  - [Important] run-plan/phase.py:108 `commits_for` matches `(S<n>)` subjects in all of `git log`, so a second plan's phase diff takes in the first plan's commits — added S26
+  - [Minor] run-report/report.py:139 `pending_review` re-implements `phase.py status`, and report.py:356 puts a pending phase review ahead of a `[~]` step — minor
+  - [Minor] run-report/report.py:38 commit-subject regexes, `take()` and `git()` are duplicated across commits.py, phase.py, brief.py and report.py — minor
+  - [Minor] run-plan/verify.py:68 the decisions file is excluded as `<plan>.decisions.md` (verify.py, phase.py) but as any `*.decisions.md` (tripwires.py, security_scope.py) — minor
+  - [Minor] decision-policy/SKILL.md:64 the log format has no `Phase <n>` heading and no `Source:` for refiner splits or phase-review approvals — minor
+  - [Minor] README.md:164 the unit tests line lists only the hooks and run-plan suites, not write-plan and run-report — minor
+
 ### [x] S8. Compare with obra/superpowers
 
 - Value: the MVP's real pain points now show which of superpowers' ideas are worth taking.
@@ -416,6 +426,36 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - "With their confidence": since S22 decisions have no confidence number. The report shows each automatic decision's class, rule, basis and cost if wrong instead, which is what makes the class.
   - Live run: the S7 sample plan (3 steps), fresh repo, unattended: 3 steps done in 0 rounds, phase 1 reviewed (2 Minor), plan `Done`, and the final reply was the report in this template (8 auto decisions, 6 questions, 2 deferred Minor findings, `COMMIT: 4 checked, 0 bad`, `STOPPED:` line with tokens per step: S1 47.3k, S2 55.0k, S3 54.5k). $2.41, 7 min. Changed after it: a rule shows as `rule 2`, not a bare `2`, and phase review Minor findings join the deferred list.
   - Not shown live: rounds, blocked, skipped and concerns sections with content (the sample has no failing step); the unit tests cover them.
+
+### [ ] S24. Test gate finds the real plan, not the brief
+
+- Value: phase 2 review: [Important] verify_gate.py `find_plan` takes the step brief as the plan, so `{files}` lint in the gate also gets the plan and decisions files, and can block the developer on files it may not edit
+- Make `find_plan` skip files inside the git dir (or follow the brief's `Plan:` line), and add a gate test with the brief path listed before the plan path.
+- Depends on: none
+- Files: plugins/fa-cycle/hooks/verify_gate.py, plugins/fa-cycle/hooks/test_verify_gate.py
+- Accept when: with a prompt listing `.git/fa-cycle/S2-brief.md` before `docs/plan.md`, `find_plan` returns `docs/plan.md`; a new test with a `{files}` lint command shows the plan and decisions files are not passed to it in the gate; all existing gate tests pass
+- Notes:
+  - from phase 2 review 2026-12-23
+
+### [ ] S25. Blocked-step commit works without a decisions file
+
+- Value: phase 2 review: [Important] run-plan §7's block commit always names the decisions file, so `git commit` fails with "pathspec did not match" when a step is blocked before any decision is logged; §7 also skips the `commits.py message --blocked` check
+- In run-plan §7, leave the decisions file out of the block commit when it doesn't exist (as §10 does), and check the message with `commits.py message <file> --blocked S<n>` before `git commit -F`.
+- Depends on: none
+- Files: plugins/fa-cycle/skills/run-plan/SKILL.md, plugins/fa-cycle/skills/commit-conventions/SKILL.md
+- Accept when: run-plan §7 says to leave the decisions file out of the block commit when it doesn't exist, as §10 does, and to check the message with `commits.py message <file> --blocked S<n>` before `git commit -F`; commit-conventions and run-plan describe the same blocked-commit procedure
+- Notes:
+  - from phase 2 review 2026-12-23
+
+### [ ] S26. Phase diff limited to the plan's own commits
+
+- Value: phase 2 review: [Important] phase.py `commits_for` matches `(S<n>)` subjects across the whole `git log`, so with two plans in one repo a phase diff takes in the other plan's commits
+- Limit the log in `commits_for` to commits that touch the plan file (every step and block commit changes it), and add a two-plan test.
+- Depends on: none
+- Files: plugins/fa-cycle/skills/run-plan/phase.py, plugins/fa-cycle/skills/run-plan/test_phase.py
+- Accept when: `commits_for` considers only commits that touch the plan file; a new test with two plans in one repo whose phases both have S1/S2 shows `phase.py <second plan> diff 1` prints a RANGE and STEPS covering only the second plan's commits; existing phase tests pass
+- Notes:
+  - from phase 2 review 2026-12-23
 
 ---
 
