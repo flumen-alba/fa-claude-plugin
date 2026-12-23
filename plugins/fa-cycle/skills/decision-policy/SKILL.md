@@ -42,7 +42,7 @@ A `convention:` basis (a common practice that the code doesn't show) is not a ci
 ## Sources of decisions
 
 - **`DECISION_NEEDED`** from the developer: classify, then ask (C1, C3) or answer with its recommendation (C2).
-- **`CONCERNS:`** after `DONE_WITH_CONCERNS`: a concern that the spec may be wrong or contradictory is C3: ask. Any other concern goes in the step's notes and the final report.
+- **`CONCERNS:`** after `DONE_WITH_CONCERNS`: a concern that the spec may be wrong or contradictory is C3: ask. Any other concern goes in the step's notes as a `concern: <text>` line, which the run report lists.
 - **`ASSUMPTIONS:`** after `DONE`: classify each item. C2 items are logged as `auto`. C1 or C3 items are decisions caught after the fact.
 - **Diff tripwire** hits (`tripwires.py`): always C1, caught after the fact, unless that exact change was already approved in `decisions.md` for this step.
 - **Reviewer** finding about an unreported costly decision: C1, caught after the fact.

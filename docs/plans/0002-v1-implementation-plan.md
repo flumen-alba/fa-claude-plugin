@@ -399,7 +399,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - Changed after the test: a `refiner: UNCLEAR` line no longer stops the refiner from running again once the user unblocks the step (the rerun had to judge that itself).
   - Not done: reviewing the whole branch as one, as the S8 notes suggest. The review is per phase, on Opus like the other reviewers.
 
-### [ ] S19. Skill `run-report`
+### [x] S19. Skill `run-report`
 
 - Value: a better report for checking unattended runs.
 - Build `plugins/fa-cycle/skills/run-report/SKILL.md`, a template covering:
@@ -411,6 +411,11 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Accept when: the S7 sample run produces a report in this template.
 
 - Notes (S8): log Minor findings as deferred and list them in the report.
+- Notes:
+  - 2026-12-23 done. `skills/run-report/SKILL.md` holds the template (steps done with commit, rounds, decisions, security and time; review rounds; decisions made automatically; questions asked; blocked; skipped; deferred minor findings; concerns; phase reviews; commit check; next). Every section is always there, and an empty one says `- none`. `skills/run-report/report.py <plan> [--since <commit>] [--started <time>]` builds it only from what a run leaves behind (K10): the plan's markers and notes, the decisions entries added since `--since` (committed or not), and the commits in the range with their trailers, plus the `commits.py` range check. It works the same at the end of a run or afterwards for an unattended one. Without `--since` it covers everything since the branch left `main`. It prints the report and keeps a copy in `.git/fa-cycle/run-report.md`. run-plan §9 now runs it and replies with it unchanged, plus a `STOPPED:` line and tokens per step; preflight records the start time as Unix seconds. Minor findings and developer concerns now go in the notes as `minor:` and `concern:` lines (S8 note: deferred Minor findings are listed, also those marked `minor` in phase reviews). 13 tests (in the verify skill's list). Evals 15/15, $2.27.
+  - "With their confidence": since S22 decisions have no confidence number. The report shows each automatic decision's class, rule, basis and cost if wrong instead, which is what makes the class.
+  - Live run: the S7 sample plan (3 steps), fresh repo, unattended: 3 steps done in 0 rounds, phase 1 reviewed (2 Minor), plan `Done`, and the final reply was the report in this template (8 auto decisions, 6 questions, 2 deferred Minor findings, `COMMIT: 4 checked, 0 bad`, `STOPPED:` line with tokens per step: S1 47.3k, S2 55.0k, S3 54.5k). $2.41, 7 min. Changed after it: a rule shows as `rule 2`, not a bare `2`, and phase review Minor findings join the deferred list.
+  - Not shown live: rounds, blocked, skipped and concerns sections with content (the sample has no failing step); the unit tests cover them.
 
 ---
 

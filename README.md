@@ -125,6 +125,19 @@ phase and run next. A `- Phase review:` line under the phase heading records the
 result, and the phase isn't reviewed again (one fix wave). Delete that line to
 have it reviewed again.
 
+## Run report (fa-cycle)
+
+A run ends with a report in a fixed template (the `fa-cycle:run-report`
+skill): steps done with their commits, review rounds, decisions made
+automatically (with their class, rule and basis), questions asked, blocked and
+skipped steps, deferred Minor findings, concerns, phase reviews and a commit
+check. `skills/run-report/report.py` builds it from the plan, its decisions
+file and git, not from the session, so you can also make it after an
+unattended run: `python plugins/fa-cycle/skills/run-report/report.py <plan
+file> --since <commit the run started from>` (without `--since`, everything
+since the branch left `main`). It prints the report and keeps a copy in
+`.git/fa-cycle/run-report.md`.
+
 ## Commits (fa-cycle)
 
 Each finished step is one commit, in the `fa-cycle:commit-conventions` format:
@@ -139,7 +152,7 @@ Security: skipped
 
 A blocked step commits only the plan as `chore(plan): block S<n>`.
 `skills/run-plan/commits.py` checks each message before `run-plan` commits it,
-and the run's whole range for its final report (`COMMITS:` line). To check a
+and the run's whole range for the run report (`## Commits`). To check a
 branch by hand: `python plugins/fa-cycle/skills/run-plan/commits.py range
 main..HEAD --plan <plan file>`.
 

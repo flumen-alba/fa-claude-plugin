@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:plan-refiner, fa-cycle:explorer, fa-cycle:developer and fa-cycle:reviewer agents, plus fa-cycle:security-reviewer on risky diffs and fa-cycle:phase-reviewer when a phase is finished. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
+description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:plan-refiner, fa-cycle:explorer, fa-cycle:developer and fa-cycle:reviewer agents, plus fa-cycle:security-reviewer on risky diffs and fa-cycle:phase-reviewer when a phase is finished, and ends with the fa-cycle:run-report report. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
 argument-hint: <path/to/plan.md>
 hooks:
   PreToolUse:
@@ -28,7 +28,7 @@ Plan: `$ARGUMENTS`. If it is empty, ask the user for the plan path.
 1. Read the plan header. Run `python "<this skill's base directory>/verify.py" <plan file> show` from the repo root: it prints where the verify commands come from, the project's `.claude/skills/verify/SKILL.md` or else the plan's `Verify:` line. If it prints `VERIFY: none`, stop and tell the user to add one (template: `templates/verify/SKILL.md` in this plugin, two levels above this skill's base directory).
 2. Branch (K9). Run `git branch --show-current`. If it is `main` or `master`, switch to the plan's `Branch:` value (creating it if needed), or else create `feat/<plan-file-name>`. If you are on some other branch that differs from the plan's `Branch:` line, ask the user which to use. Never work on `main` or `master`.
 3. Run `git status --porcelain`. If a step is marked `[~]`, uncommitted changes are expected: they are that step's partial work (see 2). Otherwise, if there are uncommitted changes outside the plan and decisions files, stop and ask the user what to do. Don't stash or discard them yourself.
-4. Note the run's start time (`date`) and start commit (`git rev-parse HEAD`).
+4. Note the run's start time (`date +%s`) and start commit (`git rev-parse HEAD`); the run report (9) needs both.
 
 ## 2. Pick the step
 
@@ -68,7 +68,7 @@ Call the `fa-cycle:developer` agent (foreground) with: the brief path, the plan 
 Handle its final block:
 - `STATUS: DONE` → classify every `ASSUMPTIONS:` item with `fa-cycle:decision-policy`. Log C2 items as `auto`. Handle C1 and C3 items as decisions caught after the fact (see Decisions below). Then go to 4.
 - `STATUS: DECISION_NEEDED` → classify it with the `fa-cycle:decision-policy` skill. C1 or C3: ask the user with AskUserQuestion. C2: take the developer's recommendation. Log it in the decisions file either way, resume the same developer with the answer, and handle its next block the same way.
-- `STATUS: DONE_WITH_CONCERNS` → as `DONE`, and also handle each `CONCERNS:` item with `fa-cycle:decision-policy`: a concern that the spec may be wrong is asked; any other goes in the step's notes and the final report. Never pass concerns to the reviewer (K7).
+- `STATUS: DONE_WITH_CONCERNS` → as `DONE`, and also handle each `CONCERNS:` item with `fa-cycle:decision-policy`: a concern that the spec may be wrong is asked; any other goes in the step's notes as one `concern: <text>` line each, which the run report lists. Never pass concerns to the reviewer (K7).
 - `STATUS: NEEDS_CONTEXT` → look for MISSING yourself (read the files at WHERE, or the repo). If you find it, resume the same developer with it. If not, ask the user, then resume with the answer. This doesn't count as a round. A second `NEEDS_CONTEXT` for the same thing → treat as `BLOCKED`.
 - `STATUS: BLOCKED` → mark the step `[!]`, put REASON and NEEDS in its notes, and go to 7.
 
@@ -101,7 +101,7 @@ Never pass the developer's reasoning or report (K7).
 
 Treat the two results as one review: the verdict is `FIX` if either says `FIX`. Send the developer both lists, under `Review findings:` and `Security findings:`, so you know which reviewer re-checks each in the next round.
 
-- `VERDICT: PASS` → go to 7 as done. Put any Minor findings in the step's notes.
+- `VERDICT: PASS` → go to 7 as done. Put any Minor findings in the step's notes, one `minor: <finding>` line each: they are deferred, not fixed, and the run report lists them.
 - `VERDICT: FIX` → if a finding says a costly decision went unreported, treat it as a C1 decision caught after the fact (see Decisions below) instead of sending it to the developer. Resume the same developer with the remaining Critical and Important findings verbatim; Minor findings are passed as optional. Go to 6.
 
 Pass the findings on as the reviewers wrote them. Don't drop, merge or re-grade any yourself, even when both reviewers report the same problem: severity is the reviewer's call (see `fa-cycle:review-rubric`), and only a dispute can drop a finding.
@@ -132,28 +132,17 @@ Never push and never open a PR (K11).
 
 ## 8. Step report
 
-Record, for the final report: step, result, rounds, decisions, time taken (from the start and end times), and tokens if the Agent tool results reported them (else `n/a`). Print a one-line progress note, then go back to 2.
+Print a one-line progress note: step, result, rounds, decisions, time taken, and tokens if the Agent tool results reported them (keep the tokens for the line after the report, see 9). Everything else the report needs is already in the plan, the decisions file and the commit. Then go back to 2.
 
-## 9. Final report (O7)
+## 9. Final report (O7, S19)
 
-When no step is ready, or the run stops for any reason, reply with:
+When no step is ready, or the run stops for any reason, first set the plan's `Status:` to `Done` if every step is `[x]` (it is part of the report). Then make the run report with the `fa-cycle:run-report` skill's script, from the repo root, with the start commit and time from preflight:
 
 ```
-RUN: <plan> on <branch> — <n> done, <n> blocked, <n> skipped, <n> left
-STEPS:
-- S<n> <title> → DONE <sha> | BLOCKED | SKIPPED — rounds <n>, <time>, <tokens>
-DECISIONS AUTO: <one line each: S<n> — decision>
-QUESTIONS ASKED: <one line each: S<n> — question → answer>
-BLOCKED / SKIPPED: <S<n> — reason; for blocked, the stash name>
-PHASE REVIEWS: <one line each: Phase <n> — <k> findings, added S<a>, S<b> | added none>
-NEXT: <S<m> title | none ready | rerun after /reload-plugins>
-COMMITS: <last line of commits.py range, plus any COMMIT: <sha> problem lines>
-REVIEW AND MERGE: git log --oneline <base>..<branch>, then git diff <base>...<branch>; push and open a PR yourself when happy.
+python "<this skill's base directory>/../run-report/report.py" <plan file> --since <start commit> --started <start time>
 ```
 
-Set the plan's `Status:` to `Done` if every step is `[x]`.
-
-For the `COMMITS:` line, run `python "<this skill's base directory>/commits.py" range <start commit>..HEAD --plan <plan file>` from the repo root. Don't amend or rewrite a bad commit (see `fa-cycle:commit-conventions`): report it, and the user decides.
+Reply with the report as it prints it, unchanged: steps done with commits, review rounds, decisions made automatically, questions asked, blocked and skipped steps, deferred Minor findings, concerns, phase reviews, the commit check and what comes next. It reads only the plan, the decisions file and git, so it is right even when this session lost track. After it, add one line for anything the script can't know: why the run stopped (`STOPPED: <reason>`, e.g. rerun after `/reload-plugins`), and tokens per step if the Agent tool results reported them. If the report shows a bad commit, don't amend or rewrite it (see `fa-cycle:commit-conventions`): the user decides.
 
 ## 10. Phase review (S18)
 
