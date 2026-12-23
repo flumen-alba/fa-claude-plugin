@@ -83,3 +83,39 @@
 - By: auto
 - Cost if wrong: none
 - Date: 2026-12-23
+
+## S24 — skip `.git` paths rather than follow the brief's `Plan:` line
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "Make `find_plan` skip files inside the git dir (or follow the brief's `Plan:` line)"
+- Source: assumption
+- Options: skip paths with a `.git` component; parse the brief's `Plan:` line; both
+- Choice: skip paths with a `.git` component
+- By: auto
+- Cost if wrong: one helper
+- Date: 2026-12-23
+
+## S24 — a prompt naming only a brief gives no plan
+
+- Class: C2
+- Rule: rule 2 (the spec's "skip files inside the git dir" rules out using the brief as a fallback)
+- Basis: spec: "Make `find_plan` skip files inside the git dir"
+- Source: assumption
+- Options: None (gate falls back or lets the stop through); accept the brief as a fallback plan
+- Choice: None
+- By: auto
+- Cost if wrong: the gate skips a check that run-plan's own Verify still runs
+- Date: 2026-12-23
+
+## S24 — developer left the plugin version bump alone
+
+- Class: C2
+- Rule: rule 3 (not visible; step only)
+- Basis: code: commits c31d35c and c3d807c (S27, S28 did not bump it)
+- Source: assumption
+- Options: no bump; bump to 0.2.1
+- Choice: no bump (deferred as a minor finding on S27)
+- By: auto
+- Cost if wrong: none
+- Date: 2026-12-23

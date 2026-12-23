@@ -50,10 +50,22 @@ def first_prompt(transcript):
     return ""
 
 
+def in_git_dir(path):
+    """True if a component of the path is `.git` (run-plan's briefs live there)."""
+    parts = os.path.normcase(os.path.normpath(path)).replace("\\", "/").split("/")
+    return ".git" in parts
+
+
 def find_plan(prompt, cwd):
-    """The first .md path in the prompt that is an fa-cycle plan, or None."""
+    """The first .md path in the prompt that is an fa-cycle plan, or None.
+
+    Files inside a `.git` directory are skipped: the step brief there holds a
+    copy of the plan header and step, but it is not the plan.
+    """
     for raw in MD_PATH.findall(prompt):
         path = raw if os.path.isabs(raw) else os.path.join(cwd, raw)
+        if in_git_dir(path):
+            continue
         try:
             with open(path, encoding="utf-8") as f:
                 head = f.read(20000)
