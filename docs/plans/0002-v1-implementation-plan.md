@@ -68,6 +68,13 @@
 
 Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each step is developed, its tests are run, it is reviewed and fixed, and it is committed. Decisions are handled safely.
 
+- Phase review: 2026-12-23 c0b16735a90c..37b1da079e3c — 5 findings, added S27, S28
+  - [Important] run-plan/tripwires.py:37 the K12 tripwire script is the only run-plan script with no unit tests; dependency, schema, `Costly paths:`, verify-commands and the plan/decisions ignores are untested — added S27
+  - [Important] README.md:51 the Uninstall section says `claude plugin install fa-general@flumen-alba` (from the split commit 89b824f) — added S28
+  - [Minor] plan-format/SKILL.md example note `auto-decision (C2, 0.9)` still shows a confidence number, removed in S22 — minor
+  - [Minor] run-plan/SKILL.md:77 and decision-policy/SKILL.md:47 say `decisions.md` instead of `<plan-name>.decisions.md` — minor
+  - [Minor] run-plan/tripwires.py:43 `costly_globs`/`match` are rebuilt in security_scope.py:122-130, and tripwires' `git()` decodes without `encoding="utf-8"` — minor
+
 ### [x] S1. Skill `plan-format`
 
 - Value: every other piece reads or writes the plan, so its format comes first.
@@ -211,6 +218,26 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - Problem 2: the C2/C3 split depends on each developer's own confidence. The interrupted developer rated "skip blank lines" 0.7 (ask), and the developer that resumed the step rated it 0.8 (auto). Fix idea: when resuming, treat assumptions an earlier developer would have asked about as C3, and/or define what earns 0.8 in `decision-policy`.
   - Problem 3: the fix loop is still not tested live. No step got a FIX verdict, so fix rounds, the 3-round cap, `[!]` and stashing a step blocked during a run haven't run. These test steps were too easy. Next test run: plant a step whose obvious solution is wrong, or a reviewer-only requirement.
   - Problem 4: the plugin-reload stop is still not tested (no test step changed plugin files).
+
+### [ ] S27. Unit tests for the diff tripwires
+
+- Value: phase 1 review: [Important] tripwires.py, the K12 safeguard, is the only run-plan script with no unit tests, so a regression would pass Verify silently
+- Add `test_tripwires.py` covering each rule and the ignored files; change `tripwires.py` only if a test exposes a bug.
+- Depends on: none
+- Files: plugins/fa-cycle/skills/run-plan/test_tripwires.py, plugins/fa-cycle/skills/run-plan/tripwires.py
+- Accept when: in a scratch git repo, the tests check that an uncommitted `package-lock.json` gives `TRIPWIRE: dependency`, `db/migrations/0001.sql` gives `schema`, a file matching the plan's `Costly paths:` `src/api/**` gives `costly-path`, and `.claude/skills/verify/SKILL.md` gives `verify-commands`; the plan file and `<plan>.decisions.md` give no hit; a clean tree prints `TRIPWIRES: none` and exits 0, and any hit exits 1; the tests run under `python -m unittest discover -s plugins/fa-cycle/skills/run-plan` and pass
+- Notes:
+  - from phase 1 review 2026-12-23
+
+### [ ] S28. Fix the README uninstall command
+
+- Value: phase 1 review: [Important] README's Uninstall section says `claude plugin install fa-general@flumen-alba`, so following it installs the plugin instead of removing it
+- Change it to `claude plugin uninstall fa-general@flumen-alba`.
+- Depends on: none
+- Files: README.md
+- Accept when: the Uninstall section has `claude plugin uninstall fa-cycle@flumen-alba` and `claude plugin uninstall fa-general@flumen-alba`, there is no `install` command under "## Uninstall", and `claude plugin validate .` passes
+- Notes:
+  - from phase 1 review 2026-12-23
 
 ---
 
