@@ -39,7 +39,7 @@ Security: skipped
 
 ## Blocked step
 
-A blocked step commits only the plan and decisions files (see run-plan, 7). Its subject is `chore(plan): block S<n>`, with no trailers. Nothing else is needed: the reason is in the step's notes.
+A blocked step commits only the plan and decisions files (see run-plan, 7), leaving out the decisions file if it doesn't exist. Its subject is `chore(plan): block S<n>`, with no body and no trailers. Nothing else is needed: the reason is in the step's notes. Write the subject to the file `git rev-parse --git-path fa-cycle-commit-msg` names and check it with `commits.py message <file> --blocked S<n>` (see Checking). Then run `git add -- <plan file> <decisions file>`, so a decisions file created in this step is tracked, and commit with `git commit -F <file> -- <plan file> <decisions file>`. Leave out the decisions file in both commands if it doesn't exist.
 
 ## Other commits
 

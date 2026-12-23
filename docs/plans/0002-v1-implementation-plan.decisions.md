@@ -119,3 +119,51 @@
 - By: auto
 - Cost if wrong: none
 - Date: 2026-12-23
+
+## S25 — blocked commit reuses the §7 Done message file
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/skills/run-plan/SKILL.md:126
+- Source: assumption
+- Options: `git rev-parse --git-path fa-cycle-commit-msg`; a separate file name; a temp file
+- Choice: the same message file as §7 Done
+- By: auto
+- Cost if wrong: one sentence
+- Date: 2026-12-23
+
+## S25 — docs say the blocked message is the subject alone
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/skills/run-plan/commits.py:164-185
+- Source: assumption
+- Options: subject only, no body or trailers; "no trailers" as before
+- Choice: subject only, no body or trailers
+- By: auto
+- Cost if wrong: one sentence
+- Date: 2026-12-23
+
+## S25 — developer left the plugin version bump alone
+
+- Class: C2
+- Rule: rule 3 (not visible; step only)
+- Basis: code: S24, S27 and S28 did not bump plugin.json either
+- Source: assumption
+- Options: no bump; bump to 0.2.1
+- Choice: no bump (deferred as a minor finding on S27)
+- By: auto
+- Cost if wrong: none
+- Date: 2026-12-23
+
+## S25 — explicit `git add` of the plan and decisions files before the block commit
+
+- Class: C2
+- Rule: rule 3 (orchestrator procedure; no output a user sees changes)
+- Basis: code: plugins/fa-cycle/skills/run-plan/SKILL.md:127 (round 1 review finding)
+- Source: reviewer
+- Options: `git add -- <plan> <decisions>` then the pathspec commit; `git add -N`; a narrow add and a commit without a pathspec
+- Choice: `git add -- <plan> <decisions>` then the pathspec commit
+- By: auto
+- Cost if wrong: one sentence
+- Date: 2026-12-23
