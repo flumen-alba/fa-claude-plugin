@@ -77,6 +77,20 @@ plan, writes `docs/plans/NNNN-<name>.md`, then checks it twice: by script
 `plan-refiner` agent on every step. It never commits: review the plan, commit
 it, then `/fa-cycle:run-plan <plan>`.
 
+## Step briefs and the explorer (fa-cycle)
+
+The developer doesn't read the whole plan. For each step `run-plan` writes a
+brief with `plugins/fa-cycle/skills/run-plan/brief.py` (the plan header, the
+step, and the `Interfaces:` of the steps it depends on) to
+`.git/fa-cycle/S<n>-brief.md`, so it is never committed. The `explorer` agent
+(Sonnet, read-only) then searches the repo for that one step and returns at
+most 25 lines: files to read or change, patterns to follow, pitfalls, and the
+test command. `brief.py --context -` writes that block into the brief, and the
+developer starts from it. On a 3-step plan in a mid-sized library this cut the
+developer's input tokens by 17%; the explorer read about as many tokens as it
+saved, on a cheaper model. Its main value is pointing the developer at code to
+reuse.
+
 ## Project verify commands (fa-cycle)
 
 Each project that runs fa-cycle plans keeps its test, lint and format commands

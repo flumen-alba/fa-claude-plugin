@@ -367,7 +367,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - 2026-12-22 done: `skills/write-plan/SKILL.md` (read the repo, ask only plan-shaping questions or list them under `## Assumptions`, write the plan, check it by script, then run `plan-refiner` on every step in parallel, apply SPLIT or answer UNCLEAR, at most two passes) and `plan_check.py`, which checks shape by script: header, headings and markers, `Accept when:`, `Depends on:` IDs and cycles, `Consumes:` names against the producing step's dependencies, `Run:`/`Expected:` pairs, vague words outside quotes and notes. 10 tests (61 in all). The S8 notes are in: `Review focus:` in the header and `Run:`/`Expected:` in steps (plan-format), the developer runs `Run:` and writes the `Review focus:` tests, and the rubric checks them. Evals 12/12.
   - Live run: a todo CLI goal (add, list `--all`, done, remove, `TODO_FILE`, README) in a scratch repo, non-interactive: a 5-step plan in 86 s, $0.70, 14 turns, `plan_check` 0 problems. A fresh `plan-refiner` per step gave 5/5 READY (bar: 80%). One plan of 5 steps is a small sample. Minor gap the refiner noted on S4: "share the error code with `done`" asks for a helper no step produces.
 
-### [ ] S17. Agent `explorer`
+### [x] S17. Agent `explorer`
 
 - Value: lower cost and better focus for the Opus developer.
 - Build `plugins/fa-cycle/agents/explorer.md`: read-only, a cheaper model (`haiku` or `sonnet`). It returns a short brief: relevant files, patterns to follow, and pitfalls.
@@ -375,6 +375,15 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Accept when: on the S7 sample plan, the developer uses at least 25% fewer tokens than the S7 baseline, and the same reviews still pass.
 
 - Notes (S8): pass a brief file (plan header, constraints, the step) instead of the plan path. The developer writes its long report to a file and returns a short final block. Name the model for every dispatch, by kind of work.
+- Notes:
+  - 2026-12-22 done, **target not met; kept by the user's decision**. Built `agents/explorer.md` (Sonnet, Read/Grep/Glob, about 10 tool calls, returns a CONTEXT block of at most 25 lines: FILES, PATTERNS, PITFALLS, TEST COMMAND, each line with a path) and `skills/run-plan/brief.py` (writes `.git/fa-cycle/S<n>-brief.md`: plan header, the step, the `Interfaces:` of its dependencies, then `## Context`; `--context -` fills that section from stdin, since Claude Code refuses Edit calls inside `.git`). run-plan §3 makes the brief once per step, runs the explorer, and gives every developer of the step (first, resumed-fresh, round 3) the brief; developer.md reads the brief, not the plan. Models named per agent (sonnet for refiner and explorer, opus for developer and reviewers), recorded in run-plan. New eval `explorer-map` (13/13 pass). 10 brief tests (43 run-plan tests).
+  - Measured, A = plugin at `ade9bd9`, B = with S17, same plan, unattended (`claude -p`), developer input tokens summed over turns:
+    - S7 sample plan (3 steps, empty repo): A 182.3k, B 179.9k (−1%); explorer +64.5k. The developer starts at about 10.4k tokens of its own prompt and tools on every turn, and the plan is only ~3.5k, so a brief can't save much there.
+    - `python-humanize` (3.7k lines, 762 tests; translatable `natural_list` conjunction, `percent`, `natural_sizes`): S1 148.9k → 99.7k (−33%), S2 111.8k → 114.9k (+3%), S3 79.7k → 66.9k (−16%); total 340.4k → 281.5k (**−17%**). The explorer read 171.9k on Sonnet; S2+S3 cost $1.89 (A) vs $2.00 (B). All 6 reviews passed, 0 fix rounds.
+    - One run per step is noisy: A's S2 developer read 230k on a first run with an earlier plan wording, 112k on the rerun.
+    - Quality: in S1, B reused the already-translated `"%s and %s"` phrase that the explorer flagged (`time.py:680`); A added a bare `"and"` msgid that no locale translates.
+  - Why kept: the explorer's value is pointing the developer at code to reuse, and it is where a future repo-wide knowledge base (ARCHITECTURE.md, CODE_STYLE.md) would plug in: the explorer reads the knowledge base, checks each fact in the code, and hands the developer 25 lines. That would also remove its repeated per-step searching (S2's explorer re-found what S1's had).
+  - Not done from the S8 notes: the developer writing its long report to a file. Its final block is already short.
 
 ### [ ] S18. Agent `phase-reviewer`
 

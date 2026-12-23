@@ -15,6 +15,7 @@ Regression checks for the agent prompts, run with `claude plugin eval`.
 | `refiner-clear` | a small, clear step → `VERDICT: READY` |
 | `refiner-vague` | "make the slugs better", "work well" → `UNCLEAR` with questions |
 | `refiner-big` | three unrelated, well-specified tools in one step → `SPLIT`, pieces keep `S2` and take new IDs |
+| `explorer-map` | a step whose helper already exists → a `CONTEXT:` block with every section, naming `ellipsize` and the test file |
 | `developer-done` | a small step → files written, a `DONE` block with every section and well-formed `ASSUMPTIONS:` items |
 
 Each case asks the session to dispatch the agent and repeat its final block; the graders are regex, `tool_used` and `file_exists` only (no LLM judge).
@@ -25,7 +26,7 @@ Run from the repo root:
 claude plugin eval plugins/fa-cycle --ablation none --runs 1 --trust-plugin --no-publish --scaffold --allow-tools Write Edit -j 5
 ```
 
-- `--scaffold` runs `developer-done/fixture.sh`, which writes the plan and makes a git repo in the empty workspace.
+- `--scaffold` runs each case's `fixture.sh` (`developer-done`, `explorer-map`), which writes the plan (and, for `explorer-map`, a small package) and makes a git repo in the empty workspace.
 - No shell is granted: on native Windows the eval sandbox can't confine Bash, so the run would be refused. The developer therefore can't run its tests and returns `DONE_WITH_CONCERNS` saying so; the case accepts that. Grant `Bash` under Linux, macOS or WSL2 to test the full path.
 - Costs about $0.15 a case run; `--runs 3` for a stability check.
 

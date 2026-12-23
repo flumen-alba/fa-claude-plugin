@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:plan-refiner, fa-cycle:developer and fa-cycle:reviewer agents, plus fa-cycle:security-reviewer on risky diffs. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
+description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:plan-refiner, fa-cycle:explorer, fa-cycle:developer and fa-cycle:reviewer agents, plus fa-cycle:security-reviewer on risky diffs. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
 argument-hint: <path/to/plan.md>
 hooks:
   PreToolUse:
@@ -16,6 +16,8 @@ hooks:
 You are the orchestrator. You run the plan's ready steps one after another, until none is ready or the user stops you; a rerun continues from where the last run stopped. You run in the main session because subagents cannot spawn subagents or ask the user questions. Keep your own context small: pass paths and short blocks around, not whole files. The plan file is the run's state. Read the `fa-cycle:plan-format` skill if you are unsure of the format.
 
 Plan: `$ARGUMENTS`. If it is empty, ask the user for the plan path.
+
+**Models.** Each agent's file names its model, by the kind of work: `plan-refiner` and `explorer` (reading and checking) run on sonnet; `developer`, `reviewer` and `security-reviewer` (writing and judging code) run on opus. Don't pass a `model` to override them.
 
 **Guards (S12).** Two hooks back up the rules below with code, so don't try to work around them:
 - This skill's `PreToolUse` hook refuses your own Bash calls that push, force or throw away work (`reset --hard`, `clean -f`, `checkout -- <path>`, `restore`, `branch -D`, `rebase`, `stash drop`, `commit --amend`), and any commit or merge on `main` or `master`. The plugin's `hooks.json` applies the same check to Bash calls inside `fa-cycle` subagents. A refused call is a bug in the run: stop and tell the user. Once run-plan has started in a session, its guard stays on until the session ends or is `/clear`ed.
@@ -35,7 +37,7 @@ Re-read the plan's markers each time you come here; the plan file is the only st
 1. **Resume (K6, K8).** If a step is marked `[~]`, a run stopped in the middle of it. Take that step. Esc does not stop a subagent, so the last developer may still be writing. Never start a second developer while the first is live. Look in the step's notes for an `in flight: <id>` or `last developer: <id>` line (see 3), then run ListAgents. It lists this session's subagents only while they run; a finished one is not listed but can still be resumed by its ID.
    - **Listed as running:** don't touch the files. Wait for its completion notification. If none comes within 10 minutes, check ListAgents again; after 3 such waits, ask the user whether to keep waiting or stop it (TaskStop) and start fresh. When it finishes, use its final block as in 3.
    - **Not listed:** resume it with SendMessage to the ID: "The run stopped before your result was read. Check the files are as you left them and repeat your final block." Write a new in-flight line and use that block as in 3.
-   - **No ID line, or the send fails** (another session, or the agent is gone): start a **fresh** developer and give it the step ID, the current `git diff` (after `git add -N .`), and the step's notes, with: "A previous run stopped during this step. Continue the partial work or redo it, and say which you chose in ASSUMPTIONS."
+   - **No ID line, or the send fails** (another session, or the agent is gone): start a **fresh** developer and give it the brief (see 3), the step ID, the current `git diff` (after `git add -N .`), and the step's notes, with: "A previous run stopped during this step. Continue the partial work or redo it, and say which you chose in ASSUMPTIONS."
 
    Then go on as in 3, with rounds counted from 1.
 2. Otherwise pick the first **ready** step (K13): marker `[ ]`, and every dependency `[x]` (see plan-format, Readiness). A step that depends, directly or through other steps, on a `[!]` step is never ready: skip it and remember it as skipped, with the blocked step as the reason.
@@ -55,7 +57,9 @@ Replace the step's marker with `[~]`, set the plan's `Status:` to `In progress`,
 
 ## 3. Develop
 
-Call the `fa-cycle:developer` agent (foreground) with: the plan path, the step ID, and the repo root. Remember its agent ID: every fix round **resumes** this same agent with SendMessage to that ID, so it keeps its context (K8). If resuming fails, start a fresh developer instead and give it the step ID, the current `git diff`, the findings or verify output, and the step's notes.
+**Brief.** The developer gets a brief instead of the whole plan. Run `python "<this skill's base directory>/brief.py" <plan file> S<n>`; it writes the plan header, the step and the interfaces of the steps it depends on to a file inside `.git` and prints `BRIEF: <path>`. Then call `fa-cycle:explorer` (foreground) with the brief path and the repo root, and put its block into the brief with the same script, the block unchanged on stdin: `python "<this skill's base directory>/brief.py" <plan file> S<n> --context - <<'EOF'` … `EOF`. Don't edit the brief with Edit or Write: Claude Code refuses edits inside `.git`. If the explorer fails, pipe in nothing; the script then writes `(no explorer context)`. Go on either way. Make the brief once per step: a fresh developer later in the same step (2.1, a failed resume, round 3) gets the same brief.
+
+Call the `fa-cycle:developer` agent (foreground) with: the brief path, the plan path, the step ID, and the repo root. Remember its agent ID: every fix round **resumes** this same agent with SendMessage to that ID, so it keeps its context (K8). If resuming fails, start a fresh developer instead and give it the brief, the step ID, the current `git diff`, the findings or verify output, and the step's notes.
 
 **In-flight line.** As soon as you have a developer's agent ID (a new call, a fresh replacement, or a resume), write `in flight: <id> since <time>` into the step's notes, replacing any older in-flight line, and save the plan. When the developer's final block arrives, change it to `last developer: <id>`. A rerun relies on this line (see 2); remove it when the step is finished (7).
 
@@ -110,7 +114,7 @@ Follow the `fa-cycle:decision-policy` skill. Log every decision in `<plan-name>.
 
 A round is one resume of the developer after a failed verify, a FIX verdict, or a failed polish (see 7). Before each round, add a line `round <R>/3: <reason in a few words>` to the step's notes and save the plan, so the rounds can be checked afterwards. After the fix, go back to 4.
 
-Rounds 1 and 2 resume the same developer. For **round 3**, start a **fresh** developer instead (the stuck one may be anchored on a wrong approach): give it the step ID, the current `git diff` (after `git add -N .`), the latest findings or verify output, and the step's notes, with "Two fix rounds did not pass. Take a fresh look; you may redo the approach." Update the in-flight line to its ID.
+Rounds 1 and 2 resume the same developer. For **round 3**, start a **fresh** developer instead (the stuck one may be anchored on a wrong approach): give it the brief, the step ID, the current `git diff` (after `git add -N .`), the latest findings or verify output, and the step's notes, with "Two fix rounds did not pass. Take a fresh look; you may redo the approach." Update the in-flight line to its ID.
 
 After **3 rounds** that still fail, mark the step `[!]`, put the latest findings or verify output in its notes, and go to 7.
 
