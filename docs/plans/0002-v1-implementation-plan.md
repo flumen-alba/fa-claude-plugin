@@ -219,7 +219,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - Problem 3: the fix loop is still not tested live. No step got a FIX verdict, so fix rounds, the 3-round cap, `[!]` and stashing a step blocked during a run haven't run. These test steps were too easy. Next test run: plant a step whose obvious solution is wrong, or a reviewer-only requirement.
   - Problem 4: the plugin-reload stop is still not tested (no test step changed plugin files).
 
-### [ ] S27. Unit tests for the diff tripwires
+### [x] S27. Unit tests for the diff tripwires
 
 - Value: phase 1 review: [Important] tripwires.py, the K12 safeguard, is the only run-plan script with no unit tests, so a regression would pass Verify silently
 - Add `test_tripwires.py` covering each rule and the ignored files; change `tripwires.py` only if a test exposes a bug.
@@ -228,6 +228,10 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Accept when: in a scratch git repo, the tests check that an uncommitted `package-lock.json` gives `TRIPWIRE: dependency`, `db/migrations/0001.sql` gives `schema`, a file matching the plan's `Costly paths:` `src/api/**` gives `costly-path`, and `.claude/skills/verify/SKILL.md` gives `verify-commands`; the plan file and `<plan>.decisions.md` give no hit; a clean tree prints `TRIPWIRES: none` and exits 0, and any hit exits 1; the tests run under `python -m unittest discover -s plugins/fa-cycle/skills/run-plan` and pass
 - Notes:
   - from phase 1 review 2026-12-23
+  - refiner: READY 2026-12-23
+  - security: ran
+  - minor: plugins/fa-cycle/.claude-plugin/plugin.json:1 — the plan's every-step rule ("version in plugin.json is bumped") is not done in this diff, and no run-plan script does it automatically — bump the patch version in plugin.json with this step's commit
+  - 2026-12-23 done. `test_tripwires.py`: 19 tests (each rule, the plan/decisions ignores, clean tree, gitignored files, several hits, the helpers); `tripwires.py` unchanged. 0 rounds, 4 decisions (0 asked, 4 auto). Polish: no Format commands, tree unchanged since the passing check, so check not rerun.
 
 ### [ ] S28. Fix the README uninstall command
 
@@ -238,6 +242,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Accept when: the Uninstall section has `claude plugin uninstall fa-cycle@flumen-alba` and `claude plugin uninstall fa-general@flumen-alba`, there is no `install` command under "## Uninstall", and `claude plugin validate .` passes
 - Notes:
   - from phase 1 review 2026-12-23
+  - refiner: READY 2026-12-23
 
 ---
 
