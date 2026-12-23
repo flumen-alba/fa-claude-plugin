@@ -478,7 +478,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - minor: plugins/fa-cycle/hooks/test_verify_gate.py:115 — SKILL.md opened without `encoding="utf-8"`, unlike the other writes in the test — add `encoding="utf-8"`
   - 2026-12-23 done. `verify_gate.py`: `in_git_dir` helper; `find_plan` skips paths with a `.git` component, so the step brief is never taken for the plan. 2 tests (20 hook tests). 0 rounds, 3 decisions (0 asked, 3 auto).
 
-### [ ] S25. Blocked-step commit works without a decisions file
+### [x] S25. Blocked-step commit works without a decisions file
 
 - Value: phase 2 review: [Important] run-plan §7's block commit always names the decisions file, so `git commit` fails with "pathspec did not match" when a step is blocked before any decision is logged; §7 also skips the `commits.py message --blocked` check
 - In run-plan §7, leave the decisions file out of the block commit when it doesn't exist (as §10 does), and check the message with `commits.py message <file> --blocked S<n>` before `git commit -F`.
@@ -488,6 +488,11 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Notes:
   - from phase 2 review 2026-12-23
   - refiner: READY 2026-12-23
+  - round 1/3: review FIX (untracked decisions file in block commit)
+  - concern: round 1 verify failed only on the `reviewer-sqli` eval (`flags-injection` regex missed, score 0.75); a rerun scored 2/3 and the same case failed on the README-only S28, and the reviewer agent loads neither changed skill, so it is a pre-existing flaky eval, not a round
+  - security: skipped
+  - concern: README.md:153 still says "A blocked step commits only the plan", without the decisions file; not in S25's Files, left alone
+  - 2026-12-23 done. run-plan §7 Blocked and commit-conventions "Blocked step": subject-only message checked with `commits.py message <file> --blocked S<n>`, `git add -- <plan> <decisions>` then `git commit -F <file> -- <plan> <decisions>`, the decisions file left out of both when it doesn't exist. 1 round, 4 decisions (0 asked, 4 auto).
 
 ### [ ] S26. Phase diff limited to the plan's own commits
 
