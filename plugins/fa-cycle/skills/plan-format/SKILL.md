@@ -25,7 +25,9 @@ Other header keys (Date, Source, ...) are allowed. Text after the backticked com
 
 ## Phases
 
-`## Phase <n> — <name>`. Phases group steps; they carry no state. Sections whose heading does not start with `Phase` are not phases.
+`## Phase <n> — <name>`. Phases group steps; their only state is the phase review line. Sections whose heading does not start with `Phase` are not phases.
+
+When every step of a phase is finished, run-plan reviews the phase as a whole and writes a `- Phase review: <date> <range> — <k> findings, added S<a> | added none` line, with the findings as sub-bullets, between the phase heading and its first step. That line marks the phase reviewed; delete it to have the phase reviewed again. Steps the review adds go at the end of the phase.
 
 ## Steps
 

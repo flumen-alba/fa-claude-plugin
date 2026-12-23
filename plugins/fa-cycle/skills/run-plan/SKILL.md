@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:plan-refiner, fa-cycle:explorer, fa-cycle:developer and fa-cycle:reviewer agents, plus fa-cycle:security-reviewer on risky diffs. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
+description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:plan-refiner, fa-cycle:explorer, fa-cycle:developer and fa-cycle:reviewer agents, plus fa-cycle:security-reviewer on risky diffs and fa-cycle:phase-reviewer when a phase is finished. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
 argument-hint: <path/to/plan.md>
 hooks:
   PreToolUse:
@@ -17,7 +17,7 @@ You are the orchestrator. You run the plan's ready steps one after another, unti
 
 Plan: `$ARGUMENTS`. If it is empty, ask the user for the plan path.
 
-**Models.** Each agent's file names its model, by the kind of work: `plan-refiner` and `explorer` (reading and checking) run on sonnet; `developer`, `reviewer` and `security-reviewer` (writing and judging code) run on opus. Don't pass a `model` to override them.
+**Models.** Each agent's file names its model, by the kind of work: `plan-refiner` and `explorer` (reading and checking) run on sonnet; `developer`, `reviewer`, `security-reviewer` and `phase-reviewer` (writing and judging code) run on opus. Don't pass a `model` to override them.
 
 **Guards (S12).** Two hooks back up the rules below with code, so don't try to work around them:
 - This skill's `PreToolUse` hook refuses your own Bash calls that push, force or throw away work (`reset --hard`, `clean -f`, `checkout -- <path>`, `restore`, `branch -D`, `rebase`, `stash drop`, `commit --amend`), and any commit or merge on `main` or `master`. The plugin's `hooks.json` applies the same check to Bash calls inside `fa-cycle` subagents. A refused call is a bug in the run: stop and tell the user. Once run-plan has started in a session, its guard stays on until the session ends or is `/clear`ed.
@@ -34,6 +34,8 @@ Plan: `$ARGUMENTS`. If it is empty, ask the user for the plan path.
 
 Re-read the plan's markers each time you come here; the plan file is the only state.
 
+0. **Phase review first.** Unless a step is marked `[~]` (resume it first, as in 2.1), run `python "<this skill's base directory>/phase.py" <plan file> status` from the repo root. If its last line is `REVIEW: <n>`, phase <n> is finished and not yet reviewed: do the phase review (see 10) before picking a step, then come back here.
+
 1. **Resume (K6, K8).** If a step is marked `[~]`, a run stopped in the middle of it. Take that step. Esc does not stop a subagent, so the last developer may still be writing. Never start a second developer while the first is live. Look in the step's notes for an `in flight: <id>` or `last developer: <id>` line (see 3), then run ListAgents. It lists this session's subagents only while they run; a finished one is not listed but can still be resumed by its ID.
    - **Listed as running:** don't touch the files. Wait for its completion notification. If none comes within 10 minutes, check ListAgents again; after 3 such waits, ask the user whether to keep waiting or stop it (TaskStop) and start fresh. When it finishes, use its final block as in 3.
    - **Not listed:** resume it with SendMessage to the ID: "The run stopped before your result was read. Check the files are as you left them and repeat your final block." Write a new in-flight line and use that block as in 3.
@@ -43,7 +45,7 @@ Re-read the plan's markers each time you come here; the plan file is the only st
 2. Otherwise pick the first **ready** step (K13): marker `[ ]`, and every dependency `[x]` (see plan-format, Readiness). A step that depends, directly or through other steps, on a `[!]` step is never ready: skip it and remember it as skipped, with the blocked step as the reason.
 3. **Blocked before.** A ready step whose notes already hold 2 or more `blocked` lines (the user put it back to `[ ]` after earlier blocks) is not run again on its own: ask the user whether to run it once more or leave it `[!]`. Don't count it as ready until they answer.
 4. If no step is ready, go to 9 (O6).
-5. **Refine.** For a step picked in 2.2 (not a resume), call `fa-cycle:plan-refiner` with the plan path and step ID, unless the step's notes already have a `refiner:` line. Handle its verdict:
+5. **Refine.** For a step picked in 2.2 (not a resume), call `fa-cycle:plan-refiner` with the plan path and step ID, unless the step's notes already have a `refiner: READY`, `refiner: split approved` or `refiner: user kept as is` line. A `refiner: UNCLEAR` line doesn't count: the user has since changed the step to unblock it, so refine it again. Handle its verdict:
    - `READY` → add `refiner: READY <date>` to the notes and go on.
    - `UNCLEAR` (K13) → mark the step `[!]` and add the refiner's questions to its notes, one per line. Go to 7 (blocked) with the reason `unclear`. No code was written, so leave out the stash line and the `git stash`. The user unblocks it by answering the questions in the step's text and setting it back to `[ ]`.
    - `SPLIT` → the split changes the plan, so ask the user with AskUserQuestion. Show the refiner's reasons and its proposed steps (titles and `Accept when:` lines), with the options: apply the split, run the step as it is, or block it.
@@ -143,6 +145,7 @@ STEPS:
 DECISIONS AUTO: <one line each: S<n> — decision>
 QUESTIONS ASKED: <one line each: S<n> — question → answer>
 BLOCKED / SKIPPED: <S<n> — reason; for blocked, the stash name>
+PHASE REVIEWS: <one line each: Phase <n> — <k> findings, added S<a>, S<b> | added none>
 NEXT: <S<m> title | none ready | rerun after /reload-plugins>
 COMMITS: <last line of commits.py range, plus any COMMIT: <sha> problem lines>
 REVIEW AND MERGE: git log --oneline <base>..<branch>, then git diff <base>...<branch>; push and open a PR yourself when happy.
@@ -151,3 +154,34 @@ REVIEW AND MERGE: git log --oneline <base>..<branch>, then git diff <base>...<br
 Set the plan's `Status:` to `Done` if every step is `[x]`.
 
 For the `COMMITS:` line, run `python "<this skill's base directory>/commits.py" range <start commit>..HEAD --plan <plan file>` from the repo root. Don't amend or rewrite a bad commit (see `fa-cycle:commit-conventions`): report it, and the user decides.
+
+## 10. Phase review (S18)
+
+A phase is reviewed once, as a whole, after its last step is finished: step reviews can't see how the steps fit together (duplicated helpers, conventions that differ between steps, seams that don't match). `phase.py status` decides when (see 2.0): a phase is finished when every step is `[x]`, `[!]`, or skipped because of a `[!]` step, and at least one is `[x]`.
+
+1. Run `python "<this skill's base directory>/phase.py" <plan file> diff <n>`. It writes the phase's diff (from before its first step commit to its last, without the plan and decisions files) inside `.git` and prints `RANGE:`, `STEPS:`, `STAT:` and `DIFF:`. If it exits 2 (no commits), write the review line (step 5) with `skipped: no commits` and go back to 2.
+2. Call `fa-cycle:phase-reviewer` (foreground) with the plan path, the phase number, and the `RANGE:`, `STEPS:` and `DIFF:` lines. Don't pass the diff inline, or any developer's report (K7).
+3. `VERDICT: PASS`, or no proposed steps: nothing to add. Go to 5.
+4. `VERDICT: FIX`: the findings become new steps only with the user's approval. Ask with AskUserQuestion (multiSelect), one option per proposed step: its title, the findings it fixes (severity and text) and its `Accept when:`. Mark the question's recommended answer as all of them. With more than 4 proposed steps, ask in several questions of up to 4. Log the answer in the decisions file (see Decisions). For each approved step, add a step at the end of the phase, after its last step and before the next `##` heading, in plan order:
+
+   ```
+   ### [ ] S<next free number>. <title>
+
+   - Value: phase <n> review: <the findings it fixes, one line each>
+   - <the fix, from the findings>
+   - Depends on: none
+   - Files: <paths>
+   - Accept when: <criteria>
+   - Notes:
+     - from phase <n> review <date>
+   ```
+
+   Number new steps from the highest `S<n>` anywhere in the plan, plus one; never reuse an ID. They run next, in file order, through the normal loop (refiner, developer, reviews).
+5. Write the review line right under the phase heading, after any text there and before its first step, then the findings as sub-bullets (all of them, Minor and rejected ones included, each marked `added S<m>`, `rejected` or `minor`):
+
+   ```
+   - Phase review: <date> <RANGE> — <k> findings, added S<a>, S<b> | added none
+     - <finding> — added S<m> | rejected | minor
+   ```
+
+   The line marks the phase reviewed: it is never reviewed again, even after its new steps are done (one fix wave only). Commit only the plan and decisions files: `git commit -m "docs(plan): phase <n> review" -- <plan file> <decisions file>` (leave out the decisions file if it doesn't exist). Then go back to 2.

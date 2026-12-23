@@ -43,7 +43,7 @@ A blocked step commits only the plan and decisions files (see run-plan, 7). Its 
 
 ## Other commits
 
-A commit made by hand, outside a step (fixing the plan, a note after a run), uses the same `<type>(<scope>): <summary>` subject, at most 72 characters, without `(S<n>)` and without trailers. Example: `docs(plan): record S14 live run result`. Its scope is optional.
+A commit made by hand, outside a step (fixing the plan, a note after a run), uses the same `<type>(<scope>): <summary>` subject, at most 72 characters, without `(S<n>)` and without trailers. Example: `docs(plan): record S14 live run result`. run-plan's phase review commits the plan and decisions files the same way, as `docs(plan): phase <n> review`. Its scope is optional.
 
 ## One commit per step
 

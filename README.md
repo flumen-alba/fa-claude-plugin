@@ -2,7 +2,7 @@
 
 A Claude Code marketplace (`flumen-alba`) that contains two plugins:
 
-- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, developer, reviewer and security-reviewer agents).
+- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents).
 - `fa-general`: general skills and agents unrelated to the cycle.
 
 Install either or both.
@@ -111,6 +111,19 @@ deploy and CI config, dependency manifests, the plan's `Security paths:`) or
 risky added lines (credential-looking strings, SQL, shell, `eval`,
 deserialization, auth checks, weak crypto, TLS verification off). Other steps
 skip it; the step's notes say `security: ran` or `security: skipped`.
+
+## Phase review (fa-cycle)
+
+When every step of a plan phase is finished, run-plan calls
+`fa-cycle:phase-reviewer` once on the whole phase's diff, from before its first
+step commit to its last (`skills/run-plan/phase.py` finds the finished phase and
+writes the diff inside `.git`). It looks across steps for what step reviews
+miss: duplicated helpers, conventions that differ between steps, seams that
+don't match, drift from the plan. Each Critical or Important finding comes with
+a proposed fix step; you choose which to add, and they go at the end of the
+phase and run next. A `- Phase review:` line under the phase heading records the
+result, and the phase isn't reviewed again (one fix wave). Delete that line to
+have it reviewed again.
 
 ## Commits (fa-cycle)
 

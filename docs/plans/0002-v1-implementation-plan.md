@@ -385,7 +385,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - Why kept: the explorer's value is pointing the developer at code to reuse, and it is where a future repo-wide knowledge base (ARCHITECTURE.md, CODE_STYLE.md) would plug in: the explorer reads the knowledge base, checks each fact in the code, and hands the developer 25 lines. That would also remove its repeated per-step searching (S2's explorer re-found what S1's had).
   - Not done from the S8 notes: the developer writing its long report to a file. Its final block is already short.
 
-### [ ] S18. Agent `phase-reviewer`
+### [x] S18. Agent `phase-reviewer`
 
 - Value: catches design drift that step-by-step review misses.
 - Build `plugins/fa-cycle/agents/phase-reviewer.md`. It reviews all of a phase's changes together (the diff since the phase began).
@@ -393,6 +393,11 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Accept when: it runs once per finished phase and its findings are added to the plan.
 
 - Notes (S8): review the whole branch on the strongest model, then run one fix wave only.
+- Notes:
+  - 2026-12-22 done. `agents/phase-reviewer.md` (Opus, Read/Grep/Glob) looks across a phase's steps for duplication, inconsistent conventions, seams that don't match, drift from the plan, leftovers and missing cross-step tests, and returns numbered findings, `PROPOSED STEPS:` (one per Critical or Important group, with `Files:` and `Accept when:`) and a verdict. `skills/run-plan/phase.py`: `status` lists the phases and prints `REVIEW: <n>` for the first finished (every step `[x]`, `[!]` or skipped, at least one `[x]`) and unreviewed phase; `diff <n>` finds the phase's step and block commits by subject and writes the diff from the parent of the oldest to the newest, without the plan and decisions files, to `.git/fa-cycle/phase-<n>.diff`. run-plan §2.0 checks for a phase to review before picking a step, and §10 runs the review: the user picks which proposed steps to add (they go at the end of the phase, with new IDs), and a `- Phase review:` line under the phase heading, with every finding marked `added S<m>`, `rejected` or `minor`, marks it reviewed for good (one fix wave), committed as `docs(plan): phase <n> review`. plan-format and commit-conventions describe the line and the commit. 8 tests (51 run-plan tests). Evals `phase-drift` and `phase-clean`: 2/2 runs each, then 15/15 in the full suite ($2.22).
+  - Live run, unattended, on a two-phase todo sample whose phase 1 was already built with planted drift (S2's `export.py` had its own JSON loader and an error helper with another message, stream and exit code): the phase 1 review found 3 Important and 1 Minor, proposed one fix step, which became S4 and passed review in 0 rounds; phase 1 was not reviewed again. The refiner blocked phase 2's S3 as unclear (what a missing file does when `load_items` returns `[]`, the very trap S2 fell into), so phase 2, finished with nothing done, got no review. After answering the questions in S3 and rerunning: S3 done, phase 2 reviewed once (1 Minor, no step added), plan `Done`. $1.35 per run.
+  - Changed after the test: a `refiner: UNCLEAR` line no longer stops the refiner from running again once the user unblocks the step (the rerun had to judge that itself).
+  - Not done: reviewing the whole branch as one, as the S8 notes suggest. The review is per phase, on Opus like the other reviewers.
 
 ### [ ] S19. Skill `run-report`
 
