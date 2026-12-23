@@ -233,7 +233,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - minor: plugins/fa-cycle/.claude-plugin/plugin.json:1 — the plan's every-step rule ("version in plugin.json is bumped") is not done in this diff, and no run-plan script does it automatically — bump the patch version in plugin.json with this step's commit
   - 2026-12-23 done. `test_tripwires.py`: 19 tests (each rule, the plan/decisions ignores, clean tree, gitignored files, several hits, the helpers); `tripwires.py` unchanged. 0 rounds, 4 decisions (0 asked, 4 auto). Polish: no Format commands, tree unchanged since the passing check, so check not rerun.
 
-### [ ] S28. Fix the README uninstall command
+### [x] S28. Fix the README uninstall command
 
 - Value: phase 1 review: [Important] README's Uninstall section says `claude plugin install fa-general@flumen-alba`, so following it installs the plugin instead of removing it
 - Change it to `claude plugin uninstall fa-general@flumen-alba`.
@@ -243,6 +243,9 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Notes:
   - from phase 1 review 2026-12-23
   - refiner: READY 2026-12-23
+  - security: skipped
+  - concern: verify failed once on the `reviewer-sqli` eval (score 0.75, `flags-injection` regex missed); a README-only change cannot affect it, and a rerun of that case passed 3/3, so it was treated as a flaky eval, not a round
+  - 2026-12-23 done. README Uninstall: `install` → `uninstall` for fa-general. 0 rounds, 1 decision (0 asked, 1 auto).
 
 ---
 
