@@ -234,6 +234,25 @@ class ReportTest(unittest.TestCase):
         self.assertIn("NEXT: none ready", text)
         self.assertIn("— 2 done, 1 blocked, 1 skipped, 0 left", text)
 
+    def test_step_blocked_then_done_counts_once(self):
+        # The user answers S2's questions, sets it back to [ ], and the same run finishes it.
+        self.write("plan.md", plan(m1="x", n1=S1_NOTES, m2="x", n2=S2_NOTES + "\n  - done 2026-12-22: 0 rounds"))
+        self.commit("feat(load): Load a file (S2)\n\nRounds: 0\nDecisions: asked 0, auto 0\nSecurity: skipped")
+        text = self.report()
+        self.assertIn("— 2 done, 0 blocked, 0 skipped, 2 left", text)
+        rounds = self.section(text, "Review rounds")
+        self.assertEqual(rounds.count("- S2 — round 3/3: fresh developer"), 1)
+        self.assertEqual(rounds.count("- S"), 4)
+        self.assertEqual(self.section(text, "Concerns").count("- S1 —"), 1)
+        self.assertIn("- none", self.section(text, "Blocked"))
+
+    def test_step_blocked_twice_counts_once(self):
+        self.write("plan.md", plan(m1="x", n1=S1_NOTES, m2="!", n2=S2_NOTES + "\n  - blocked 2026-12-23: still 0-based"))
+        self.commit("chore(plan): block S2")  # blocked again in the same run
+        text = self.report()
+        self.assertIn("— 1 done, 1 blocked, 1 skipped, 1 left", text)
+        self.assertEqual(self.section(text, "Review rounds").count("- S2 — round 3/3"), 1)
+
     def test_default_since_is_merge_base(self):
         r = run(self.d, "plan.md")
         self.assertEqual(r.returncode, 0, r.stderr)
