@@ -10,7 +10,8 @@ this file). Copy it to `docs/plans/0001-word-counter.md` in an empty git
 repository. Step S3 holds the one planted costly decision: the stored file
 format, which the developer must ask for (C1), so the run pauses there once.
 Everything else a user or caller can see is fixed below, so no other step
-needs a question.
+needs a question. The steps sit in one phase, so the run
+ends with a phase review session.
 
 Rules for every step:
 
@@ -22,6 +23,8 @@ Rules for every step:
   no test.
 - Names of private helpers, docstrings and the layout of tests are the
   developer's choice.
+
+## Phase 1 — Word counter
 
 ### [ ] S1. Count words
 
