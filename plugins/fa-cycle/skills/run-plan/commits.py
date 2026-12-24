@@ -1,7 +1,7 @@
 """Check fa-cycle commit messages (see the commit-conventions skill).
 
-  python commits.py message <file> [--step S<n> | --blocked S<n>]
-  python commits.py range <base>..<head> [--plan <plan file>]
+  python3 commits.py message <file> [--step S<n> | --blocked S<n>]
+  python3 commits.py range <base>..<head> [--plan <plan file>]
 
 `message` checks one message before it is committed: a step commit with
 --step, a blocked-step commit with --blocked, else an other commit. Prints

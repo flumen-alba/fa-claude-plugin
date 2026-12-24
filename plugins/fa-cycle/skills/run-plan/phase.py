@@ -1,7 +1,7 @@
 """Find finished plan phases and collect the diff a phase review needs.
 
-Usage: python phase.py <plan file> status
-       python phase.py <plan file> diff <phase number> [--out <file>]
+Usage: python3 phase.py <plan file> status
+       python3 phase.py <plan file> diff <phase number> [--out <file>]
 
 status prints one line per phase (`## Phase <n> — <name>`):
     PHASE <n>: <name> — <done>/<steps> done, finished | open, reviewed | not reviewed
@@ -32,6 +32,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths  # noqa: E402
 from brief import STEP, depends, sections  # noqa: E402
 
 PHASE = re.compile(r"^## Phase (\d+)\b\s*(?:[—–-]+\s*)?(.*)$")
@@ -115,7 +116,7 @@ def commits_for(plan, steps):
     """
     wanted = set(steps)
     out = []
-    path = os.path.relpath(plan).replace(os.sep, "/")
+    path = paths.rel(plan)
     for row in git("log", "--no-merges", "--format=%H %s", "--", path).splitlines():
         sha, _, subject = row.partition(" ")
         m = re.search(r" \((S\d+)\)$", subject) or re.match(r"^chore\(plan\): block (S\d+)$", subject)
@@ -140,10 +141,9 @@ def diff(plan, num, out=None):
     head, oldest = found[0][0], found[-1][0]
     parents = git("rev-list", "--parents", "-n", "1", oldest).split()
     base = parents[1] if len(parents) > 1 else git("hash-object", "-t", "tree", os.devnull).strip()
-    # Excludes are relative to the current directory, as the plan path is; git
-    # resolves them (comparing absolute paths breaks on Windows short names).
-    spec = ["--", ":(top)"] + [":(exclude)" + os.path.relpath(p).replace(os.sep, "/")
-                               for p in side_files(plan)]
+    # Excludes are relative to the current directory, as the plan path is;
+    # paths.rel resolves symlinks and Windows short names first.
+    spec = ["--", ":(top)"] + [":(exclude)" + paths.rel(p) for p in side_files(plan)]
     text = git("diff", base, head, *spec)
     stat = git("diff", "--shortstat", base, head, *spec).strip() or "no changes"
     if out is None:

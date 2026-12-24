@@ -1,5 +1,6 @@
-"""Tests for verify.py. Run: python -m unittest discover -s plugins/fa-cycle/skills/run-plan"""
+"""Tests for verify.py. Run: python3 -m unittest discover -s plugins/fa-cycle/skills/run-plan"""
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -8,6 +9,10 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import verify  # noqa: E402
+
+# The Python running these tests, for commands run through bash: a Mac has no
+# `python`, and a python.org install on Windows has no `python3`.
+PY = shlex.quote(sys.executable.replace("\\", "/"))
 
 # A tiny lint and formatter, so the tests need nothing installed.
 LINT = ("import sys\nbad=[f for f in sys.argv[1:] if any(l.rstrip('\\n')!=l.rstrip() "
@@ -44,9 +49,9 @@ name: verify
 description: Test, lint and format commands for this project.
 ---
 - Test: `exit 0`
-- Lint: `python lint.py {files}`
-- Format: `python fmt.py {files}`
-"""
+- Lint: `PY lint.py {files}`
+- Format: `PY fmt.py {files}`
+""".replace("PY ", PY + " ")
 
 
 def write(repo, name, text):
@@ -64,12 +69,12 @@ class Commands(unittest.TestCase):
         repo = make_repo(SKILL, plan_verify="exit 1")
         source, cmds = verify.commands(repo, os.path.join(repo, "plan.md"))
         self.assertEqual(source, ".claude/skills/verify/SKILL.md")
-        self.assertEqual(cmds["Lint"], ["python lint.py {files}"])
+        self.assertEqual(cmds["Lint"], [PY + " lint.py {files}"])
 
     def test_falls_back_to_plan_verify(self):
-        repo = make_repo(None, plan_verify="python -m pytest -q")
+        repo = make_repo(None, plan_verify="python3 -m pytest -q")
         self.assertEqual(verify.commands(repo, os.path.join(repo, "plan.md")),
-                         ("plan Verify:", {"Test": ["python -m pytest -q"]}))
+                         ("plan Verify:", {"Test": ["python3 -m pytest -q"]}))
 
     def test_none(self):
         repo = make_repo(None)
@@ -112,7 +117,7 @@ class Fix(unittest.TestCase):
 
     def test_keeps_plan_and_reverts_files_outside_step(self):
         # A formatter that touches the whole repo, not only {files}.
-        skill = SKILL.replace("python fmt.py {files}", "python fmt.py clean.py plan.md new.py")
+        skill = SKILL.replace(PY + " fmt.py {files}", PY + " fmt.py clean.py plan.md new.py")
         repo = make_repo(skill)
         plan = os.path.join(repo, "plan.md")
         write(repo, "plan.md", read(repo, "plan.md") + "- Notes: run   \n")  # step's own note
@@ -139,7 +144,7 @@ class Cli(unittest.TestCase):
         p = subprocess.run([sys.executable, script, "plan.md", "show"], cwd=repo,
                            capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(p.returncode, 0)
-        self.assertIn("- Format: `python fmt.py {files}`", p.stdout)
+        self.assertIn("- Format: `" + PY + " fmt.py {files}`", p.stdout)
         write(repo, "new.py", "y = 2   \n")
         p = subprocess.run([sys.executable, script, "plan.md", "check"], cwd=repo,
                            capture_output=True, text=True, encoding="utf-8")

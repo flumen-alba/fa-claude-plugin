@@ -1,4 +1,4 @@
-"""Tests for verify_gate.py. Run: python -m unittest discover -s plugins/fa-cycle/hooks"""
+"""Tests for verify_gate.py. Run: python3 -m unittest discover -s plugins/fa-cycle/hooks"""
 import json
 import os
 import subprocess

@@ -34,6 +34,6 @@ claude plugin eval plugins/fa-cycle --ablation none --runs 1 --trust-plugin --no
 
 ## Which checklist item each case guards
 
-`python plugins/fa-cycle/evals/weaken.py [--items 2,3] [--runs 1]` deletes one checklist item at a time from a temp copy of the `review-rubric` skill, runs the reviewer cases on it and lists the graders that fail. It exits 1 if some item is unguarded. It never changes the real plugin. Costs about $0.85 per item (6 cases).
+`python3 plugins/fa-cycle/evals/weaken.py [--items 2,3] [--runs 1]` deletes one checklist item at a time from a temp copy of the `review-rubric` skill, runs the reviewer cases on it and lists the graders that fail. It exits 1 if some item is unguarded. It never changes the real plugin. Costs about $0.85 per item (6 cases).
 
 Result on 2026-12-20, before the checklist moved to `review-rubric` (4 cases, 1 run per item): all 5 items unguarded. Without any one item, the reviewer still catches every planted problem, from the Severity section (which still names security holes, missing tests and unreported costly decisions) and its own judgement. The suite only fails when the checklist and the severity wording are cut together. So these cases catch a reviewer that is broadly weakened, not the loss of one item.

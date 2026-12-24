@@ -60,7 +60,7 @@ A step is **ready** when its marker is `[ ]` and every step it depends on is `[x
 ## Sizing and self-check
 
 - A step is the smallest unit with its own test cycle that a fresh reviewer can gate.
-- Before handing a plan over, check: every step has `Accept when:`; no line says `TBD`, "handle edge cases" or similar vagueness; names used in `Interfaces:` match across steps; every `Depends on:` ID exists. `python <fa-cycle>/skills/write-plan/plan_check.py <plan>` checks these by script; the `write-plan` skill runs it and then the plan-refiner.
+- Before handing a plan over, check: every step has `Accept when:`; no line says `TBD`, "handle edge cases" or similar vagueness; names used in `Interfaces:` match across steps; every `Depends on:` ID exists. `python3 <fa-cycle>/skills/write-plan/plan_check.py <plan>` checks these by script; the `write-plan` skill runs it and then the plan-refiner.
 
 ## Example
 

@@ -1,9 +1,9 @@
 """Project verify commands for run-plan (O5, K4, K10).
 
 Usage (from the repo root):
-  python verify.py <plan.md> show    print where the commands come from, and the commands
-  python verify.py <plan.md> check   run the test and lint commands
-  python verify.py <plan.md> fix     run the format commands on the step's changes
+  python3 verify.py <plan.md> show    print where the commands come from, and the commands
+  python3 verify.py <plan.md> check   run the test and lint commands
+  python3 verify.py <plan.md> fix     run the format commands on the step's changes
 
 Where the commands come from: the project's `.claude/skills/verify/SKILL.md`
 (lines "- Test: `cmd`", "- Lint: `cmd`", "- Format: `cmd`") if it exists,
@@ -27,6 +27,8 @@ import shlex
 import shutil
 import subprocess
 import sys
+
+import paths  # same folder: on sys.path when run or imported by the hooks
 
 SKILL = os.path.join(".claude", "skills", "verify", "SKILL.md")
 LINE = re.compile(r"^- (Test|Lint|Format):\s*`([^`]+)`", re.MULTILINE)
@@ -82,9 +84,9 @@ def changed(root):
 
 def step_files(root, plan):
     tracked, untracked = changed(root)
-    skip = {os.path.normcase(p) for p in side_files(plan)}
+    skip = {paths.key(p) for p in side_files(plan)}
     return sorted(p for p in tracked | untracked
-                  if os.path.normcase(os.path.abspath(os.path.join(root, p))) not in skip)
+                  if paths.key(os.path.join(root, p)) not in skip)
 
 
 def expand(cmd, files):

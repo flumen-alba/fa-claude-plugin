@@ -1,8 +1,8 @@
 """Decide whether a step needs the security reviewer (S14, K10).
 
 Usage (run from the repo root):
-  python security_scope.py <plan.md>                    the step's uncommitted changes
-  python security_scope.py <plan.md> <old-tree> <new-tree>   a fix diff between two snapshots
+  python3 security_scope.py <plan.md>                    the step's uncommitted changes
+  python3 security_scope.py <plan.md> <old-tree> <new-tree>   a fix diff between two snapshots
 
 Applies fixed path and keyword rules to the changed files and to the lines the
 change adds. Prints one `SECURITY: <rule>: <path>[:<line>] <match>` line per hit
@@ -28,6 +28,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths  # noqa: E402
 from tripwires import MANIFESTS, MANIFEST_GLOBS  # noqa: E402
 
 MAX_HITS = 20
@@ -133,7 +134,7 @@ def glob_match(path, pattern):
 def scan(plan_path, old=None, new=None):
     with open(plan_path, encoding="utf-8") as f:
         extra = security_globs(f.read())
-    plan_rel = os.path.relpath(os.path.abspath(plan_path)).replace("\\", "/")
+    plan_rel = paths.rel(plan_path)
 
     def ignored(path):
         return path == plan_rel or path.endswith(".decisions.md")

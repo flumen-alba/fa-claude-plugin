@@ -1,4 +1,4 @@
-"""Tests for report.py. Run: python -m unittest discover -s plugins/fa-cycle/skills/run-report"""
+"""Tests for report.py. Run: python3 -m unittest discover -s plugins/fa-cycle/skills/run-report"""
 import os
 import subprocess
 import sys

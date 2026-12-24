@@ -41,7 +41,7 @@ cat > plan.md <<'PLAN'
 # 0001 — Short titles
 
 - Status: In progress
-- Verify: `python -m unittest discover -s tests -t .`
+- Verify: `python3 -m unittest discover -s tests -t .`
 
 ## Phase 1 — Titles
 

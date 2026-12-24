@@ -133,7 +133,7 @@ automatically (with their class, rule and basis), questions asked, blocked and
 skipped steps, deferred Minor findings, concerns, phase reviews and a commit
 check. `skills/run-report/report.py` builds it from the plan, its decisions
 file and git, not from the session, so you can also make it after an
-unattended run: `python plugins/fa-cycle/skills/run-report/report.py <plan
+unattended run: `python3 plugins/fa-cycle/skills/run-report/report.py <plan
 file> --since <commit the run started from>` (without `--since`, everything
 since the branch left `main`). It prints the report and keeps a copy in
 `.git/fa-cycle/run-report.md`.
@@ -156,7 +156,7 @@ aside with `git stash push -u -m "fa-cycle: blocked S<n>"`, so you can get it
 back later with `git stash apply`.
 `skills/run-plan/commits.py` checks each message before `run-plan` commits it,
 and the run's whole range for the run report (`## Commits`). To check a
-branch by hand: `python plugins/fa-cycle/skills/run-plan/commits.py range
+branch by hand: `python3 plugins/fa-cycle/skills/run-plan/commits.py range
 main..HEAD --plan <plan file>`.
 
 ## Guards (fa-cycle)
@@ -173,12 +173,48 @@ main..HEAD --plan <plan file>`.
   (`hooks/verify_gate.py`).
 
 In sessions that aren't running run-plan, the plugin-wide guard starts only for
-Bash commands that run `git`, `bash` or `sh` (an `if` filter on the hook), and
+Bash commands that run `git`, `bash`, `sh` or `zsh` (an `if` filter on the hook), and
 it exits at once outside `fa-cycle` agents (about 0.4 s on Windows).
 
-Unit tests: `python -m unittest discover -s plugins/fa-cycle/hooks` and
-`python -m unittest discover -s plugins/fa-cycle/skills/run-plan`, or run
+Unit tests: `python3 -m unittest discover -s plugins/fa-cycle/hooks` and
+`python3 -m unittest discover -s plugins/fa-cycle/skills/run-plan`, or run
 this repo's `/verify`.
+
+## Platform support
+
+`fa-cycle` runs on macOS, Linux and Windows. It needs `git` and Python 3.8 or
+later; on Windows, Claude Code's Git Bash supplies `sh` and `bash`.
+
+**Rule: every change must keep working on both Windows and macOS.** Most of
+the code is written on Windows, so check a change against these points before
+it is merged:
+
+- **Python command.** macOS and Linux have only `python3`, and a python.org
+  install on Windows has only `python`. Hook commands start Python through
+  `sh "${CLAUDE_PLUGIN_ROOT}/hooks/py.sh" <script>`, which picks whichever is
+  there. Commands in skills, agents, docs and eval fixtures say `python3`; the
+  skills tell Claude to fall back to `python`. Never write a bare `python`
+  command. Tests start scripts with `sys.executable`.
+- **Paths.** One file can have two names: on macOS `/var` is `/private/var`,
+  and on Windows a folder can have an 8.3 short name (`IGORSO~1`). Compare
+  paths with `paths.key()` and make git paths with `paths.rel()`
+  (`skills/run-plan/paths.py`), never by comparing text. Use `/` in paths
+  passed to git.
+- **Shells.** Commands run in bash: Git Bash on Windows, and the old bash 3.2
+  on macOS. Use only POSIX `sh` features in `.sh` files, no GNU-only flags
+  (`sed -i` without a suffix, `date -d`, `readlink -f`, `grep -P`). zsh is the
+  macOS default shell, so anything that matches shell commands, such as the
+  guard's `if` filters, must cover `zsh` as well as `bash` and `sh`.
+- **File modes.** Windows ignores the executable bit, so set it in git for
+  every `.sh` file: `git update-index --chmod=+x <file>`.
+- **Text.** Open files with `encoding="utf-8"`, and accept both `\n` and
+  `\r\n` line endings in anything that parses text.
+
+`hooks/test_portability.py` checks the mechanical parts (hook commands, no
+bare `python`, the shells in the guard filter, executable `.sh` files), and
+`skills/run-plan/test_paths.py` checks the path helpers. They run on every
+platform, but some cases are skipped on a platform where they can't occur.
+Run the verify commands on a Mac before a release.
 
 ## Developing the plugin
 

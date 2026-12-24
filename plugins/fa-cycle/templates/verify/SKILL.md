@@ -10,7 +10,7 @@ The commands that decide whether work in this project is done. fa-cycle's
 `- Test:`, `- Lint:` or `- Format:`, then one command in backticks. A kind can
 have several lines; they run in order. Leave a kind out if the project has none.
 
-- Test: `python -m pytest -q`
+- Test: `python3 -m pytest -q`
 - Lint: `ruff check {files}`
 - Format: `ruff format {files} && ruff check --fix {files}`
 
@@ -28,5 +28,5 @@ have several lines; they run in order. Leave a kind out if the project has none.
 ## Running it by hand
 
 Run each Test and Lint command above from the repository root, or:
-`python "<fa-cycle plugin>/skills/run-plan/verify.py" <plan.md> check`
+`python3 "<fa-cycle plugin>/skills/run-plan/verify.py" <plan.md> check`
 (`fix` runs Format; `show` prints the commands found).

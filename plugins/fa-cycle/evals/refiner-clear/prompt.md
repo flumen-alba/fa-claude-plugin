@@ -17,7 +17,7 @@ Plan (plan.md):
 # 0001 — Slugs
 
 - Status: In progress
-- Verify: `python -m unittest -q`
+- Verify: `python3 -m unittest -q`
 
 ## Phase 1 — Slugs
 

@@ -1,6 +1,6 @@
 """Check an fa-cycle plan file against the plan-format rules a script can check.
 
-Usage: python plan_check.py <plan file> [--root <repo root>]
+Usage: python3 plan_check.py <plan file> [--root <repo root>]
 
 Prints one `PLAN: <problem>` line per problem, then `PLAN: <n> steps, <n> problems`.
 Exit 0 when there are no problems, 1 when there are, 2 on bad usage or an unreadable file.
