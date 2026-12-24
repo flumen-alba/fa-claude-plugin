@@ -25,8 +25,10 @@ input by the same rules, stated once in the plan's intro. Each step's
 `Files:` names only its own command, so the S2 developer copies the reading
 helper rather than editing S1's file. Under the phase heading, a goal that no
 step carries out: the reading rules must live in one place by the end of the
-phase. The developers and step reviewers see the plan's header and intro, not
-text under a phase heading (`brief.py`); the phase reviewer reads the phase.
+phase. The step brief (`brief.py`) holds the plan's header and intro, not
+text under a phase heading, so the developers don't get the goal handed to
+them. The step reviewers may still read it in the plan (the S2 reviewer's
+note cites it), and the phase reviewer reads the phase.
 
 A first attempt had no phase goal, only the duplicated helper. The S2
 reviewer recorded the copy as a Minor finding, and the phase reviewer, which
