@@ -99,12 +99,18 @@
   - security: ran
   - done 2026-12-24: 0 rounds, 3 decisions (0 asked, 3 auto)
 
-### [ ] S6. Decisions log records the phase and the source
+### [x] S6. Decisions log records the phase and the source
 
 - The decisions log format in `decision-policy/SKILL.md` has no `Phase <n>` heading. It also has no `Source:` value for a refiner split or for approving phase-review steps. Add both, and make run-plan write them.
 - Depends on: none
 - Files: `plugins/fa-cycle/skills/decision-policy/SKILL.md`, `plugins/fa-cycle/skills/run-plan/SKILL.md`
 - Accept when: the format shows a phase heading and lists `refiner split` and `phase review` as `Source:` values, and run-plan's split and phase-review sections say to log with them.
+- Notes:
+  - refiner: READY 2026-12-24
+  - security: ran
+  - minor: decision-policy/SKILL.md:50 — the new `refiner split` and `phase review` sources say "always asked" but not which `Class:` and `Rule:` to log
+  - minor: decision-policy/SKILL.md:66 — the template stacks `## S<n>` and `## Phase <n>` in one code block, which could read as one entry with two headings
+  - done 2026-12-24: 0 rounds, 4 decisions (0 asked, 4 auto)
 
 ### [ ] S7. README lists every unit test suite
 
