@@ -35,8 +35,10 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths  # noqa: E402
 from brief import depends, sections  # noqa: E402
-from phase import markers, phases, skipped  # noqa: E402
+from commits import check_message  # noqa: E402
+from phase import markers, phase_states, phases, side_files, skipped  # noqa: E402
 
 SESSION_CAP = 2
 PAUSED, ANSWERED = "pending", "answered"
@@ -57,19 +59,8 @@ def git(root, *args, check=True):
                           text=True, encoding="utf-8", errors="replace").stdout
 
 
-def rel_to(root, path):
-    """path relative to root, with / separators, as git expects."""
-    return os.path.relpath(os.path.realpath(path), os.path.realpath(root)).replace(os.sep, "/")
-
-
 def pause_path(plan):
-    base = plan[:-3] if plan.endswith(".md") else plan
-    return base + ".pause.md"
-
-
-def decisions_path(plan):
-    base = plan[:-3] if plan.endswith(".md") else plan
-    return base + ".decisions.md"
+    return side_files(plan)[1][:-len(".decisions.md")] + ".pause.md"
 
 
 def pause_state(path):
@@ -105,12 +96,10 @@ def next_target(text):
     for sid in order:
         if marks.get(sid) == "~":
             return ("step", sid)
+    review = phase_states(text)[1]  # the same rule as `phase.py status` (2.0)
+    if review:
+        return ("review", review)
     skip = skipped(lines, secs, marks)
-    for num, _, _, steps, reviewed in phases(lines):
-        done = sum(marks.get(s) == "x" for s in steps)
-        finished = bool(steps) and all(marks.get(s) in ("x", "!") or s in skip for s in steps)
-        if finished and done and not reviewed:
-            return ("review", num)
     for sid in order:
         if marks.get(sid) == " " and sid not in skip and all(
                 marks.get(d) == "x" for d in depends(lines, secs, sid)):
@@ -142,7 +131,7 @@ def run_session(cmd, root, timeout):
 
 def ensure_excluded(root, pause):
     """Add the pause file to .git/info/exclude, once."""
-    entry = "/" + rel_to(root, pause)
+    entry = "/" + paths.rel(pause, root)
     exclude = git(root, "rev-parse", "--git-path", "info/exclude").strip()
     if not os.path.isabs(exclude):
         exclude = os.path.join(root, exclude)
@@ -187,14 +176,16 @@ def block_step(root, plan, sid, reason):
         return f"on {branch}; not committing the block of {sid}"
     with open(plan, encoding="utf-8") as f:
         text = f.read()
+    message = f"chore(plan): block {sid}"
+    problems = check_message(message, blocked=sid)  # the check run-plan 7 makes
+    if problems:
+        return f"bad block commit message for {sid}: {'; '.join(problems)}"
     with open(plan, "w", encoding="utf-8", newline="") as f:
         f.write(block_text(text, sid, reason, datetime.date.today().isoformat()))
-    files = [rel_to(root, plan)]
-    if os.path.isfile(decisions_path(plan)):
-        files.append(rel_to(root, decisions_path(plan)))
+    files = [paths.rel(p, root) for p in side_files(plan) if os.path.isfile(p)]
     try:
         git(root, "add", "--", *files)
-        git(root, "commit", "-m", f"chore(plan): block {sid}", "--", *files)
+        git(root, "commit", "-m", message, "--", *files)
         if git(root, "status", "--porcelain").strip():
             git(root, "stash", "push", "-u", "-m", f"fa-cycle: blocked {sid}")
     except subprocess.CalledProcessError as e:
@@ -218,7 +209,7 @@ def run(plan, timeout=None):
         return 2
     pause = pause_path(plan)
     ensure_excluded(root, pause)
-    cmd = claude_command(claude, rel_to(root, plan))
+    cmd = claude_command(claude, paths.rel(plan, root))
     failed = {}
     while True:
         state = pause_state(pause)

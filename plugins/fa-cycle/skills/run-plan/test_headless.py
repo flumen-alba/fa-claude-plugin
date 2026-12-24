@@ -146,6 +146,15 @@ class NextTargetTest(unittest.TestCase):
     def test_dependent_of_blocked_step_is_skipped(self):
         self.assertEqual(next_target(plan("!", " ", " ")), ("step", "S3"))
 
+    def test_review_matches_phase_status(self):
+        # headless.py and run-plan 2.0 (`phase.py status`) must pick the same phase.
+        from phase import status
+        for marks in [(" ", " ", " "), ("x", "x", "x"), ("!", " ", "x"), ("x", "!", " "), ("!", " ", " ")]:
+            text = plan(*marks)
+            review = status(text)[-1].split(": ", 1)[1]
+            target = next_target(text)
+            self.assertEqual(target[1] if target and target[0] == "review" else "none", review, marks)
+
 
 class BlockTextTest(unittest.TestCase):
     def test_marks_step_and_adds_notes(self):

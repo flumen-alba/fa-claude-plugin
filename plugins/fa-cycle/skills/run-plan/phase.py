@@ -83,7 +83,9 @@ def skipped(lines, secs, marks):
     return {s for s, m in marks.items() if m == " " and bad(s)}
 
 
-def status(text):
+def phase_states(text):
+    """[(number, name, done, total, finished, reviewed)] in file order, and the
+    first phase due for review (finished, a done step, no review line) or None."""
     lines = text.splitlines()
     secs, _ = sections(lines)
     marks = markers(lines)
@@ -92,11 +94,18 @@ def status(text):
     for num, name, _, steps, reviewed in phases(lines):
         done = sum(marks[s] == "x" for s in steps)
         finished = bool(steps) and all(marks[s] in "x!" or s in skip for s in steps)
-        rows.append(f"PHASE {num}: {name} — {done}/{len(steps)} done, "
-                    f"{'finished' if finished else 'open'}, "
-                    f"{'reviewed' if reviewed else 'not reviewed'}")
+        rows.append((num, name, done, len(steps), finished, reviewed))
         if review is None and finished and done and not reviewed:
             review = num
+    return rows, review
+
+
+def status(text):
+    states, review = phase_states(text)
+    rows = [f"PHASE {num}: {name} — {done}/{total} done, "
+            f"{'finished' if finished else 'open'}, "
+            f"{'reviewed' if reviewed else 'not reviewed'}"
+            for num, name, done, total, finished, reviewed in states]
     rows.append(f"REVIEW: {review or 'none'}")
     return rows
 

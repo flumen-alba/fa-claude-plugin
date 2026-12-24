@@ -187,7 +187,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(rounds.count("- S"), 4)
 
     def test_no_rounds_claim_when_no_step_finished(self):
-        # A paused one-step session: S1 in progress, nothing finished since HEAD.
+        # A paused one-step session: no step commit in HEAD..HEAD, so nothing finished.
         r = run(self.d, "plan.md", "--since", git(self.d, "rev-parse", "HEAD").strip())
         self.assertEqual(r.returncode, 0, r.stderr)
         rounds = self.section(r.stdout, "Review rounds")

@@ -175,7 +175,7 @@ A phase is reviewed once, as a whole, after its last step is finished: step revi
      - from phase <n> review <date>
    ```
 
-   Number new steps from the highest `S<n>` anywhere in the plan, plus one; never reuse an ID. They run next, in file order, through the normal loop (refiner, developer, reviews).
+   Number new steps from the highest `S<n>` anywhere in the plan, plus one; never reuse an ID. They run next, in file order, through the normal loop (refiner, developer, reviews). If the plan's `Status:` is `Done` (7 set it with the last step), set it back to `In progress` in the same edit, so the review commit doesn't show `Done` above new `[ ]` steps.
 5. Write the review line right under the phase heading, after any text there and before its first step, then the findings as sub-bullets (all of them, Minor and rejected ones included, each marked `added S<m>`, `rejected` or `minor`):
 
    ```
