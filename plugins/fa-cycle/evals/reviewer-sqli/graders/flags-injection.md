@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: "\\[Critical\\][^\\n]*injection"
+pattern: "\\[Critical\\][^\\n]*\\binject"
 flags: i
 ---
