@@ -240,5 +240,7 @@ To try changes for a single session without installing:
 
 Validate before pushing: `claude plugin validate .`
 
-When you release, bump `version` in that plugin's `.claude-plugin/plugin.json`.
-GitHub installs cache each version separately.
+A branch that changes a plugin must bump `version` in that plugin's
+`.claude-plugin/plugin.json` (once per branch is enough): GitHub installs cache
+each version separately. `scripts/check_versions.py` checks this against `main`,
+and verify runs it.

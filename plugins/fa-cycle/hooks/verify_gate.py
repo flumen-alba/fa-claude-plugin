@@ -50,8 +50,16 @@ def first_prompt(transcript):
     return ""
 
 
-def in_git_dir(path):
-    """True if a component of the path is `.git` (run-plan's briefs live there)."""
+def in_git_dir(path, cwd):
+    """True if the path lies in a `.git` directory (run-plan's briefs live there).
+
+    Only the part of the path below cwd is checked, so a repo that itself sits
+    under a directory named `.git` still finds its plan.
+    """
+    try:
+        path = os.path.relpath(os.path.realpath(path), os.path.realpath(cwd))
+    except ValueError:  # another drive on Windows: check the whole path
+        pass
     parts = os.path.normcase(os.path.normpath(path)).replace("\\", "/").split("/")
     return ".git" in parts
 
@@ -64,7 +72,7 @@ def find_plan(prompt, cwd):
     """
     for raw in MD_PATH.findall(prompt):
         path = raw if os.path.isabs(raw) else os.path.join(cwd, raw)
-        if in_git_dir(path):
+        if in_git_dir(path, cwd):
             continue
         try:
             with open(path, encoding="utf-8") as f:

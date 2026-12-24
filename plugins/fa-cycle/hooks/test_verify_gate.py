@@ -81,7 +81,7 @@ class Gate(unittest.TestCase):
     def test_project_verify_skill_is_used(self):
         repo = make_repo("exit 0")  # plan Verify passes, but the project skill wins
         os.makedirs(os.path.join(repo, ".claude", "skills", "verify"))
-        with open(os.path.join(repo, ".claude", "skills", "verify", "SKILL.md"), "w") as f:
+        with open(os.path.join(repo, ".claude", "skills", "verify", "SKILL.md"), "w", encoding="utf-8") as f:
             f.write("---\nname: verify\ndescription: x\n---\n- Test: `exit 0`\n- Lint: `echo lint-broke; exit 1`\n")
         out = verify_gate.decide(event(repo, "no plan path in this prompt"))
         self.assertEqual(out["decision"], "block")
@@ -102,6 +102,19 @@ class Gate(unittest.TestCase):
                          os.path.normcase(os.path.join(repo, "docs/plan.md")))
         self.assertIsNone(verify_gate.find_plan(f"Brief: {repo}/.git/fa-cycle/S2-brief.md", repo))
 
+    def test_repo_under_a_dir_named_git_finds_its_plan(self):
+        outer = tempfile.mkdtemp(prefix="fa-gate-")
+        repo = os.path.join(outer, ".git", "work")
+        os.makedirs(repo)
+        with open(os.path.join(repo, "plan.md"), "w", encoding="utf-8") as f:
+            f.write("# Plan\n\n- Status: In progress\n- Verify: `exit 0` (tests)\n\n### [~] S1. Thing\n")
+        self.assertEqual(os.path.normcase(verify_gate.find_plan(f"Plan: {repo}/plan.md", repo)),
+                         os.path.normcase(os.path.join(repo, "plan.md")))
+        self.assertEqual(os.path.normcase(verify_gate.find_plan("Plan: plan.md", repo)),
+                         os.path.normcase(os.path.join(repo, "plan.md")))
+        brief = os.path.join(repo, ".git", "fa-cycle", "S1-brief.md")
+        self.assertTrue(verify_gate.in_git_dir(brief, repo))
+
     def test_files_lint_skips_plan_and_decisions_when_brief_listed_first(self):
         # realpath: Windows temp dirs can be 8.3 short names, git's root is the long one
         repo = os.path.realpath(make_repo("exit 0"))
@@ -112,7 +125,7 @@ class Gate(unittest.TestCase):
             with open(os.path.join(repo, name), "w", encoding="utf-8") as f:
                 f.write("x\n")
         os.makedirs(os.path.join(repo, ".claude", "skills", "verify"))
-        with open(os.path.join(repo, ".claude", "skills", "verify", "SKILL.md"), "w") as f:
+        with open(os.path.join(repo, ".claude", "skills", "verify", "SKILL.md"), "w", encoding="utf-8") as f:
             f.write("---\nname: verify\ndescription: x\n---\n- Test: `exit 0`\n"
                     "- Lint: `printf 'got:%s\\n' {files}; exit 1`\n")
         out = verify_gate.decide(event(
