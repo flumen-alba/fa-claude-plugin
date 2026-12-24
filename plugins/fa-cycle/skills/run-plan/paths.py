@@ -13,6 +13,6 @@ def key(path):
     return os.path.normcase(os.path.realpath(path))
 
 
-def rel(path):
-    """path relative to the current directory, with / separators, as git expects."""
-    return os.path.relpath(os.path.realpath(path), os.path.realpath(os.curdir)).replace(os.sep, "/")
+def rel(path, start=os.curdir):
+    """path relative to start (the current directory), with / separators, as git expects."""
+    return os.path.relpath(os.path.realpath(path), os.path.realpath(start)).replace(os.sep, "/")
