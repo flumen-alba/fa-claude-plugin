@@ -138,6 +138,54 @@ file> --since <commit the run started from>` (without `--since`, everything
 since the branch left `main`). It prints the report and keeps a copy in
 `.git/fa-cycle/run-report.md`.
 
+## Unattended runs (fa-cycle)
+
+To run a plan with nobody watching, start the outer loop from the repo root,
+on the plan's branch:
+
+```
+python3 plugins/fa-cycle/skills/run-plan/headless.py docs/plans/0007-csv-export.md
+```
+
+(Use the path of the installed plugin if the plugin is not in this repo; on a
+Windows python.org install, start it with `python` in place of `python3`.)
+It runs each step in a fresh `claude -p "/fa-cycle:run-plan <plan>
+--one-step"` session, one after another, until no step is ready. Each session
+gets an explicit `--allowedTools` list and no permission-bypass flag, and the
+guard hooks stay on. `--timeout <seconds>` ends a session that runs too long.
+
+**Answering a pause.** When a session reaches a question only you can answer
+(a costly decision, a refiner split, a decision caught after the fact, missing
+context, a failed preflight), it writes the question to
+`<plan-name>.pause.md` next to the plan (here
+`docs/plans/0007-csv-export.pause.md`) and the script stops with exit code 3.
+Each question has its step, class, options and a recommendation; write your
+answer on its `- Answer:` line, after the colon (not on a new line):
+
+```
+## Q1. S4: date format
+
+- Step: S4
+- Class: C1
+- Question: Store dates as ISO text or as Unix seconds?
+- Options:
+  - A: ISO text — readable, sorts as text
+  - B: Unix seconds — smaller
+- Recommendation: A — the API already returns ISO dates
+- Answer: A
+```
+
+Then run the same command again: the next session reads the answers, resumes
+the step and deletes the file. The pause file is listed in
+`.git/info/exclude`, so it is never committed or stashed.
+
+A session that crashes or ends without finishing its step counts against that
+step; after 2 such sessions the script marks the step `[!]`, commits
+`chore(plan): block S<n>`, stashes its code as run-plan does, and goes on with
+the steps that don't depend on it. Exit codes: 0 no step ready, 3 paused, 1 a
+failure the script can't recover from (for example a phase review that did
+not finish in 2 sessions), 2 bad usage or no `claude` on PATH.
+
 ## Commits (fa-cycle)
 
 Each finished step is one commit, in the `fa-cycle:commit-conventions` format:

@@ -215,3 +215,135 @@
 - By: auto
 - Cost if wrong: a few lines in phase.py or its test
 - Date: 2026-12-23
+
+## S20 — design of the headless outer loop (refiner UNCLEAR questions)
+
+- Class: C1
+- Rule: rule 1
+- Basis: none
+- Source: refiner
+- Options: `claude -p` or Agent SDK; pause file, Slack or both; headless mode in run-plan, outside control or a new orchestrator; allowed-tools list, sandboxed bypass or user flags
+- Choice: `claude -p` from a stdlib Python script; pause file only; headless one-step mode in run-plan; allowed-tools list plus the guard hooks; 2 sessions per step cap, then `[!]` and go on; every asking stop pauses; fake-`claude` tests plus a recorded live 5-step run; inside `plugins/fa-cycle/`
+- By: user
+- Cost if wrong: rework of the S20 script and run-plan's headless mode
+- Date: 2026-12-23
+
+## S20 — refiner SPLIT into S20 (headless loop) and S29 (live run)
+
+- Class: C1
+- Rule: rule 1
+- Basis: none
+- Source: refiner
+- Options: apply the split; run S20 as it is; block S20
+- Choice: apply the split
+- By: user
+- Cost if wrong: one extra step and commit
+- Date: 2026-12-24
+
+## S20 — pause file kept out of git via .git/info/exclude
+
+- Class: C1
+- Rule: rule 1
+- Basis: none
+- Source: assumption
+- Options: .git/info/exclude; add it to every skip list; delete it before each commit
+- Choice: .git/info/exclude
+- By: user
+- Cost if wrong: a line in the user's .git/info/exclude; switching means changes in four scripts
+- Date: 2026-12-24
+
+## S20 — allowed tools include plain Bash
+
+- Class: C1
+- Rule: rule 1
+- Basis: none
+- Source: assumption
+- Options: plain `Bash` with the guard hooks; Bash limited to patterns
+- Choice: plain `Bash`, guard hooks as the limit
+- By: user
+- Cost if wrong: unattended sessions can run any shell command the guards allow
+- Date: 2026-12-24
+
+## S20 — a failed session is one whose target is not [x]/[!] and left no open pause; count kept in memory
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec
+- Source: assumption
+- Options: count every session; store the count in the notes
+- Choice: target not finished and no open pause, or nonzero exit or timeout
+- By: auto
+- Cost if wrong: a few lines in headless.py
+- Date: 2026-12-24
+
+## S20 — a phase review that fails twice stops the script with exit 1
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec
+- Source: assumption
+- Options: stop; skip the review; write a skipped review line
+- Choice: stop with exit 1
+- By: auto
+- Cost if wrong: a few lines in headless.py
+- Date: 2026-12-24
+
+## S20 — one-step mode does one step or one phase review per session and skips the reload stop
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec
+- Source: assumption
+- Options: review plus a step in one session
+- Choice: one target per session
+- By: auto
+- Cost if wrong: a few lines in SKILL.md
+- Date: 2026-12-24
+
+## S20 — exit codes 0/3/1/2 and an optional --timeout with no default
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec
+- Source: assumption
+- Options: other codes; a default timeout
+- Choice: 0 none ready, 3 paused, 1 failure, 2 usage
+- By: auto
+- Cost if wrong: a few lines in headless.py
+- Date: 2026-12-24
+
+## S20 — pause file format: one `## Q<k>.` section per question with an `- Answer:` line
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec
+- Source: assumption
+- Options: YAML/JSON; a single answer block
+- Choice: Markdown sections
+- By: auto
+- Cost if wrong: format change in headless.py and SKILL.md
+- Date: 2026-12-24
+
+## S20 — run-plan deletes the pause file after applying the answers
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec
+- Source: assumption
+- Options: the script deletes it
+- Choice: run-plan deletes it
+- By: auto
+- Cost if wrong: a few lines
+- Date: 2026-12-24
+
+## S20 — the script refuses to commit a block on main/master
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec
+- Source: assumption
+- Options: commit anyway
+- Choice: refuse
+- By: auto
+- Cost if wrong: a few lines in headless.py
+- Date: 2026-12-24
