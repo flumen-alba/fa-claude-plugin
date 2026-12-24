@@ -494,7 +494,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - concern: README.md:153 still says "A blocked step commits only the plan", without the decisions file; not in S25's Files, left alone
   - 2026-12-23 done. run-plan §7 Blocked and commit-conventions "Blocked step": subject-only message checked with `commits.py message <file> --blocked S<n>`, `git add -- <plan> <decisions>` then `git commit -F <file> -- <plan> <decisions>`, the decisions file left out of both when it doesn't exist. 1 round, 4 decisions (0 asked, 4 auto).
 
-### [ ] S26. Phase diff limited to the plan's own commits
+### [x] S26. Phase diff limited to the plan's own commits
 
 - Value: phase 2 review: [Important] phase.py `commits_for` matches `(S<n>)` subjects across the whole `git log`, so with two plans in one repo a phase diff takes in the other plan's commits
 - Limit the log in `commits_for` to commits that touch the plan file (every step and block commit changes it), and add a two-plan test.
@@ -504,6 +504,11 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Notes:
   - from phase 2 review 2026-12-23
   - refiner: READY 2026-12-23
+  - security: skipped
+  - minor: a renamed plan file drops the commits made before the rename (the log has no --follow)
+  - minor: the second half of test_second_plan_takes_only_its_own_commits doesn't assert the return code
+  - concern: reviewer-sqli eval is flaky (flags-injection missed in 2 of 3 developer runs); S26 touches no agent or eval files — may need its own step (reviewer prompt or grader pattern)
+  - done 2026-12-23: 0 rounds, decisions asked 0, auto 4
 
 ---
 

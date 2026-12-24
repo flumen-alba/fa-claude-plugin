@@ -97,13 +97,13 @@ class DiffTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def commit(self, name, body, msg, plan_text=None):
+    def commit(self, name, body, msg, plan_text=None, plan_name="plan"):
         with open(os.path.join(self.d, name), "w", encoding="utf-8") as f:
             f.write(body)
         if plan_text:
-            with open(os.path.join(self.d, "plan.md"), "w", encoding="utf-8") as f:
+            with open(os.path.join(self.d, plan_name + ".md"), "w", encoding="utf-8") as f:
                 f.write(plan_text)
-            with open(os.path.join(self.d, "plan.decisions.md"), "a", encoding="utf-8") as f:
+            with open(os.path.join(self.d, plan_name + ".decisions.md"), "a", encoding="utf-8") as f:
                 f.write(msg + "\n")
         git(self.d, "add", "-A")
         git(self.d, "commit", "-qm", msg)
@@ -121,6 +121,34 @@ class DiffTest(unittest.TestCase):
         self.assertNotIn("c.py", text)
         self.assertNotIn("plan.md", text)
         self.assertNotIn("decisions", text)
+
+    def test_second_plan_takes_only_its_own_commits(self):
+        # other.md also has S1/S2 in its phase 1; its commits come after plan.md's.
+        self.commit("other.md", plan(), "docs: other plan")
+        self.commit("x.py", "x = 1\n", "feat(x): One (S1)", plan_text=plan(m1="x"), plan_name="other")
+        first = git(self.d, "rev-parse", "HEAD").strip()
+        self.commit("y.py", "y = 2\n", "feat(y): Two (S2)", plan_text=plan(m1="x", m2="x"), plan_name="other")
+        head = git(self.d, "rev-parse", "HEAD").strip()
+        base = git(self.d, "rev-parse", first + "^").strip()
+        out = os.path.join(self.d, "o1.diff")
+        r = run(self.d, "other.md", "diff", "1", "--out", out)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn(f"RANGE: {base[:12]}..{head[:12]}", r.stdout)
+        self.assertIn("STEPS: S1 S2", r.stdout)
+        self.assertIn("2 files changed", r.stdout)
+        with open(out, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("+x = 1", text)
+        self.assertIn("+y = 2", text)
+        for name in ("a.py", "b.py", "c.py", "other.md", "other.decisions.md"):
+            self.assertNotIn(name, text)
+        # The first plan's phase 1 still ends at its own S2 commit.
+        r = run(self.d, "plan.md", "diff", "1", "--out", out)
+        self.assertIn("STEPS: S1 S2", r.stdout)
+        with open(out, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("+a = 1", text)
+        self.assertNotIn("x.py", text)
 
     def test_default_out_is_in_git_dir(self):
         r = run(self.d, "plan.md", "diff", "2")
