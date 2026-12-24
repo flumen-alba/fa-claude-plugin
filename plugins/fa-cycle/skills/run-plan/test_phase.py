@@ -124,6 +124,7 @@ class DiffTest(unittest.TestCase):
 
     def test_second_plan_takes_only_its_own_commits(self):
         # other.md also has S1/S2 in its phase 1; its commits come after plan.md's.
+        # It starts as a copy of plan.md, which git --follow reports as status C.
         self.commit("other.md", plan(), "docs: other plan")
         self.commit("x.py", "x = 1\n", "feat(x): One (S1)", plan_text=plan(m1="x"), plan_name="other")
         first = git(self.d, "rev-parse", "HEAD").strip()
@@ -144,11 +145,27 @@ class DiffTest(unittest.TestCase):
             self.assertNotIn(name, text)
         # The first plan's phase 1 still ends at its own S2 commit.
         r = run(self.d, "plan.md", "diff", "1", "--out", out)
+        self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("STEPS: S1 S2", r.stdout)
         with open(out, encoding="utf-8") as f:
             text = f.read()
         self.assertIn("+a = 1", text)
         self.assertNotIn("x.py", text)
+
+    def test_renamed_plan_keeps_its_earlier_commits(self):
+        git(self.d, "mv", "plan.md", "renamed.md")
+        git(self.d, "mv", "plan.decisions.md", "renamed.decisions.md")
+        git(self.d, "commit", "-qm", "docs: rename plan")
+        out = os.path.join(self.d, "r1.diff")
+        r = run(self.d, "renamed.md", "diff", "1", "--out", out)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("STEPS: S1 S2", r.stdout)
+        with open(out, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("+a = 1", text)
+        self.assertIn("+b = 2", text)
+        for name in ("c.py", "plan.md", "decisions"):
+            self.assertNotIn(name, text)
 
     def test_default_out_is_in_git_dir(self):
         r = run(self.d, "plan.md", "diff", "2")

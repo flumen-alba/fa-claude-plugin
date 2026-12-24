@@ -505,8 +505,8 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - from phase 2 review 2026-12-23
   - refiner: READY 2026-12-23
   - security: skipped
-  - minor: a renamed plan file drops the commits made before the rename (the log has no --follow)
-  - minor: the second half of test_second_plan_takes_only_its_own_commits doesn't assert the return code
+  - minor: a renamed plan file drops the commits made before the rename (the log has no --follow) — fixed later: the log follows renames, but not copies
+  - minor: the second half of test_second_plan_takes_only_its_own_commits doesn't assert the return code — fixed later
   - concern: reviewer-sqli eval is flaky (flags-injection missed in 2 of 3 developer runs); S26 touches no agent or eval files — may need its own step (reviewer prompt or grader pattern)
   - done 2026-12-23: 0 rounds, decisions asked 0, auto 4
 
