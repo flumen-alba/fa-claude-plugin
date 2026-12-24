@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "run-plan"))
 from brief import depends, sections  # noqa: E402
 from commits import check_range  # noqa: E402
-from phase import markers, phases, side_files, skipped  # noqa: E402
+from phase import markers, phase_states, phases, side_files, skipped  # noqa: E402
 import paths  # noqa: E402
 
 TITLE = re.compile(r"^### \[(.)\] (S\d+)\. (.*)$")
@@ -135,15 +135,6 @@ def review_minors(lines, num):
             if m:
                 out.append(m.group(1))
     return out
-
-
-def pending_review(lines, secs, marks, skip):
-    for num, _, _, steps, reviewed in phases(lines):
-        done = any(marks[s] == "x" for s in steps)
-        finished = bool(steps) and all(marks[s] in "x!" or s in skip for s in steps)
-        if finished and done and not reviewed:
-            return num
-    return None
 
 
 # ---- decisions ---------------------------------------------------------
@@ -359,9 +350,11 @@ def build(plan, since, started):
         out.append(f"COMMIT: check failed: {e.stderr.strip()}")
 
     out += ["", "## Next", ""]
-    review = pending_review(lines, secs, marks, skip)
+    review = phase_states(text)[1]  # the same rule as `phase.py status`
     nxt = next_ready(lines, secs, marks, skip)
-    if review:
+    if nxt and marks[nxt] == "~":  # run-plan resumes a [~] step before a phase review
+        out.append(f"NEXT: {nxt} {steps[nxt]['title']} (in progress)")
+    elif review:
         out.append(f"NEXT: phase {review} review")
     elif nxt:
         out.append(f"NEXT: {nxt} {steps[nxt]['title']}" + (" (in progress)" if marks[nxt] == "~" else ""))
