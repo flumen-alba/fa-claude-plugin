@@ -395,3 +395,51 @@
 - By: auto
 - Cost if wrong: edit a few words
 - Date: 2026-12-24
+
+## S9 — the planted flaw is a duplicated helper plus a phase goal
+
+- Class: C2
+- Rule: rule 2 (spec basis)
+- Basis: spec: S9 "a planted cross-step flaw (for example the same helper written twice in two steps)"; live first attempt passed with duplication alone
+- Source: assumption
+- Options: duplicated helper plus phase goal; duplication alone; differing error style
+- Choice: duplicated helper plus phase goal
+- By: auto
+- Cost if wrong: rewrite the sample plan and rerun
+- Date: 2026-12-24
+
+## S9 — the sample is a new 2-step line-tools plan
+
+- Class: C2
+- Rule: rule 2 (code basis)
+- Basis: code: plugins/fa-cycle/samples/headless/plan.md:16-27
+- Source: assumption
+- Options: new 2-step plan; reuse the word-counter sample
+- Choice: new 2-step plan
+- By: auto
+- Cost if wrong: rewrite the sample plan
+- Date: 2026-12-24
+
+## S9 — the scratch repo starts on feat/line-tools
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: orchestrator's instruction; guard refuses commits on main
+- Source: assumption
+- Options: git init -b feat/line-tools; commit on main then switch
+- Choice: git init -b feat/line-tools
+- By: auto
+- Cost if wrong: edit RUN.md setup
+- Date: 2026-12-24
+
+## S9 — the pause was answered A (add the step)
+
+- Class: C2
+- Rule: rule 2 (spec basis)
+- Basis: spec: S9 "answer the pause, and let the added step run"
+- Source: assumption
+- Options: A add the step; B reject
+- Choice: A
+- By: auto
+- Cost if wrong: rerun the sample
+- Date: 2026-12-24

@@ -1,7 +1,7 @@
 # 0003 — Tidying up after plan 0002
 
 - Date: 2026-12-24
-- Status: In progress
+- Status: Done
 - Source: [0002 — v1 implementation plan](0002-v1-implementation-plan.md) (leftover concerns and Minor findings)
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify/SKILL.md
@@ -143,7 +143,7 @@
   - security: skipped
   - done 2026-12-24: 0 rounds, 2 decisions (0 asked, 2 auto)
 
-### [ ] S9. Live headless run where a phase review adds steps
+### [x] S9. Live headless run where a phase review adds steps
 
 - Value: a phase review that proposes steps, so a headless run pauses to ask, has been unit-tested but never run for real.
 - Add a sample plan with a planted cross-step flaw (for example the same helper written twice in two steps), run it with `headless.py` in a scratch repo, answer the pause, and let the added step run.
@@ -153,3 +153,10 @@
   - the first run stops with exit 3 and a pause file with a `phase-review` question
   - after the answer, the approved step is added at the end of the phase and gets built, and the run ends with exit 0
   - `RUN.md` records the sessions, the commits and the exit codes
+- Notes:
+  - refiner: READY 2026-12-24
+  - security: skipped
+  - concern: a duplicated helper alone gets no step added: the step reviewer grades it Minor and the phase reviewer skips Minor findings already in step notes (phase-reviewer.md:26); the sample needed a phase goal to make it Important
+  - concern: RUN.md records the second (successful) attempt; the first attempt, which passed with added none, is described in prose only
+  - minor: RUN.md:34 says developers and step reviewers never see text under a phase heading, but the S2 step reviewer's note cites the Phase 1 goal; only the brief leaves it out — narrow the sentence to the brief
+  - done 2026-12-24: 0 rounds, 4 decisions (0 asked, 4 auto)
