@@ -11,8 +11,10 @@ when each of its steps is `[x]`, `[!]`, or `[ ]` but skipped because it depends,
 directly or not, on a `[!]` step. A phase is reviewed when a line starting with
 `- Phase review:` sits between its heading and its first step.
 
-diff finds the phase's commits by their subjects (`... (S<n>)` step commits and
-`chore(plan): block S<n>` commits for the phase's steps), and diffs the parent
+diff finds the phase's commits among those that touch the plan file, by their
+subjects (`... (S<n>)` step commits and `chore(plan): block S<n>` commits for
+the phase's steps), so another plan's S<n> commits are never picked up. It
+diffs the parent
 of the oldest one against the newest one, leaving out the plan and its
 decisions file. It writes the diff to `<git dir>/fa-cycle/phase-<n>.diff` (or
 --out) and prints:
@@ -105,11 +107,16 @@ def phase_steps(text, num):
     return None
 
 
-def commits_for(steps):
-    """[(sha, step)] newest first, for step and block commits of these steps."""
+def commits_for(plan, steps):
+    """[(sha, step)] newest first, for step and block commits of these steps.
+
+    Only commits that touch the plan file count: every step and block commit
+    changes it, and another plan's commits with the same S<n> do not.
+    """
     wanted = set(steps)
     out = []
-    for row in git("log", "--no-merges", "--format=%H %s").splitlines():
+    path = os.path.relpath(plan).replace(os.sep, "/")
+    for row in git("log", "--no-merges", "--format=%H %s", "--", path).splitlines():
         sha, _, subject = row.partition(" ")
         m = re.search(r" \((S\d+)\)$", subject) or re.match(r"^chore\(plan\): block (S\d+)$", subject)
         if m and m.group(1) in wanted:
@@ -127,7 +134,7 @@ def diff(plan, num, out=None):
         steps = phase_steps(f.read(), num)
     if steps is None:
         return 2, [f"ERROR: no phase {num} in {plan}"]
-    found = commits_for(steps)
+    found = commits_for(plan, steps)
     if not found:
         return 2, [f"ERROR: no commits for phase {num} ({' '.join(steps) or 'no steps'})"]
     head, oldest = found[0][0], found[-1][0]

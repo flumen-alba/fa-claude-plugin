@@ -167,3 +167,51 @@
 - By: auto
 - Cost if wrong: one sentence
 - Date: 2026-12-23
+
+## S26 — commits_for takes the plan path as a new first argument
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: phase.py diff() is the only caller
+- Source: assumption
+- Options: `commits_for(plan, steps)`; a pathspec list; filter inside `diff()`
+- Choice: plan path as first argument
+- By: auto
+- Cost if wrong: a few lines in phase.py or its test
+- Date: 2026-12-23
+
+## S26 — plan pathspec made relative to cwd with os.path.relpath
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: phase.py existing excludes do the same
+- Source: assumption
+- Options: relative via `os.path.relpath`; the path as given; an absolute path
+- Choice: relative via `os.path.relpath`
+- By: auto
+- Cost if wrong: a few lines in phase.py or its test
+- Date: 2026-12-23
+
+## S26 — second plan's commits come after the first plan's in the test, not interleaved
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: RANGE covers only the second plan's commits (a range is contiguous)
+- Source: assumption
+- Options: second plan's commits after the first's; interleaved
+- Choice: after the first plan's commits
+- By: auto
+- Cost if wrong: a few lines in phase.py or its test
+- Date: 2026-12-23
+
+## S26 — test helper commit() gets a plan_name='plan' parameter
+
+- Class: C2
+- Rule: rule 2
+- Basis: none
+- Source: assumption
+- Options: `plan_name` parameter; a separate helper
+- Choice: `plan_name="plan"` parameter
+- By: auto
+- Cost if wrong: a few lines in phase.py or its test
+- Date: 2026-12-23
