@@ -131,6 +131,9 @@
 
 ## Phase 3 — Things never checked live
 
+- Phase review: 2026-12-24 80e83012ad65..86b2ca02a663 — 1 findings, added none
+  - samples/headless/RUN.md:202 still says the phase-review-adds-steps path is covered only by unit tests and that run-plan doesn't say whether the `paused` line stays; both are out of date after S8 and S9 — minor
+
 ### [x] S8. A resumed step keeps its "paused" note
 
 - Value: plan-format says notes are only added to and never rewritten. A resumed step currently replaces its `paused` line with a `resumed` one.
