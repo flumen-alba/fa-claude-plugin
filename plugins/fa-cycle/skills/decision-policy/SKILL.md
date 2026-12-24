@@ -47,6 +47,8 @@ A `convention:` basis (a common practice that the code doesn't show) is not a ci
 - **Diff tripwire** hits (`tripwires.py`): always C1, caught after the fact, unless that exact change was already approved in `decisions.md` for this step.
 - **Reviewer** finding about an unreported costly decision: C1, caught after the fact.
 - **Dispute** of a Critical or Important finding: classify the disputed choice like any decision (K15).
+- **Refiner split**: the user's answer to a `SPLIT` verdict (apply, keep as is, or block). It changes the plan, so it is always asked; log it under the step's ID with `Source: refiner split`.
+- **Phase review**: the user's answer on which proposed phase-review steps to add. Always asked; log it under a `Phase <n>` heading with `Source: phase review`.
 
 ## Caught after the fact (K12)
 
@@ -58,15 +60,16 @@ Use AskUserQuestion. One question per decision, at most 4 per call. Put the reco
 
 ## decisions.md
 
-Kept next to the plan, as `<plan-name>.decisions.md` (for `docs/plans/0007-csv.md`: `docs/plans/0007-csv.decisions.md`). Create it with a `# Decisions — <plan title>` heading. Append one entry per decision:
+Kept next to the plan, as `<plan-name>.decisions.md` (for `docs/plans/0007-csv.md`: `docs/plans/0007-csv.decisions.md`). Create it with a `# Decisions — <plan title>` heading. Append one entry per decision. Its heading is one of the two below: `S<n>` for a decision about a step, `Phase <n>` for one about a whole phase (a phase review):
 
 ```markdown
 ## S<n> — <short decision>
+## Phase <n> — <short decision>
 
 - Class: C1 | C2 | C3
 - Rule: <classification rule 1–4, and for C1 the costly item>
 - Basis: <spec: "<quote>" | code: <file>:<line> | convention | none>
-- Source: developer question | assumption | concern | tripwire | reviewer | dispute
+- Source: developer question | assumption | concern | tripwire | reviewer | dispute | refiner split | phase review
 - Options: <A>; <B>
 - Choice: <chosen option>
 - By: user | auto

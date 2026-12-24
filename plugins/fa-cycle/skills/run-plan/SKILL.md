@@ -63,7 +63,7 @@ Re-read the plan's markers each time you come here; the plan file is the only st
      - **As it is**: add `refiner: user kept as is <date>` and go on.
      - **Block**: as UNCLEAR, with the refiner's reasons in place of questions.
 
-   Log the answer in the decisions file (see Decisions). Never apply a split without the user.
+   Log the answer in the decisions file (see Decisions), under `## S<n> — <short decision>` with the old step's ID and `Source: refiner split`. Never apply a split without the user.
 
 Replace the step's marker with `[~]`, set the plan's `Status:` to `In progress`, and note the step's start time.
 
@@ -161,7 +161,7 @@ A phase is reviewed once, as a whole, after its last step is finished: step revi
 1. Run `python3 "<this skill's base directory>/phase.py" <plan file> diff <n>`. It writes the phase's diff (from before its first step commit to its last, without the plan and decisions files) inside `.git` and prints `RANGE:`, `STEPS:`, `STAT:` and `DIFF:`. If it exits 2 (no commits), write the review line (step 5) with `skipped: no commits` and go back to 2.
 2. Call `fa-cycle:phase-reviewer` (foreground) with the plan path, the phase number, and the `RANGE:`, `STEPS:` and `DIFF:` lines. Don't pass the diff inline, or any developer's report (K7).
 3. `VERDICT: PASS`, or no proposed steps: nothing to add. Go to 5.
-4. `VERDICT: FIX`: the findings become new steps only with the user's approval. Ask with AskUserQuestion (multiSelect), one option per proposed step: its title, the findings it fixes (severity and text) and its `Accept when:`. Mark the question's recommended answer as all of them. With more than 4 proposed steps, ask in several questions of up to 4. Log the answer in the decisions file (see Decisions). For each approved step, add a step at the end of the phase, after its last step and before the next `##` heading, in plan order:
+4. `VERDICT: FIX`: the findings become new steps only with the user's approval. Ask with AskUserQuestion (multiSelect), one option per proposed step: its title, the findings it fixes (severity and text) and its `Accept when:`. Mark the question's recommended answer as all of them. With more than 4 proposed steps, ask in several questions of up to 4. Log the answer in the decisions file (see Decisions), under `## Phase <n> — <short decision>` with `Source: phase review`. For each approved step, add a step at the end of the phase, after its last step and before the next `##` heading, in plan order:
 
    ```
    ### [ ] S<next free number>. <title>

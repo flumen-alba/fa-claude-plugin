@@ -287,3 +287,51 @@
 - By: auto
 - Cost if wrong: compare by name instead of path
 - Date: 2026-12-24
+
+## S6 — the format block shows both heading forms, one under the other
+
+- Class: C2
+- Rule: rule 2 (code basis)
+- Basis: code: docs/plans/0002-v1-implementation-plan.decisions.md:3
+- Source: assumption
+- Options: both headings in one block; a second example block for a phase entry; prose only
+- Choice: both headings in one block
+- By: auto
+- Cost if wrong: edit a few lines of the format block
+- Date: 2026-12-24
+
+## S6 — a refiner split is logged under the old step's ID
+
+- Class: C2
+- Rule: rule 2 (code basis)
+- Basis: code: docs/plans/0002-v1-implementation-plan.decisions.md:231
+- Source: assumption
+- Options: the old step's ID; the first new piece's ID; all the pieces' IDs
+- Choice: the old step's ID
+- By: auto
+- Cost if wrong: edit one sentence
+- Date: 2026-12-24
+
+## S6 — "Refiner split" and "Phase review" added to the Sources of decisions list
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: add them to the list; change only the format block
+- Choice: add them to the list
+- By: auto
+- Cost if wrong: remove two list items
+- Date: 2026-12-24
+
+## S6 — no Class/Rule guidance for the two new sources
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: no guidance; say split is C1 and phase review is C3
+- Choice: no guidance
+- By: auto
+- Cost if wrong: add one sentence
+- Date: 2026-12-24
