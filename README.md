@@ -150,7 +150,10 @@ Decisions: asked 0, auto 2
 Security: skipped
 ```
 
-A blocked step commits only the plan as `chore(plan): block S<n>`.
+A blocked step commits only the plan and its decisions file (if there is one)
+as `chore(plan): block S<n>`. Its code is not committed: `run-plan` puts it
+aside with `git stash push -u -m "fa-cycle: blocked S<n>"`, so you can get it
+back later with `git stash apply`.
 `skills/run-plan/commits.py` checks each message before `run-plan` commits it,
 and the run's whole range for the run report (`## Commits`). To check a
 branch by hand: `python plugins/fa-cycle/skills/run-plan/commits.py range
