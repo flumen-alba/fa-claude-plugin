@@ -371,3 +371,27 @@
 - By: auto
 - Cost if wrong: move one command in the chain
 - Date: 2026-12-24
+
+## S8 — the keep-and-add rule goes inside the "resume the paused step" clause
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: spec: S8 Accept when
+- Source: assumption
+- Options: inside the clause; a separate sentence; a new sub-bullet
+- Choice: inside the clause
+- By: auto
+- Cost if wrong: move one phrase
+- Date: 2026-12-24
+
+## S8 — the reason is worded "since notes are only added to"
+
+- Class: C2
+- Rule: rule 2 (code basis)
+- Basis: code: plugins/fa-cycle/skills/plan-format/SKILL.md:54
+- Source: assumption
+- Options: "since notes are only added to"; no reason; quote plan-format
+- Choice: "since notes are only added to"
+- By: auto
+- Cost if wrong: edit a few words
+- Date: 2026-12-24
