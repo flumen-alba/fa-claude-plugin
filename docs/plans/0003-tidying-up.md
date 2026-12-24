@@ -56,6 +56,11 @@
 
 ## Phase 2 — Tidy-ups from the phase 2 review
 
+- Phase review: 2026-12-24 6228692afb95..f20cfbd73117 — 3 findings, added none
+  - verify.py:66 keeps its own `side_files` instead of calling `phase.side_files` — minor
+  - report.py:86 copies the "what comes next" order instead of reusing `headless.next_target` — minor
+  - README.md:225 unit tests line says `python3`, which fails on many Windows machines; point at `py.sh` or mention `python`/`py` — minor
+
 ### [x] S3. Run report uses phase.py for the pending phase review
 
 - `run-report/report.py` has its own copy of the "which phase is due for review" logic in `pending_review`. Use `phase.phase_states` instead, as `headless.py` does.
