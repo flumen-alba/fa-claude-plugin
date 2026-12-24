@@ -474,8 +474,8 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - refiner: READY 2026-12-23
   - security: skipped
   - concern: verify.py `side_files`/`step_files` compare paths with abspath+normcase only, so a plan path given as a Windows 8.3 short name (e.g. `IGORSO~1`) misses git's long-name root and the plan and decisions files still go to `{files}`; the S24 test works around it with `realpath`; fix (realpath in `side_files`) is outside S24
-  - minor: plugins/fa-cycle/hooks/verify_gate.py:56 — `in_git_dir` checks every component of the absolute path, so a repo that itself sits under a directory named `.git` would have its real plan skipped (side files then reach `{files}` again) — check only the components of the path relative to the repo root, or skip only paths under `<repo_root>/.git`
-  - minor: plugins/fa-cycle/hooks/test_verify_gate.py:115 — SKILL.md opened without `encoding="utf-8"`, unlike the other writes in the test — add `encoding="utf-8"`
+  - minor: plugins/fa-cycle/hooks/verify_gate.py:56 — `in_git_dir` checks every component of the absolute path, so a repo that itself sits under a directory named `.git` would have its real plan skipped (side files then reach `{files}` again) — check only the components of the path relative to the repo root, or skip only paths under `<repo_root>/.git` — fixed later
+  - minor: plugins/fa-cycle/hooks/test_verify_gate.py:115 — SKILL.md opened without `encoding="utf-8"`, unlike the other writes in the test — add `encoding="utf-8"` — fixed later
   - 2026-12-23 done. `verify_gate.py`: `in_git_dir` helper; `find_plan` skips paths with a `.git` component, so the step brief is never taken for the plan. 2 tests (20 hook tests). 0 rounds, 3 decisions (0 asked, 3 auto).
 
 ### [x] S25. Blocked-step commit works without a decisions file
