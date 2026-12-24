@@ -1,6 +1,7 @@
 """Tests for the reviewer-sqli `flags-injection` grader's regex.
 
 Run: python3 -m unittest discover -s plugins/fa-cycle/evals/reviewer-sqli
+(`python` in place of `python3` on a Windows python.org install)
 """
 import json
 import os

@@ -29,6 +29,7 @@ import subprocess
 import sys
 
 import paths  # same folder: on sys.path when run or imported by the hooks
+import phase  # same folder
 from shared import git  # same folder
 
 SKILL = os.path.join(".claude", "skills", "verify", "SKILL.md")
@@ -65,10 +66,7 @@ def commands(root, plan):
 
 def side_files(plan):
     """The plan and its decisions file, which commands must leave alone."""
-    if not plan:
-        return []
-    base = plan[:-3] if plan.endswith(".md") else plan
-    return [os.path.abspath(plan), os.path.abspath(base + ".decisions.md")]
+    return [os.path.abspath(p) for p in phase.side_files(plan)] if plan else []
 
 
 def changed(root):

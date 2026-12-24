@@ -18,10 +18,9 @@ filled.
 """
 import os
 import re
-import subprocess
 import sys
 
-from shared import take  # same folder
+from shared import take, try_git  # same folder
 
 STEP = re.compile(r"^### \[.\] (S\d+)\.")
 PHASE = re.compile(r"^## Phase\b")
@@ -115,11 +114,8 @@ def write(path, text):
 
 
 def default_out(sid):
-    r = subprocess.run(["git", "rev-parse", "--git-path", f"fa-cycle/{sid}-brief.md"],
-                       capture_output=True, text=True)
-    if r.returncode != 0:
-        return None
-    return r.stdout.strip()
+    out = try_git("rev-parse", "--git-path", f"fa-cycle/{sid}-brief.md")
+    return out.strip() if out is not None else None
 
 
 def main(argv):

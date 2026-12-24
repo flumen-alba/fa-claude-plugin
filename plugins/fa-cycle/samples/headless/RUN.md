@@ -199,12 +199,12 @@ run-plan is loaded, as in an interactive session.
 
 - Session picking, the pause and resume, the exclude entry, the exit codes
   and the phase-review session all behaved as specified.
-- The phase review passed with 0 findings, so the path where a phase review
-  proposes steps and pauses (`Class: phase-review`) is still covered only by
-  the unit tests, not by a live run.
+- The phase review passed with 0 findings. The path where a phase review
+  proposes steps and pauses (`Class: phase-review`) has its own live run in
+  `samples/headless-review`.
 - The resumed S3 session replaced the `paused <date>: Q1 in ...` notes line
-  with `resumed <date>: Q1 answered B (CSV)`; run-plan doesn't say whether
-  the paused line should stay.
+  with `resumed <date>: Q1 answered B (CSV)`. run-plan now says to keep the
+  `paused` line and add the `resumed` line under it.
 - The first run (for S29) found two problems that are fixed in the plugin:
   the run report claimed "every step passed the first time" when no step had
   finished, and the run ended with `Status: Done` uncommitted. This run shows

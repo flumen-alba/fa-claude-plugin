@@ -32,7 +32,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "run-plan"))
 from brief import depends, sections  # noqa: E402
 from commits import check_range  # noqa: E402
-from phase import markers, phase_states, phases, side_files, skipped  # noqa: E402
+from headless import next_target  # noqa: E402
+from phase import markers, phases, side_files, skipped  # noqa: E402
 import paths  # noqa: E402
 from shared import BLOCK_COMMIT, PHASE_COMMIT, STEP_COMMIT, git, take, try_git  # noqa: E402
 
@@ -80,17 +81,6 @@ def blocked_by(lines, secs, marks, sid, seen=()):
         hit = blocked_by(lines, secs, marks, d, seen + (sid,))
         if hit:
             return hit
-    return None
-
-
-def next_ready(lines, secs, marks, skip):
-    for sid in sorted(secs, key=lambda s: secs[s][0]):
-        if marks.get(sid) == "~":
-            return sid
-    for sid in sorted(secs, key=lambda s: secs[s][0]):
-        if marks.get(sid) == " " and sid not in skip and all(
-                marks.get(d) == "x" for d in depends(lines, secs, sid)):
-            return sid
     return None
 
 
@@ -336,16 +326,14 @@ def build(plan, since, started):
         out.append(f"COMMIT: check failed: {e.stderr.strip()}")
 
     out += ["", "## Next", ""]
-    review = phase_states(text)[1]  # the same rule as `phase.py status`
-    nxt = next_ready(lines, secs, marks, skip)
-    if nxt and marks[nxt] == "~":  # run-plan resumes a [~] step before a phase review
-        out.append(f"NEXT: {nxt} {steps[nxt]['title']} (in progress)")
-    elif review:
-        out.append(f"NEXT: phase {review} review")
-    elif nxt:
-        out.append(f"NEXT: {nxt} {steps[nxt]['title']}" + (" (in progress)" if marks[nxt] == "~" else ""))
-    else:
+    target = next_target(text)  # run-plan's own order, as headless.py runs it
+    if target is None:
         out.append("NEXT: none ready")
+    elif target[0] == "review":
+        out.append(f"NEXT: phase {target[1]} review")
+    else:
+        nxt = target[1]
+        out.append(f"NEXT: {nxt} {steps[nxt]['title']}" + (" (in progress)" if marks[nxt] == "~" else ""))
     base = (since or "<base>")[:7]
     out.append(f"REVIEW AND MERGE: git log --oneline {base}..{branch}, then git diff {base}...{branch}; "
                "push and open a PR yourself when happy.")

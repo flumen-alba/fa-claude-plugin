@@ -224,7 +224,8 @@ In sessions that aren't running run-plan, the plugin-wide guard starts only for
 Bash commands that run `git`, `bash`, `sh` or `zsh` (an `if` filter on the hook), and
 it exits at once outside `fa-cycle` agents (about 0.4 s on Windows).
 
-Unit tests: run `python3 -m unittest discover -s <folder>` for each of
+Unit tests: run `python3 -m unittest discover -s <folder>` (`python` on a
+Windows python.org install) for each of
 `plugins/fa-cycle/hooks`, `plugins/fa-cycle/skills/run-plan`,
 `plugins/fa-cycle/skills/write-plan`, `plugins/fa-cycle/skills/run-report` and
 `plugins/fa-cycle/evals/reviewer-sqli`, or run this repo's `/verify`.

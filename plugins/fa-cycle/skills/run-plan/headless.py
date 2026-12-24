@@ -37,7 +37,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
-from shared import git  # noqa: E402
+from shared import git, take  # noqa: E402
 from brief import depends, sections  # noqa: E402
 from commits import check_message  # noqa: E402
 from phase import markers, phase_states, phases, side_files, skipped  # noqa: E402
@@ -281,14 +281,11 @@ def run(plan, timeout=None):
 
 def main(argv):
     args = argv[1:]
-    timeout = None
-    if "--timeout" in args:
-        i = args.index("--timeout")
-        if i + 1 >= len(args) or not args[i + 1].isdigit():
-            emit("ERROR: --timeout needs a number of seconds")
-            return 2
-        timeout = int(args[i + 1])
-        del args[i:i + 2]
+    value, ok = take(args, "--timeout")
+    if not ok or (value is not None and not value.isdigit()):
+        emit("ERROR: --timeout needs a number of seconds")
+        return 2
+    timeout = int(value) if value is not None else None
     if len(args) != 1:
         emit(__doc__.strip().split("\n\n")[1])
         return 2
