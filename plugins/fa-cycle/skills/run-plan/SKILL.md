@@ -1,7 +1,7 @@
 ---
 name: run-plan
 description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:plan-refiner, fa-cycle:explorer, fa-cycle:developer and fa-cycle:reviewer agents, plus fa-cycle:security-reviewer on risky diffs and fa-cycle:phase-reviewer when a phase is finished, and ends with the fa-cycle:run-report report. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
-argument-hint: <path/to/plan.md>
+argument-hint: <path/to/plan.md> [--one-step]
 hooks:
   PreToolUse:
     - matcher: "Bash"
@@ -15,7 +15,15 @@ hooks:
 
 You are the orchestrator. You run the plan's ready steps one after another, until none is ready or the user stops you; a rerun continues from where the last run stopped. You run in the main session because subagents cannot spawn subagents or ask the user questions. Keep your own context small: pass paths and short blocks around, not whole files. The plan file is the run's state. Read the `fa-cycle:plan-format` skill if you are unsure of the format.
 
-Plan: `$ARGUMENTS`. If it is empty, ask the user for the plan path.
+Plan: `$ARGUMENTS`. If it ends with `--one-step`, take that word off: the rest is the plan path, and this run is in one-step mode (see below). If the plan path is empty, ask the user for it (in one-step mode, write that question to the pause file).
+
+**One-step mode (S20).** `headless.py` in this skill's folder runs the plan with nobody watching: it starts a fresh `claude -p "/fa-cycle:run-plan <plan> --one-step"` session for each step, and stops when you pause. In one-step mode:
+
+- **Never use AskUserQuestion.** Every point below where you would ask the user (preflight that fails or asks in 1, the long wait in 2.1, a step blocked before in 2.3, a refiner `SPLIT` in 2.5, C1 and C3 decisions and concerns that the spec may be wrong in 3, an unresolved `NEEDS_CONTEXT` in 3, decisions caught after the fact (K12) in 3, 4 and 5, disputes that decision-policy says to ask, and the proposed phase-review steps in 10.4) instead writes the question to the pause file and stops. None of them takes a default, not even the recommendation. Write all the questions you have at that point, then stop: leave the step `[~]` with its uncommitted work, add a notes line `paused <date>: <question IDs> in <pause file>`, write the final report (9) with `STOPPED: paused`, and end the session.
+- **Pause file.** `<plan-name>.pause.md` next to the plan (the plan's file name with `.md` replaced by `.pause.md`). It is never committed, stashed or counted as a change: before writing it, check that `/<its path from the repo top>` is a line of the file `git rev-parse --git-path info/exclude` names, and append it with Bash if not (`headless.py` adds it too). Because of that, preflight's `git status` in 1.3, the stray-files rule in 4, `git add -A` and `git stash push -u` in 7 never see it. One `## Q<k>. <step or "preflight">: <short title>` section per question, with these bullets: `- Step: S<n>` (or `none`), `- Class: C1 | C3 | late | split | needs-context | preflight | blocked-before | dispute | phase-review`, `- Question: <one sentence>`, `- Context: <what the user needs to decide, a few lines>`, `- Options:` with `  - A: <option> — <trade-off>` sub-bullets, `- Recommendation: <letter> — <why>`, and an empty `- Answer:` line last. The user writes the answer after `- Answer:` (a letter, or free text).
+- **Rerun with answers.** Right after preflight 1.1, look for the pause file. If any `- Answer:` line is empty, stop at once with `STOPPED: paused` (no step, no report changes). If every question has an answer: log each in the decisions file as the user's answer (see Decisions), then carry it out at the point where it was asked, as if the user had answered there: resume the paused `[~]` step as in 2.1 (the previous session's developer is gone, so start a fresh developer with the brief, the diff and the notes, plus the answer), apply or reject a split, approve or undo a late decision, add the approved phase-review steps, and so on. Then delete the pause file and go on with the step.
+- **One step only.** Do at most one step (2–8) or one phase review (10), then go to 9 and stop, instead of going back to 2. Skip the plugin reload stop in 7: the next step runs in a fresh session anyway.
+- `headless.py` caps sessions per step at 2 and marks the step `[!]` itself; the 3 fix rounds (6) stay with you.
 
 **Models.** Each agent's file names its model, by the kind of work: `plan-refiner` and `explorer` (reading and checking) run on sonnet; `developer`, `reviewer`, `security-reviewer` and `phase-reviewer` (writing and judging code) run on opus. Don't pass a `model` to override them.
 

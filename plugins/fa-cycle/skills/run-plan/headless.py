@@ -1,0 +1,285 @@
+"""Run a plan with nobody watching: one fresh `claude -p` session per step (S20).
+
+Usage (from the repo root): python3 headless.py <plan.md> [--timeout <seconds>]
+
+Each session runs `/fa-cycle:run-plan <plan> --one-step`, which does one step
+(or one phase review) and stops. Instead of asking the user, run-plan writes
+each question to the pause file `<plan-name>.pause.md` next to the plan; the
+script then stops. Answer every question in that file (fill in its
+`- Answer:` lines) and run the script again: the next session reads the
+answers and resumes the step.
+
+The script picks the next piece of work the way run-plan does (a `[~]` step,
+else a finished phase that needs its review, else the first ready step) and
+loops until nothing is ready. A session that ends without finishing its step
+(a crash, a timeout or no progress) counts against that step; after 2 such
+sessions the script marks the step `[!]`, commits the plan and decisions files
+as `chore(plan): block S<n>`, puts the step's code aside with
+`git stash push -u -m "fa-cycle: blocked S<n>"`, and goes on with the steps
+that don't depend on it. The 3 fix rounds stay inside run-plan.
+
+The pause file is added to `.git/info/exclude`, so git status, `git add -A`
+and `git stash -u` never see it.
+
+`claude` gets an explicit allowed-tools list (ALLOWED_TOOLS) and no
+permission-bypass flag; the plugin's guard hooks stay on.
+
+Exit codes: 0 no step ready, 3 paused for an answer, 1 a session or git
+failed in a way the script can't recover from, 2 bad usage or no `claude`.
+"""
+import datetime
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from brief import depends, sections  # noqa: E402
+from phase import markers, phases, skipped  # noqa: E402
+
+SESSION_CAP = 2
+PAUSED, ANSWERED = "pending", "answered"
+# The tools run-plan and its agents use. AskUserQuestion is left out on
+# purpose: in one-step mode questions go to the pause file.
+ALLOWED_TOOLS = ("Read", "Edit", "Write", "Glob", "Grep", "Bash", "Agent",
+                 "SendMessage", "ListAgents", "TaskStop", "Skill", "TodoWrite")
+NOTE_DROP = re.compile(r"^\s+- (in flight:|last developer:|reviewed:)")
+
+
+def emit(line):
+    sys.stdout.buffer.write((line + "\n").encode("utf-8", "replace"))
+    sys.stdout.buffer.flush()
+
+
+def git(root, *args, check=True):
+    return subprocess.run(["git", *args], cwd=root, check=check, capture_output=True,
+                          text=True, encoding="utf-8", errors="replace").stdout
+
+
+def rel_to(root, path):
+    """path relative to root, with / separators, as git expects."""
+    return os.path.relpath(os.path.realpath(path), os.path.realpath(root)).replace(os.sep, "/")
+
+
+def pause_path(plan):
+    base = plan[:-3] if plan.endswith(".md") else plan
+    return base + ".pause.md"
+
+
+def decisions_path(plan):
+    base = plan[:-3] if plan.endswith(".md") else plan
+    return base + ".decisions.md"
+
+
+def pause_state(path):
+    """None (no pause file), PAUSED (a question has no answer yet) or ANSWERED."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return None
+    questions = len(re.findall(r"^## Q\d+\.", text, re.M))
+    answers = re.findall(r"^- Answer:(.*)$", text, re.M)
+    if questions and len(answers) == questions and all(a.strip() for a in answers):
+        return ANSWERED
+    return PAUSED
+
+
+def pause_step(path):
+    """The first step a pause file's questions name, or None."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            m = re.search(r"^- Step:\s*(S\d+)\b", f.read(), re.M)
+    except OSError:
+        return None
+    return m.group(1) if m else None
+
+
+def next_target(text):
+    """("step", S<n>), ("review", <phase>) or None, in run-plan's order (2.0-2.2)."""
+    lines = text.splitlines()
+    secs, _ = sections(lines)
+    marks = markers(lines)
+    order = sorted(secs, key=lambda s: secs[s][0])
+    for sid in order:
+        if marks.get(sid) == "~":
+            return ("step", sid)
+    skip = skipped(lines, secs, marks)
+    for num, _, _, steps, reviewed in phases(lines):
+        done = sum(marks.get(s) == "x" for s in steps)
+        finished = bool(steps) and all(marks.get(s) in ("x", "!") or s in skip for s in steps)
+        if finished and done and not reviewed:
+            return ("review", num)
+    for sid in order:
+        if marks.get(sid) == " " and sid not in skip and all(
+                marks.get(d) == "x" for d in depends(lines, secs, sid)):
+            return ("step", sid)
+    return None
+
+
+def finished(text, target):
+    kind, ident = target
+    lines = text.splitlines()
+    if kind == "review":
+        return any(n == ident and reviewed for n, _, _, _, reviewed in phases(lines))
+    # A step is finished when it is [x] or [!], or gone (an approved split replaced it).
+    return markers(lines).get(ident, "x") in ("x", "!")
+
+
+def claude_command(claude, plan_rel):
+    return [claude, "-p", f"/fa-cycle:run-plan {plan_rel} --one-step",
+            "--allowedTools", ",".join(ALLOWED_TOOLS)]
+
+
+def run_session(cmd, root, timeout):
+    """The session's exit code, or None if it timed out. Its output passes through."""
+    try:
+        return subprocess.run(cmd, cwd=root, timeout=timeout).returncode
+    except subprocess.TimeoutExpired:
+        return None
+
+
+def ensure_excluded(root, pause):
+    """Add the pause file to .git/info/exclude, once."""
+    entry = "/" + rel_to(root, pause)
+    exclude = git(root, "rev-parse", "--git-path", "info/exclude").strip()
+    if not os.path.isabs(exclude):
+        exclude = os.path.join(root, exclude)
+    current = ""
+    try:
+        with open(exclude, encoding="utf-8") as f:
+            current = f.read()
+    except OSError:
+        pass
+    if entry in current.splitlines():
+        return
+    os.makedirs(os.path.dirname(exclude), exist_ok=True)
+    with open(exclude, "a", encoding="utf-8", newline="\n") as f:
+        f.write(("\n" if current and not current.endswith("\n") else "") + entry + "\n")
+
+
+def block_text(text, sid, reason, today):
+    """The plan text with sid marked [!] and the blocked notes lines added."""
+    lines = text.splitlines()
+    secs, _ = sections(lines)
+    start, end = secs[sid]
+    head = re.sub(r"^### \[.\]", "### [!]", lines[start], count=1)
+    body = [line for line in lines[start + 1:end] if not NOTE_DROP.match(line)]
+    add = [f"  - blocked {today}: {reason}", f'  - stash: "fa-cycle: blocked {sid}"']
+    idx = next((i for i, line in enumerate(body) if line.startswith("- Notes:")), None)
+    if idx is None:
+        last = max((i for i, line in enumerate(body) if line.strip()), default=-1)
+        body[last + 1:last + 1] = ["- Notes:"] + add
+    else:
+        j = idx + 1
+        while j < len(body) and body[j].startswith((" ", "\t")) and body[j].strip():
+            j += 1
+        body[j:j] = add
+    out = lines[:start] + [head] + body + lines[end:]
+    return "\n".join(out) + ("\n" if text.endswith("\n") else "")
+
+
+def block_step(root, plan, sid, reason):
+    """Mark sid [!], commit plan and decisions files, stash the step's code. An error text or None."""
+    branch = git(root, "branch", "--show-current").strip()
+    if branch in ("main", "master"):
+        return f"on {branch}; not committing the block of {sid}"
+    with open(plan, encoding="utf-8") as f:
+        text = f.read()
+    with open(plan, "w", encoding="utf-8", newline="") as f:
+        f.write(block_text(text, sid, reason, datetime.date.today().isoformat()))
+    files = [rel_to(root, plan)]
+    if os.path.isfile(decisions_path(plan)):
+        files.append(rel_to(root, decisions_path(plan)))
+    try:
+        git(root, "add", "--", *files)
+        git(root, "commit", "-m", f"chore(plan): block {sid}", "--", *files)
+        if git(root, "status", "--porcelain").strip():
+            git(root, "stash", "push", "-u", "-m", f"fa-cycle: blocked {sid}")
+    except subprocess.CalledProcessError as e:
+        return f"git failed while blocking {sid}: {(e.stderr or '').strip()}"
+    return None
+
+
+def label(target):
+    return target[1] if target[0] == "step" else f"phase {target[1]} review"
+
+
+def run(plan, timeout=None):
+    try:
+        root = git(os.path.dirname(os.path.abspath(plan)), "rev-parse", "--show-toplevel").strip()
+    except (OSError, subprocess.CalledProcessError):
+        emit(f"ERROR: {plan} is not inside a git repository")
+        return 2
+    claude = shutil.which("claude")
+    if not claude:
+        emit("ERROR: `claude` is not on PATH")
+        return 2
+    pause = pause_path(plan)
+    ensure_excluded(root, pause)
+    cmd = claude_command(claude, rel_to(root, plan))
+    failed = {}
+    while True:
+        state = pause_state(pause)
+        if state == PAUSED:
+            emit(f"PAUSED: answer the questions in {pause}, then run this script again")
+            return 3
+        with open(plan, encoding="utf-8") as f:
+            text = f.read()
+        target = None
+        if state == ANSWERED:
+            sid = pause_step(pause)
+            if sid and markers(text.splitlines()).get(sid) in (" ", "~"):
+                target = ("step", sid)
+        target = target or next_target(text)
+        if target is None:
+            emit("DONE: no step is ready")
+            return 0
+        tries = failed.get(target, 0)
+        emit(f"SESSION: {label(target)} (session {tries + 1}/{SESSION_CAP})")
+        code = run_session(cmd, root, timeout)
+        if pause_state(pause) == PAUSED:
+            emit(f"PAUSED: answer the questions in {pause}, then run this script again")
+            return 3
+        with open(plan, encoding="utf-8") as f:
+            if finished(f.read(), target):
+                emit(f"FINISHED: {label(target)}")
+                continue
+        why = "timed out" if code is None else f"exit {code}" if code else "no progress"
+        failed[target] = tries + 1
+        emit(f"NO PROGRESS: {label(target)} ({why})")
+        if failed[target] < SESSION_CAP:
+            continue
+        if target[0] == "review":
+            emit(f"ERROR: {label(target)} did not finish in {SESSION_CAP} sessions")
+            return 1
+        err = block_step(root, plan, target[1], f"{SESSION_CAP} headless sessions did not finish the step")
+        if err:
+            emit(f"ERROR: {err}")
+            return 1
+        emit(f"BLOCKED: {target[1]} after {SESSION_CAP} sessions")
+
+
+def main(argv):
+    args = argv[1:]
+    timeout = None
+    if "--timeout" in args:
+        i = args.index("--timeout")
+        if i + 1 >= len(args) or not args[i + 1].isdigit():
+            emit("ERROR: --timeout needs a number of seconds")
+            return 2
+        timeout = int(args[i + 1])
+        del args[i:i + 2]
+    if len(args) != 1:
+        emit(__doc__.strip().split("\n\n")[1])
+        return 2
+    plan = args[0]
+    if not os.path.isfile(plan):
+        emit(f"ERROR: cannot read {plan}")
+        return 2
+    return run(plan, timeout)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

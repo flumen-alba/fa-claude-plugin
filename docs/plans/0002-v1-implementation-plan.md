@@ -514,11 +514,24 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 
 ## Phase 3 — Headless (later, optional)
 
-### [!] S20. Outer loop with the Agent SDK or `claude -p`
+### [x] S20. Outer loop with `claude -p`
 
 - Value: reliable long runs that nobody watches.
-- Write a script that runs `run-plan` one step at a time. Code enforces the retry limit, and questions for the user go to a pause file or a Slack message.
-- Accept when: a sample plan with 5 steps finishes with no one at the terminal, pausing only on C1 or C3 decisions.
+- Write a stdlib Python script that runs `run-plan` one step at a time, each step in a fresh `claude -p` session (subprocess, no Agent SDK), until no step is ready or the run pauses.
+- `run-plan` gets a headless one-step mode: it stops after one step and writes each question it would ask (C1, C3, decisions caught after the fact (K12), refiner SPLIT, unresolved NEEDS_CONTEXT, failed preflight) to the pause file instead of using AskUserQuestion. All of these pause; none takes a default. No Slack.
+- A question in the pause file carries the step, class, options and recommendation. The run then stops; the user writes the answer into the file and reruns the script, which starts a fresh session that reads the answer and resumes the step, as `run-plan` resumes today.
+- The pause file does not make preflight fail on a rerun and is not included in a step's commit.
+- The 3 fix rounds (K5) stay in `run-plan`. The script also caps sessions per step at 2 (crash or no progress); at the cap it marks the step `[!]`, leaving the tree clean as `run-plan` does for a blocked step, and goes on with independent steps (K13).
+- The script passes an explicit allowed-tools list to `claude -p`; the existing guard hooks stay on. No permission bypass.
+- The README says how to start it. Works on Windows and macOS.
+- Files: `plugins/fa-cycle/skills/run-plan/headless.py`, `plugins/fa-cycle/skills/run-plan/test_headless.py`, `plugins/fa-cycle/skills/run-plan/SKILL.md`, `README.md`
+- Interfaces:
+  - Produces: `python3 plugins/fa-cycle/skills/run-plan/headless.py <plan.md>`; `/fa-cycle:run-plan <plan.md> --one-step`; pause file `<plan-name>.pause.md` next to the plan
+- Accept when:
+  - unit tests run the script against a fake `claude` and pass, covering the 2-session cap (step ends `[!]`, an independent step still runs), pause, resume after an answer, and no step ready
+  - a test checks that the `claude` command has an explicit allowed-tools list and no permission-bypass flag
+  - `SKILL.md` says, for one-step mode, that every point where it would ask the user writes to the pause file and stops, and how a rerun reads the answer
+  - the README shows the command to start the script and how to answer a pause
 - Notes:
   - refiner: UNCLEAR 2026-12-23
   - question: What drives each run: a `claude -p` subprocess from a stdlib Python script, or the Claude Agent SDK (which language)?
@@ -532,3 +545,23 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - question: What proves acceptance: a committed 5-step sample plan with a recorded live run (with one planted C1) plus fake-`claude` unit tests, the live run only, or the tests only?
   - question: Where do the script and its tests go (inside `plugins/fa-cycle/` or repo `scripts/`), and how does a user start it?
   - blocked 2026-12-23: unclear
+  - questions answered by the user 2026-12-23, in the step text above
+  - refiner: split approved 2026-12-24
+  - security: ran
+  - concern: not checked live: whether `/fa-cycle:run-plan` works as a `claude -p` prompt, whether the skill's guard hook turns on in print mode, and whether the Agent/SendMessage/ListAgents/TaskStop names are right for `--allowedTools` (S29 should confirm)
+  - concern: `--timeout` kills only the direct child; on Windows, where `claude` is a `.cmd` shim, its children outlive the timeout (seen in the timeout test), so a hung real session could keep running
+  - concern: verify's reviewer-sqli eval failed once (flags-injection) and then passed 3/3 on rerun; S20 touches no agent or eval
+  - round 1/3: review FIX, untested pause_step and --timeout
+  - done 2026-12-24: 1 round, decisions 11 (asked 4, auto 7)
+
+### [ ] S29. Live headless run on a sample plan
+
+- Value: shows that the loop works with real sessions, not only with a fake `claude`.
+- Commit a 5-step sample plan with one planted C1 decision, run it with the headless script in a throwaway repo (not this one), and commit a record of the run. Fix what the run shows is broken in the script or in one-step mode.
+- Depends on: S20
+- Files: `plugins/fa-cycle/samples/headless/plan.md`, `plugins/fa-cycle/samples/headless/RUN.md`
+- Interfaces:
+  - Consumes: `python3 plugins/fa-cycle/skills/run-plan/headless.py <plan.md>`; pause file `<plan-name>.pause.md` next to the plan
+- Accept when: `RUN.md` records a live run of the committed plan in which all 5 steps end `[x]` with no terminal input, the run pausing once at the C1 and finishing after the answer is written to the pause file and the script is rerun. The record includes the commands used, the pause file with its answer, the final step markers and the step commits.
+- Notes:
+  - refiner: split approved 2026-12-24
