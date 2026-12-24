@@ -112,13 +112,17 @@
   - minor: decision-policy/SKILL.md:66 — the template stacks `## S<n>` and `## Phase <n>` in one code block, which could read as one entry with two headings
   - done 2026-12-24: 0 rounds, 4 decisions (0 asked, 4 auto)
 
-### [ ] S7. README lists every unit test suite
+### [x] S7. README lists every unit test suite
 
 - The README's unit tests line lists only the hooks and run-plan suites. Add write-plan and run-report.
 - Also add the `plugins/fa-cycle/evals/reviewer-sqli` suite (from S2) to the unit-test command in `.claude/skills/verify/SKILL.md`, so the full verify runs it (user's answer in S2).
 - Depends on: none
 - Files: `README.md`, `.claude/skills/verify/SKILL.md`
 - Accept when: every folder with `test_*.py` files under `plugins/fa-cycle` is in the README's unit tests line and in the verify skill's unit-test command, and each listed command runs.
+- Notes:
+  - refiner: READY 2026-12-24
+  - security: skipped
+  - done 2026-12-24: 0 rounds, 3 decisions (0 asked, 3 auto)
 
 ## Phase 3 — Things never checked live
 

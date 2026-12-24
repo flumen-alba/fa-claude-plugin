@@ -335,3 +335,39 @@
 - By: auto
 - Cost if wrong: add one sentence
 - Date: 2026-12-24
+
+## S7 — the README names the command once, then lists the five folders
+
+- Class: C2
+- Rule: rule 3 (not visible: the wording of a message, which still carries every folder)
+- Basis: none
+- Source: assumption
+- Options: one command pattern plus the folder list; five full commands; a code block
+- Choice: one command pattern plus the folder list
+- By: auto
+- Cost if wrong: rewrite four lines of the README
+- Date: 2026-12-24
+
+## S7 — the README keeps `python3`, the verify chain keeps `py.sh`
+
+- Class: C2
+- Rule: rule 2 (code basis)
+- Basis: code: README.md:243-245, .claude/skills/verify/SKILL.md:13
+- Source: assumption
+- Options: `python3` in the README; the `py.sh` form in the README too
+- Choice: `python3` in the README
+- By: auto
+- Cost if wrong: change one word in the README
+- Date: 2026-12-24
+
+## S7 — reviewer-sqli runs after run-report, before `scripts`
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: before `scripts`; at the end of the chain
+- Choice: before `scripts`
+- By: auto
+- Cost if wrong: move one command in the chain
+- Date: 2026-12-24
