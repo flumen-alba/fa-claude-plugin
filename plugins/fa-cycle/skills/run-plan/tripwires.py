@@ -12,10 +12,10 @@ none` and exits 0. The plan file itself is ignored.
 import fnmatch
 import os
 import re
-import subprocess
 import sys
 
 import paths  # same folder
+from shared import git  # same folder
 
 MANIFESTS = {
     "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb",
@@ -30,10 +30,6 @@ SCHEMA_GLOBS = [
     "*migrations/*", "*migration/*", "*migrate/*", "*schema.prisma", "*schema.sql",
     "*.sql", "*schema.graphql", "*.proto", "*alembic/*", "*db/schema.rb",
 ]
-
-
-def git(*args):
-    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
 
 
 def changed_files():

@@ -34,26 +34,12 @@ from brief import depends, sections  # noqa: E402
 from commits import check_range  # noqa: E402
 from phase import markers, phase_states, phases, side_files, skipped  # noqa: E402
 import paths  # noqa: E402
+from shared import BLOCK_COMMIT, PHASE_COMMIT, STEP_COMMIT, git, take, try_git  # noqa: E402
 
 TITLE = re.compile(r"^### \[(.)\] (S\d+)\. (.*)$")
-STEP_COMMIT = re.compile(r" \((S\d+)\)$")
-BLOCK_COMMIT = re.compile(r"^chore\(plan\): block (S\d+)$")
-PHASE_COMMIT = re.compile(r"^docs\(plan\): phase (\d+) review$")
 ENTRY = re.compile(r"^## (.+?)\s*$")
 FIELD = re.compile(r"^- ([A-Za-z][A-Za-z ]*): ?(.*)$")
 NONE = "- none"
-
-
-def git(*args):
-    return subprocess.run(("git",) + args, check=True, capture_output=True,
-                          text=True, encoding="utf-8", errors="replace").stdout
-
-
-def try_git(*args):
-    try:
-        return git(*args)
-    except subprocess.CalledProcessError:
-        return None
 
 
 # ---- plan --------------------------------------------------------------
@@ -364,17 +350,6 @@ def build(plan, since, started):
     out.append(f"REVIEW AND MERGE: git log --oneline {base}..{branch}, then git diff {base}...{branch}; "
                "push and open a PR yourself when happy.")
     return "\n".join(out) + "\n"
-
-
-def take(args, flag):
-    if flag not in args:
-        return None, True
-    i = args.index(flag)
-    if i + 1 >= len(args):
-        return None, False
-    value = args[i + 1]
-    del args[i:i + 2]
-    return value, True
 
 
 def emit(text):

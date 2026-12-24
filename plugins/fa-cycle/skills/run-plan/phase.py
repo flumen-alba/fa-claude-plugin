@@ -28,21 +28,16 @@ phase with no commits.
 """
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
 from brief import STEP, depends, sections  # noqa: E402
+from shared import BLOCK_COMMIT, STEP_COMMIT, git  # noqa: E402
 
 PHASE = re.compile(r"^## Phase (\d+)\b\s*(?:[—–-]+\s*)?(.*)$")
 MARKER = re.compile(r"^### \[(.)\] (S\d+)\.")
 REVIEW_LINE = "- Phase review:"
-
-
-def git(*args):
-    return subprocess.run(("git",) + args, check=True, capture_output=True,
-                          text=True, encoding="utf-8", errors="replace").stdout
 
 
 def phases(lines):
@@ -144,7 +139,7 @@ def commits_for(plan, steps):
                 names.add(rest.split("\t")[-1])
             else:
                 names.update(rest.split("\t"))
-        m = re.search(r" \((S\d+)\)$", subject) or re.match(r"^chore\(plan\): block (S\d+)$", subject)
+        m = STEP_COMMIT.search(subject) or BLOCK_COMMIT.match(subject)
         if m and m.group(1) in wanted:
             out.append((sha, m.group(1)))
         if copied:

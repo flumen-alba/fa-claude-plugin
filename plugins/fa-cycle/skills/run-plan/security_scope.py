@@ -24,11 +24,11 @@ reviewer: a needless security review costs a little, a missed one costs more.
 import fnmatch
 import os
 import re
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
+from shared import git  # noqa: E402
 from tripwires import MANIFESTS, MANIFEST_GLOBS  # noqa: E402
 
 MAX_HITS = 20
@@ -79,11 +79,6 @@ SINK_RULES = [
 ]
 
 DOC_EXT = (".md", ".txt", ".rst", ".adoc")
-
-
-def git(*args):
-    return subprocess.run(["git", *args], capture_output=True, text=True, check=True,
-                          encoding="utf-8", errors="replace").stdout
 
 
 def added_lines(diff_text):
