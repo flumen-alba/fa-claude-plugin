@@ -251,3 +251,39 @@
 - By: auto
 - Cost if wrong: delete one test file
 - Date: 2026-12-24
+
+## S5 — docstrings say other plans' decisions files are checked
+
+- Class: C2
+- Rule: rule 3 (convention)
+- Basis: convention
+- Source: assumption
+- Options: update the docstrings; leave them
+- Choice: update the docstrings
+- By: auto
+- Cost if wrong: edit two docstrings
+- Date: 2026-12-24
+
+## S5 — tripwires.py imports side_files the plain way, with no sys.path insert
+
+- Class: C2
+- Rule: rule 2 (code basis)
+- Basis: code: plugins/fa-cycle/skills/run-plan/tripwires.py:17
+- Source: assumption
+- Options: plain import; add a sys.path.insert
+- Choice: plain import
+- By: auto
+- Cost if wrong: add one line
+- Date: 2026-12-24
+
+## S5 — a decisions file with the plan's name in another folder is checked
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "Use the plan's own decisions file everywhere, through `phase.side_files`"
+- Source: assumption
+- Options: check it; skip any file with the plan's decisions-file name
+- Choice: check it
+- By: auto
+- Cost if wrong: compare by name instead of path
+- Date: 2026-12-24

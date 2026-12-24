@@ -112,6 +112,31 @@ class SecurityScope(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("SECURITY: security-path: billing/invoice.py", out)
 
+    def test_own_decisions_file_is_ignored(self):
+        d = make_repo()
+        write(d, "plan.decisions.md", '# Decisions\n\nAPI_KEY = "sk-live-4f9a8b7c6d5e4f3a2b1c0d9e"\n')
+        self.assertEqual(run(d), (0, "SECURITY: skip\n"))
+
+    def test_other_plans_decisions_file_is_checked(self):
+        d = make_repo(extra="- Security paths: `billing/**`\n")
+        write(d, "other.decisions.md", '# Decisions\n\nAPI_KEY = "sk-live-4f9a8b7c6d5e4f3a2b1c0d9e"\n')
+        write(d, "billing/plan.decisions.md", "# Decisions\n")
+        code, out = run(d)
+        self.assertEqual(code, 1)
+        self.assertIn("SECURITY: secret: other.decisions.md:3", out)
+        self.assertIn("SECURITY: security-path: billing/plan.decisions.md", out)
+
+    def test_decisions_files_in_fix_diff(self):
+        d = make_repo()
+        old = snapshot(d)
+        write(d, "plan.decisions.md", 'KEY = "sk-live-4f9a8b7c6d5e4f3a2b1c0d9e"\n')
+        write(d, "other.decisions.md", 'KEY = "sk-live-4f9a8b7c6d5e4f3a2b1c0d9e"\n')
+        new = snapshot(d)
+        code, out = run(d, old, new)
+        self.assertEqual(code, 1)
+        self.assertIn("SECURITY: secret: other.decisions.md:1", out)
+        self.assertNotIn("plan.decisions.md", out)
+
     def test_fix_diff_between_trees(self):
         d = make_repo()
         write(d, "client.py", 'KEY = "sk-live-4f9a8b7c6d5e4f3a2b1c0d9e"\n')

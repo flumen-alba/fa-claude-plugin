@@ -86,7 +86,7 @@
   - minor: plugins/fa-cycle/skills/run-plan/brief.py:118 — `default_out()` still runs git through its own `subprocess.run`, not the shared helper. — Use `try_git("rev-parse", "--git-path", ...)` from `shared`.
   - done 2026-12-24: 0 rounds, 8 decisions (1 asked, 7 auto)
 
-### [ ] S5. One rule for which file is the decisions file
+### [x] S5. One rule for which file is the decisions file
 
 - `verify.py` and `phase.py` treat only `<plan>.decisions.md` as the decisions file. `tripwires.py` and `security_scope.py` treat any `*.decisions.md` as one. Use the plan's own decisions file everywhere, through `phase.side_files`.
 - Depends on: none
@@ -94,6 +94,10 @@
 - Accept when:
   - a change to another plan's `.decisions.md` is checked by the tripwires and by security scope like any other file
   - the plan's own decisions file is still left out
+- Notes:
+  - refiner: READY 2026-12-24
+  - security: ran
+  - done 2026-12-24: 0 rounds, 3 decisions (0 asked, 3 auto)
 
 ### [ ] S6. Decisions log records the phase and the source
 

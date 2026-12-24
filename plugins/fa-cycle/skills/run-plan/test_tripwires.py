@@ -105,6 +105,13 @@ class TripwireTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(out.strip(), "TRIPWIRES: none")
 
+    def test_other_plans_decisions_file_is_checked(self):
+        self.assert_hit("src/api/other.decisions.md", "costly-path")
+
+    def test_only_own_decisions_file_is_ignored(self):
+        write(self.repo, "plan.decisions.md", "# Decisions\n")
+        self.assert_hit("src/api/plan.decisions.md", "costly-path")
+
     def test_ordinary_change_gives_no_hit(self):
         write(self.repo, "README.md", "changed\n")
         write(self.repo, "src/lib/util.py")
