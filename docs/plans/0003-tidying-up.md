@@ -15,6 +15,8 @@
 
 ## Phase 1 — Runs you can trust
 
+- Phase review: 2026-12-24 20bd6ba774ca..7a2f2f25dbd2 — 0 findings, added none
+
 ### [x] S1. Stop the whole session when the headless timeout is up
 
 - Value: on Windows `claude` is a `.cmd` shim, so `--timeout` stops only the shim and the real session keeps running (plan 0002, S20 concern).
