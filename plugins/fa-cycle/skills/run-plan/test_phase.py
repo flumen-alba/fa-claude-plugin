@@ -167,6 +167,27 @@ class DiffTest(unittest.TestCase):
         for name in ("c.py", "plan.md", "decisions"):
             self.assertNotIn(name, text)
 
+    def test_rename_alone_inside_a_phase_leaves_out_both_names(self):
+        # The plan and its decisions file are renamed in commits of their own,
+        # between the phase's two step commits.
+        git(self.d, "mv", "plan.md", "renamed.md")
+        git(self.d, "commit", "-qm", "docs: rename plan")
+        git(self.d, "mv", "plan.decisions.md", "renamed.decisions.md")
+        git(self.d, "commit", "-qm", "docs: rename decisions")
+        self.commit("d.py", "d = 4\n", "feat(d): Four (S4)",
+                    plan_text=plan(m1="x", m2="x", m3="x", m4="x"), plan_name="renamed")
+        out = os.path.join(self.d, "r2.diff")
+        r = run(self.d, "renamed.md", "diff", "2", "--out", out)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("STEPS: S3 S4", r.stdout)
+        self.assertIn("2 files changed", r.stdout)
+        with open(out, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("+c = 3", text)
+        self.assertIn("+d = 4", text)
+        for name in ("plan.md", "renamed.md", "decisions"):
+            self.assertNotIn(name, text)
+
     def test_default_out_is_in_git_dir(self):
         r = run(self.d, "plan.md", "diff", "2")
         self.assertEqual(r.returncode, 0, r.stdout)
