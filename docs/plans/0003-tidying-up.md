@@ -131,13 +131,17 @@
 
 ## Phase 3 — Things never checked live
 
-### [ ] S8. A resumed step keeps its "paused" note
+### [x] S8. A resumed step keeps its "paused" note
 
 - Value: plan-format says notes are only added to and never rewritten. A resumed step currently replaces its `paused` line with a `resumed` one.
 - In run-plan's one-step mode, keep the `paused <date>: …` line when the step resumes and add a `resumed <date>: <question IDs> answered` line under it.
 - Depends on: none
 - Files: `plugins/fa-cycle/skills/run-plan/SKILL.md`
 - Accept when: the "Rerun with answers" part of one-step mode says to add the `resumed` line and keep the `paused` line.
+- Notes:
+  - refiner: READY 2026-12-24
+  - security: skipped
+  - done 2026-12-24: 0 rounds, 2 decisions (0 asked, 2 auto)
 
 ### [ ] S9. Live headless run where a phase review adds steps
 
