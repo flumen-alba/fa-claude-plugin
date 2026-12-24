@@ -1,6 +1,6 @@
 """Write the run report for an fa-cycle plan run (see the run-report skill).
 
-Usage: python report.py <plan file> [--since <rev>] [--started <time>] [--out <file>]
+Usage: python3 report.py <plan file> [--since <rev>] [--started <time>] [--out <file>]
 
 Run it from the repo root. The report is built only from what a run leaves
 behind, so it works after an unattended run as well as at the end of one:
@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "run-plan"))
 from brief import depends, sections  # noqa: E402
 from commits import check_range  # noqa: E402
 from phase import markers, phases, side_files, skipped  # noqa: E402
+import paths  # noqa: E402
 
 TITLE = re.compile(r"^### \[(.)\] (S\d+)\. (.*)$")
 STEP_COMMIT = re.compile(r" \((S\d+)\)$")
@@ -169,7 +170,7 @@ def new_entries(path, since):
             now = f.read()
     except OSError:
         return []
-    old = try_git("show", f"{since}:./{os.path.relpath(path).replace(os.sep, '/')}") if since else None
+    old = try_git("show", f"{since}:./{paths.rel(path)}") if since else None
     seen = {}
     for _, _, raw in entries(old):
         seen[raw] = seen.get(raw, 0) + 1

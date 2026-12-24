@@ -8,7 +8,7 @@ catches is unguarded: deleting it from the real prompt would go unnoticed.
 The real plugin is never changed. Costs about $0.55 per item (4 cases, 1 run).
 
 Usage, from the repo root:
-    python plugins/fa-cycle/evals/weaken.py [--items 2,3] [--runs 1]
+    python3 plugins/fa-cycle/evals/weaken.py [--items 2,3] [--runs 1]
 """
 
 import argparse

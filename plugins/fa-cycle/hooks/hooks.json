@@ -1,13 +1,14 @@
 {
-  "description": "fa-cycle guards. Each hook acts only on fa-cycle subagents (K11): the Bash guard checks agent_type itself and starts only for git, bash and sh commands; the test gate matches fa-cycle:developer.",
+  "description": "fa-cycle guards. Each hook acts only on fa-cycle subagents (K11): the Bash guard checks agent_type itself and starts only for git, bash, sh and zsh commands; the test gate matches fa-cycle:developer. py.sh picks python3 or python, so the hooks run on macOS, Linux and Windows.",
   "hooks": {
     "PreToolUse": [
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "if": "Bash(git *)", "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/git_guard.py\" --fa-agents", "timeout": 30 },
-          { "type": "command", "if": "Bash(bash *)", "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/git_guard.py\" --fa-agents", "timeout": 30 },
-          { "type": "command", "if": "Bash(sh *)", "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/git_guard.py\" --fa-agents", "timeout": 30 }
+          { "type": "command", "if": "Bash(git *)", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/git_guard.py\" --fa-agents", "timeout": 30 },
+          { "type": "command", "if": "Bash(bash *)", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/git_guard.py\" --fa-agents", "timeout": 30 },
+          { "type": "command", "if": "Bash(sh *)", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/git_guard.py\" --fa-agents", "timeout": 30 },
+          { "type": "command", "if": "Bash(zsh *)", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/git_guard.py\" --fa-agents", "timeout": 30 }
         ]
       }
     ],
@@ -15,7 +16,7 @@
       {
         "matcher": "^fa-cycle:developer$",
         "hooks": [
-          { "type": "command", "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/verify_gate.py\"", "timeout": 900 }
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/py.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/verify_gate.py\"", "timeout": 900 }
         ]
       }
     ]

@@ -13,8 +13,10 @@ A run leaves its whole record behind: step markers and notes in the plan, entrie
 From the repo root:
 
 ```
-python "<this skill's base directory>/report.py" <plan file> [--since <commit>] [--started <time>]
+python3 "<this skill's base directory>/report.py" <plan file> [--since <commit>] [--started <time>]
 ```
+
+If `python3` is not found (a python.org install on Windows has only `python`), run the same command with `python`.
 
 - `--since`: the commit the run started from. run-plan notes it in preflight. Run by hand without it, the report covers everything since the branch left `main` (or `master`).
 - `--started`: the run's start time (ISO or Unix seconds), so the first step gets a time. Every later step is timed from the commit before it.

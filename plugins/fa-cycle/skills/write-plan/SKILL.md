@@ -48,7 +48,7 @@ Write the file.
 
 ## 4. Check by script
 
-Run `python "<this skill's base directory>/plan_check.py" <plan file> --root <repo root>`. Fix every `PLAN:` problem and run it again until it prints `0 problems`.
+Run `python3 "<this skill's base directory>/plan_check.py" <plan file> --root <repo root>`. If `python3` is not found (a python.org install on Windows has only `python`), run the same command with `python`. Fix every `PLAN:` problem and run it again until it prints `0 problems`.
 
 ## 5. Check with the refiner
 

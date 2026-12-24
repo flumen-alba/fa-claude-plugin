@@ -1,6 +1,6 @@
 """Diff tripwires for run-plan (K10, K12).
 
-Usage: python tripwires.py <plan.md>   (run from the repo root)
+Usage: python3 tripwires.py <plan.md>   (run from the repo root)
 
 Lists uncommitted changed files (tracked and untracked) that are costly to
 reverse: dependency manifests and lockfiles, schema or migration files, the
@@ -14,6 +14,8 @@ import os
 import re
 import subprocess
 import sys
+
+import paths  # same folder
 
 MANIFESTS = {
     "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb",
@@ -56,7 +58,7 @@ def main():
     plan = sys.argv[1]
     with open(plan, encoding="utf-8") as f:
         costly = costly_globs(f.read())
-    plan_rel = os.path.relpath(os.path.abspath(plan)).replace("\\", "/")
+    plan_rel = paths.rel(plan)
     hits = []
     for path in changed_files():
         if path == plan_rel or path.endswith(".decisions.md"):

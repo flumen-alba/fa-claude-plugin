@@ -1,7 +1,7 @@
 """Write the brief a developer gets for one plan step, in place of the whole plan.
 
-Usage: python brief.py <plan file> S<n> [--out <file>]
-       python brief.py <plan file> S<n> --context <file | -> [--out <file>]
+Usage: python3 brief.py <plan file> S<n> [--out <file>]
+       python3 brief.py <plan file> S<n> --context <file | -> [--out <file>]
 
 The brief holds the plan's header and intro (everything before the first phase or
 step), the step's own section, and the `Interfaces:` bullets of the steps it

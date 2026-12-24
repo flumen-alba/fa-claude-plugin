@@ -9,7 +9,7 @@ cat > plan.md <<PLAN
 # 0001 — Todo CLI
 
 - Status: In progress
-- Verify: \`python -m unittest -q\`
+- Verify: \`python3 -m unittest -q\`
 
 ## Phase 1 — Core
 

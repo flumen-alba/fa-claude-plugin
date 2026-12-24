@@ -57,5 +57,6 @@ A commit made by hand, outside a step (fixing the plan, a note after a run), use
 
 From the repo root, with `<dir>` the run-plan skill's folder:
 
-- Before a commit: write the message to a file and run `python <dir>/commits.py message <file> --step S<n>` (or `--blocked S<n>` for a blocked step, or no option for an other commit). Exit 0 prints `COMMIT: ok`; exit 1 prints one `COMMIT: <problem>` line each. Then commit with `git commit -F <file>`.
-- After a run: `python <dir>/commits.py range <base>..<head> --plan <plan file>` checks every commit in the range, that no step ID is in two step commits, and that each step commit marks its step `[x]` in the plan. It prints `COMMIT: <sha> <problem>` lines, then `COMMIT: <n> checked, <n> bad`.
+- Before a commit: write the message to a file and run `python3 <dir>/commits.py message <file> --step S<n>` (or `--blocked S<n>` for a blocked step, or no option for an other commit). Exit 0 prints `COMMIT: ok`; exit 1 prints one `COMMIT: <problem>` line each. Then commit with `git commit -F <file>`.
+- If `python3` is not found (a python.org install on Windows has only `python`), run the same command with `python`.
+- After a run: `python3 <dir>/commits.py range <base>..<head> --plan <plan file>` checks every commit in the range, that no step ID is in two step commits, and that each step commit marks its step `[x]` in the plan. It prints `COMMIT: <sha> <problem>` lines, then `COMMIT: <n> checked, <n> bad`.

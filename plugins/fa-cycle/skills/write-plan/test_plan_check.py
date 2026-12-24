@@ -1,4 +1,4 @@
-"""Tests for plan_check.py. Run: python -m unittest discover -s plugins/fa-cycle/skills/write-plan"""
+"""Tests for plan_check.py. Run: python3 -m unittest discover -s plugins/fa-cycle/skills/write-plan"""
 import os
 import subprocess
 import sys
