@@ -290,7 +290,9 @@ def build(plan, since, started):
     for sid in run_steps:
         for n in notes_with(steps[sid], "round "):
             rows.append(f"- {sid} — {n}")
-    out += rows or ["- none: every step passed verify and review the first time"]
+    # With no step finished in the run (a paused one-step session), nothing passed yet.
+    out += rows or (["- none: every step passed verify and review the first time"] if run_steps
+                    else [NONE])
 
     news = new_entries(side_files(plan)[1], since)
     auto = [e for e in news if e[1].get("by", "").lower() == "auto"]

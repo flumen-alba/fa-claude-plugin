@@ -347,3 +347,87 @@
 - By: auto
 - Cost if wrong: a few lines in headless.py
 - Date: 2026-12-24
+
+## S29 — sample is a stdlib word counter; the planted C1 is the stored file format
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec ("one planted C1 decision"); code: plugins/fa-cycle/skills/decision-policy/SKILL.md:16
+- Source: assumption
+- Options: a Costly paths tripwire; a new dependency
+- Choice: JSON or CSV file format, asked through DECISION_NEEDED
+- By: auto
+- Cost if wrong: rewrite the sample plan and rerun it
+- Date: 2026-12-24
+
+## S29 — sample plan has no phase heading
+
+- Class: C2
+- Rule: rule 3
+- Basis: none (inside the sample, avoids a phase-review session)
+- Source: assumption
+- Options: one phase
+- Choice: no phase
+- By: auto
+- Cost if wrong: one heading in the sample plan
+- Date: 2026-12-24
+
+## S29 — sample plan's Verify is `python3 -m unittest discover -q`
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/hooks/test_portability.py:22
+- Source: assumption
+- Options: a py.sh-style picker
+- Choice: python3 -m unittest
+- By: auto
+- Cost if wrong: one line in the sample plan
+- Date: 2026-12-24
+
+## S29 — the sample run's pause answered with B (CSV)
+
+- Class: C2
+- Rule: rule 3
+- Basis: none (the answer only shapes the recorded run)
+- Source: assumption
+- Options: A (JSON, the recommendation)
+- Choice: B (CSV)
+- By: auto
+- Cost if wrong: rerun the sample
+- Date: 2026-12-24
+
+## S29 — run report's Review rounds shows `- none` when no step finished
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/skills/run-report/report.py:44 (NONE, used by every empty section)
+- Source: assumption
+- Options: drop the line; "no step finished" text
+- Choice: `- none`
+- By: auto
+- Cost if wrong: one line in report.py and its test
+- Date: 2026-12-24
+
+## S29 — run-plan sets `Status: Done` with the last step's `[x]`, inside its commit
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption (caught after the fact)
+- Options: set it in 9 and leave it uncommitted; commit it separately in 9
+- Choice: set it in 7, so the last step commit carries it
+- By: user
+- Cost if wrong: one sentence in run-plan SKILL.md
+- Date: 2026-12-24
+
+## S29 — RUN.md uses `$FA` and `$RUN` placeholders for local paths
+
+- Class: C2
+- Rule: rule 3
+- Basis: convention (keeps local paths out of a committed file)
+- Source: assumption
+- Options: literal paths
+- Choice: placeholders
+- By: auto
+- Cost if wrong: edit RUN.md
+- Date: 2026-12-24

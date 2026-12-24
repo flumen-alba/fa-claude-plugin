@@ -1,7 +1,7 @@
 # 0002 — v1 implementation plan: plan-driven develop/review loop
 
 - Date: 2026-12-20
-- Status: In progress
+- Status: Done
 - Source: [0001 — Agentic metaplan](0001-agentic-metaplan.md)
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify/SKILL.md (since S13: plugin validation, unit tests, and the evals since S9)
@@ -554,7 +554,7 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - round 1/3: review FIX, untested pause_step and --timeout
   - done 2026-12-24: 1 round, decisions 11 (asked 4, auto 7)
 
-### [ ] S29. Live headless run on a sample plan
+### [x] S29. Live headless run on a sample plan
 
 - Value: shows that the loop works with real sessions, not only with a fake `claude`.
 - Commit a 5-step sample plan with one planted C1 decision, run it with the headless script in a throwaway repo (not this one), and commit a record of the run. Fix what the run shows is broken in the script or in one-step mode.
@@ -565,3 +565,8 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 - Accept when: `RUN.md` records a live run of the committed plan in which all 5 steps end `[x]` with no terminal input, the run pausing once at the C1 and finishing after the answer is written to the pause file and the script is rerun. The record includes the commands used, the pause file with its answer, the final step markers and the step commits.
 - Notes:
   - refiner: split approved 2026-12-24
+  - security: skipped
+  - minor: plugins/fa-cycle/skills/run-report/test_report.py:190 — the comment says "S1 in progress", but the fixture has S1 [x] and S2 [!]; the test checks that no step commit falls in HEAD..HEAD
+  - done 2026-12-24: 0 rounds, decisions 7 (asked 1, auto 6)
+  - concern: the section 7 `Status: Done` fix in run-plan SKILL.md came after the live run and has not been run live
+  - concern: the step also changes `run-report/report.py` and `run-plan/SKILL.md`, outside its Files list, under "fix what the run shows is broken"
