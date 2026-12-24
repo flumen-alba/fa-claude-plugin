@@ -18,7 +18,8 @@ Rules:
   (SQL, shell, eval, pickle, innerHTML, ...), touch auth checks, weak crypto, or
   turn TLS verification off.
 
-The plan and decisions files are ignored. The rules err towards calling the
+The plan and its own decisions file are ignored; other plans' decisions files
+are checked like any other file. The rules err towards calling the
 reviewer: a needless security review costs a little, a missed one costs more.
 """
 import fnmatch
@@ -28,6 +29,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
+from phase import side_files  # noqa: E402
 from shared import git  # noqa: E402
 from tripwires import MANIFESTS, MANIFEST_GLOBS  # noqa: E402
 
@@ -129,10 +131,10 @@ def glob_match(path, pattern):
 def scan(plan_path, old=None, new=None):
     with open(plan_path, encoding="utf-8") as f:
         extra = security_globs(f.read())
-    plan_rel = paths.rel(plan_path)
+    own = {paths.rel(p) for p in side_files(plan_path)}
 
     def ignored(path):
-        return path == plan_rel or path.endswith(".decisions.md")
+        return path in own
 
     files, lines = collect(old, new)
     hits = []

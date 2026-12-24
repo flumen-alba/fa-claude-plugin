@@ -7,7 +7,8 @@ reverse: dependency manifests and lockfiles, schema or migration files, the
 project's verify commands (`.claude/skills/verify/`, which decide whether a
 step passes), and files matching the plan's `Costly paths:` globs. Prints one `TRIPWIRE: <rule>:
 <path>` line per hit and exits 1 if there are any, else prints `TRIPWIRES:
-none` and exits 0. The plan file itself is ignored.
+none` and exits 0. The plan file and its own decisions file are ignored;
+other plans' decisions files are checked like any other file.
 """
 import fnmatch
 import os
@@ -15,6 +16,7 @@ import re
 import sys
 
 import paths  # same folder
+from phase import side_files  # same folder
 from shared import git  # same folder
 
 MANIFESTS = {
@@ -54,10 +56,10 @@ def main():
     plan = sys.argv[1]
     with open(plan, encoding="utf-8") as f:
         costly = costly_globs(f.read())
-    plan_rel = paths.rel(plan)
+    own = {paths.rel(p) for p in side_files(plan)}
     hits = []
     for path in changed_files():
-        if path == plan_rel or path.endswith(".decisions.md"):
+        if path in own:
             continue
         name = path.rsplit("/", 1)[-1]
         if path.startswith(".claude/skills/verify/"):
