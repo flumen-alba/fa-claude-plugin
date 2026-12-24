@@ -10,7 +10,7 @@ fa-cycle's `run-plan` reads the lines below with a script (see
 order from the repo root; each must exit 0.
 
 - Test: `claude plugin validate .`
-- Test: `sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/hooks && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/run-plan && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/write-plan && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/run-report && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s scripts`
+- Test: `sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/hooks && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/run-plan && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/write-plan && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/run-report && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/evals/reviewer-sqli && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s scripts`
 - Test: `sh plugins/fa-cycle/hooks/py.sh scripts/check_versions.py`
 - Test: `claude plugin eval plugins/fa-cycle --ablation none --runs 1 --trust-plugin --no-publish --scaffold --allow-tools Write Edit -j 5`
 
