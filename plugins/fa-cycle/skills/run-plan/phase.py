@@ -13,8 +13,8 @@ directly or not, on a `[!]` step. A phase is reviewed when a line starting with
 
 diff finds the phase's commits among those that touch the plan file, by their
 subjects (`... (S<n>)` step commits and `chore(plan): block S<n>` commits for
-the phase's steps), so another plan's S<n> commits are never picked up. It
-diffs the parent
+the phase's steps), so another plan's S<n> commits are never picked up. The
+log follows renames of the plan file. It diffs the parent
 of the oldest one against the newest one, leaving out the plan and its
 decisions file. It writes the diff to `<git dir>/fa-cycle/phase-<n>.diff` (or
 --out) and prints:
@@ -109,20 +109,38 @@ def phase_steps(text, num):
 
 
 def commits_for(plan, steps):
-    """[(sha, step)] newest first, for step and block commits of these steps.
+    """([(sha, step)] newest first, {names}) for step and block commits of these steps.
 
     Only commits that touch the plan file count: every step and block commit
-    changes it, and another plan's commits with the same S<n> do not.
+    changes it, and another plan's commits with the same S<n> do not. The log
+    follows renames, so commits made under an earlier name of the plan count
+    too; names holds every name the plan had, relative to the repo top. git's
+    --follow also takes a plan made by copying another as the same file
+    (status C): the walk stops there, so the other plan's commits never count.
     """
     wanted = set(steps)
-    out = []
-    path = paths.rel(plan)
-    for row in git("log", "--no-merges", "--format=%H %s", "--", path).splitlines():
-        sha, _, subject = row.partition(" ")
+    out, names = [], set()
+    log = git("log", "--follow", "--no-merges", "--name-status", "--format=%x00%H %s",
+              "--", paths.rel(plan))
+    for entry in log.split("\0")[1:]:
+        head, _, files = entry.partition("\n")
+        sha, _, subject = head.partition(" ")
+        copied = False
+        for row in files.splitlines():
+            status, _, rest = row.partition("\t")
+            if not status:
+                continue
+            if status.startswith("C"):
+                copied = True
+                names.add(rest.split("\t")[-1])
+            else:
+                names.update(rest.split("\t"))
         m = re.search(r" \((S\d+)\)$", subject) or re.match(r"^chore\(plan\): block (S\d+)$", subject)
         if m and m.group(1) in wanted:
             out.append((sha, m.group(1)))
-    return out
+        if copied:
+            break
+    return out, names
 
 
 def side_files(plan):
@@ -135,7 +153,7 @@ def diff(plan, num, out=None):
         steps = phase_steps(f.read(), num)
     if steps is None:
         return 2, [f"ERROR: no phase {num} in {plan}"]
-    found = commits_for(plan, steps)
+    found, names = commits_for(plan, steps)
     if not found:
         return 2, [f"ERROR: no commits for phase {num} ({' '.join(steps) or 'no steps'})"]
     head, oldest = found[0][0], found[-1][0]
@@ -143,7 +161,10 @@ def diff(plan, num, out=None):
     base = parents[1] if len(parents) > 1 else git("hash-object", "-t", "tree", os.devnull).strip()
     # Excludes are relative to the current directory, as the plan path is;
     # paths.rel resolves symlinks and Windows short names first.
+    # Earlier names of the plan (from the log, relative to the repo top) are
+    # left out as well, with their decisions files.
     spec = ["--", ":(top)"] + [":(exclude)" + paths.rel(p) for p in side_files(plan)]
+    spec += [":(top,exclude)" + p for n in sorted(names) for p in side_files(n)]
     text = git("diff", base, head, *spec)
     stat = git("diff", "--shortstat", base, head, *spec).strip() or "no changes"
     if out is None:
