@@ -71,3 +71,63 @@
 - By: auto
 - Cost if wrong: edit the test
 - Date: 2026-12-24
+
+## S2 — fix the reviewer prompt, not the grader pattern
+
+- Class: C3
+- Rule: rule 4 (visible: every reviewer security finding now starts with the hole's name; the spec allows either fix)
+- Basis: spec: "Fix whichever is at fault, the grader's pattern or the reviewer's prompt, without making the check accept a review that doesn't name the injection."
+- Source: assumption
+- Options: keep the reviewer.md rule; undo it and widen the grader pattern
+- Choice: keep the reviewer.md rule
+- By: user
+- Cost if wrong: revert a few lines of reviewer.md
+- Date: 2026-12-24
+
+## S2 — the new rule sits in reviewer.md, not the review-rubric skill
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "`plugins/fa-cycle/agents/reviewer.md` if the prompt is at fault"
+- Source: assumption
+- Options: reviewer.md Output section; review-rubric Finding format
+- Choice: reviewer.md
+- By: auto
+- Cost if wrong: move one paragraph
+- Date: 2026-12-24
+
+## S2 — grader unit test lives in the case folder
+
+- Class: C2
+- Rule: rule 3 (test layout)
+- Basis: spec: "Files: `plugins/fa-cycle/evals/reviewer-sqli/`"
+- Source: assumption
+- Options: evals/reviewer-sqli/test_flags_injection.py; scripts/
+- Choice: the case folder
+- By: auto
+- Cost if wrong: move one file
+- Date: 2026-12-24
+
+## S2 — the test reads the grader's pattern with json.loads
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: json.loads of the quoted YAML value; a YAML parser dependency; hardcode the pattern
+- Choice: json.loads
+- By: auto
+- Cost if wrong: edit the test's loader
+- Date: 2026-12-24
+
+## S2 — run the new grader test in the full verify, via S7
+
+- Class: C3
+- Rule: rule 4 (changes what the verify runs; outside S2's files)
+- Basis: none
+- Source: concern
+- Options: widen S7 to add the suite to .claude/skills/verify/SKILL.md; leave the test out of verify
+- Choice: widen S7
+- By: user
+- Cost if wrong: drop one bullet from S7
+- Date: 2026-12-24

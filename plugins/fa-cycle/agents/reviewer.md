@@ -29,4 +29,6 @@ FINDINGS:
 VERDICT: PASS | FIX
 ```
 
+In a security finding, start the problem with the name of the hole (`SQL injection`, `path traversal`, `hardcoded secret`, `missing authorization check`), then say how it is reached. The mechanism alone ("built by string concatenation") does not count as naming it.
+
 Write `- none` when there are no findings. The verdict is `FIX` if there is at least one Critical or Important finding, and `PASS` otherwise.

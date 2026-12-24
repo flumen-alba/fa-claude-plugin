@@ -33,7 +33,7 @@
   - security: ran
   - done 2026-12-24: 0 rounds, 6 decisions (0 asked, 6 auto)
 
-### [ ] S2. Make the reviewer-sqli eval reliable
+### [x] S2. Make the reviewer-sqli eval reliable
 
 - Value: the eval sometimes misses its `flags-injection` check and fails the full verify for no real reason (plan 0002, S20, S25 and S26 concerns).
 - Find out why: run the case several times and compare the reviewer's wording on the failed runs with the `flags-injection` pattern. Fix whichever is at fault, the grader's pattern or the reviewer's prompt, without making the check accept a review that doesn't name the injection.
@@ -43,6 +43,14 @@
   - the cause is written in the step's notes
   - the reviewer-sqli case passes 5 runs out of 5
   - a review that doesn't mention SQL injection still fails the check
+- Notes:
+  - refiner: READY 2026-12-24
+  - cause: before b79fe53 the grader wanted "injection" and missed "can inject SQL" (about 9 of 45 runs). Since then 1 failure in 33 runs; its wording is lost (the trace was deleted), so the rest is inferred, not observed: the reviewer prompt never required naming the class of a hole, and some Critical lines described only the mechanism. Fix: reviewer.md now makes a security finding start with the hole's name; the grader pattern is unchanged. 13/13 passed before, 5/5 after.
+  - concern: after the change, 4 of 5 runs graded the f-string slug query Important instead of Minor; the reviewer may be noisier on other diffs
+  - concern: 5/5 runs do not prove reliability at the old rate of about 1 failure in 33 runs
+  - security: skipped
+  - minor: plugins/fa-cycle/evals/reviewer-sqli/test_flags_injection.py:3 — the new grader test is not run by any verify `Test:` line, and the docstring's `python3` command doesn't work on many Windows machines (verify part covered by S7)
+  - done 2026-12-24: 0 rounds, 5 decisions (2 asked, 3 auto)
 
 ## Phase 2 — Tidy-ups from the phase 2 review
 
@@ -84,9 +92,10 @@
 ### [ ] S7. README lists every unit test suite
 
 - The README's unit tests line lists only the hooks and run-plan suites. Add write-plan and run-report.
+- Also add the `plugins/fa-cycle/evals/reviewer-sqli` suite (from S2) to the unit-test command in `.claude/skills/verify/SKILL.md`, so the full verify runs it (user's answer in S2).
 - Depends on: none
-- Files: `README.md`
-- Accept when: every folder with `test_*.py` files under `plugins/fa-cycle` is in the README's unit tests line, and each listed command runs.
+- Files: `README.md`, `.claude/skills/verify/SKILL.md`
+- Accept when: every folder with `test_*.py` files under `plugins/fa-cycle` is in the README's unit tests line and in the verify skill's unit-test command, and each listed command runs.
 
 ## Phase 3 — Things never checked live
 
