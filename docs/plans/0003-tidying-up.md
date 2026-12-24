@@ -56,7 +56,7 @@
 
 ## Phase 2 — Tidy-ups from the phase 2 review
 
-### [ ] S3. Run report uses phase.py for the pending phase review
+### [x] S3. Run report uses phase.py for the pending phase review
 
 - `run-report/report.py` has its own copy of the "which phase is due for review" logic in `pending_review`. Use `phase.phase_states` instead, as `headless.py` does.
 - In the report's "what comes next", put a `[~]` step ahead of a pending phase review, which is the order run-plan works in.
@@ -65,6 +65,11 @@
 - Accept when:
   - `pending_review` is gone and the report gets the phase from `phase_states`
   - a test with a `[~]` step and a finished, unreviewed phase shows the `[~]` step first
+- Notes:
+  - refiner: READY 2026-12-24
+  - security: skipped
+  - minor: plugins/fa-cycle/skills/run-report/report.py:360 — the `(" (in progress)" if marks[nxt] == "~" else "")` suffix in the `elif nxt` branch can no longer run, because the new first branch already handles every `[~]` step — drop the conditional and print `NEXT: {nxt} {title}` there
+  - done 2026-12-24: 0 rounds, 2 decisions (0 asked, 2 auto)
 
 ### [ ] S4. One shared module for the commit patterns and git helpers
 

@@ -222,6 +222,15 @@ class ReportTest(unittest.TestCase):
         self.assertIn("NEXT: phase 1 review", text)  # S1 done, S2 blocked, S3 skipped: finished
         self.assertIn(f"git log --oneline {self.start[:7]}..feat/sample", text)
 
+    def test_in_progress_step_before_pending_review(self):
+        # Phase 1 is finished and unreviewed, but S4 in Phase 2 is [~]: run-plan resumes S4 first.
+        self.write("plan.md", plan(m1="x", n1=S1_NOTES, m2="!", n2=S2_NOTES)
+                   .replace("### [ ] S4", "### [~] S4"))
+        self.commit("chore(plan): start S4")
+        text = self.report()
+        self.assertIn("NEXT: S4 Docs (in progress)", text)
+        self.assertNotIn("NEXT: phase 1 review", text)
+
     def test_phase_review_and_next(self):
         review = "- Phase review: 2026-12-22 a..b — 1 findings, added none\n  - dup loader — minor\n\n"
         self.write("plan.md", plan(m1="x", n1=S1_NOTES, m2="!", n2=S2_NOTES, review=review))

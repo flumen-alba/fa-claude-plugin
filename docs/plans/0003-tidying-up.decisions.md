@@ -131,3 +131,27 @@
 - By: user
 - Cost if wrong: drop one bullet from S7
 - Date: 2026-12-24
+
+## S3 — Next block keeps next_ready and checks for a [~] step first
+
+- Class: C2
+- Rule: rule 2 (code basis)
+- Basis: code: plugins/fa-cycle/skills/run-plan/headless.py:91-108 (same order)
+- Source: assumption
+- Options: keep next_ready with a [~] check; call headless.next_target; split next_ready in two
+- Choice: keep next_ready with a [~] check
+- By: auto
+- Cost if wrong: swap a few lines for a call to next_target
+- Date: 2026-12-24
+
+## S3 — new test commits "chore(plan): start S4"
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: code: plugins/fa-cycle/skills/run-report/test_report.py:234-241
+- Source: assumption
+- Options: commit the marker change; no extra commit
+- Choice: commit the marker change
+- By: auto
+- Cost if wrong: edit one test line
+- Date: 2026-12-24
