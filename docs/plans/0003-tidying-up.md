@@ -1,0 +1,103 @@
+# 0003 — Tidying up after plan 0002
+
+- Date: 2026-12-24
+- Status: Not started
+- Source: [0002 — v1 implementation plan](0002-v1-implementation-plan.md) (leftover concerns and Minor findings)
+- Plugin: `fa-cycle` (`plugins/fa-cycle/`)
+- Verify: from .claude/skills/verify/SKILL.md
+- Branch: `fix/tidying-up`
+
+## How to read this plan
+
+- These are the small things left open when plan 0002 finished: two that affect whether runs can be trusted, five tidy-ups from the phase 2 review, and two things never checked live.
+- Every change must keep working on both Windows and macOS.
+- The plugin version in `plugins/fa-cycle/.claude-plugin/plugin.json` is bumped once for the branch, with the first step's commit.
+
+## Phase 1 — Runs you can trust
+
+### [ ] S1. Stop the whole session when the headless timeout is up
+
+- Value: on Windows `claude` is a `.cmd` shim, so `--timeout` stops only the shim and the real session keeps running (plan 0002, S20 concern).
+- In `run_session`, start the session in its own process group (`start_new_session=True` on macOS/Linux, `CREATE_NEW_PROCESS_GROUP` on Windows). On timeout, stop the whole group: `os.killpg` on macOS/Linux, `taskkill /T /F /PID <pid>` on Windows. Then wait for it to exit.
+- Depends on: none
+- Files: `plugins/fa-cycle/skills/run-plan/headless.py`, `plugins/fa-cycle/skills/run-plan/test_headless.py`, `plugins/fa-cycle/.claude-plugin/plugin.json`
+- Accept when:
+  - a test whose fake `claude` starts a child process that sleeps finds no child still running after the timeout, on the OS it runs on
+  - the timeout still counts as one failed session for the step, as before
+  - the existing headless tests still pass
+
+### [ ] S2. Make the reviewer-sqli eval reliable
+
+- Value: the eval sometimes misses its `flags-injection` check and fails the full verify for no real reason (plan 0002, S20, S25 and S26 concerns).
+- Find out why: run the case several times and compare the reviewer's wording on the failed runs with the `flags-injection` pattern. Fix whichever is at fault, the grader's pattern or the reviewer's prompt, without making the check accept a review that doesn't name the injection.
+- Depends on: none
+- Files: `plugins/fa-cycle/evals/reviewer-sqli/`, and `plugins/fa-cycle/agents/reviewer.md` if the prompt is at fault
+- Accept when:
+  - the cause is written in the step's notes
+  - the reviewer-sqli case passes 5 runs out of 5
+  - a review that doesn't mention SQL injection still fails the check
+
+## Phase 2 — Tidy-ups from the phase 2 review
+
+### [ ] S3. Run report uses phase.py for the pending phase review
+
+- `run-report/report.py` has its own copy of the "which phase is due for review" logic in `pending_review`. Use `phase.phase_states` instead, as `headless.py` does.
+- In the report's "what comes next", put a `[~]` step ahead of a pending phase review, which is the order run-plan works in.
+- Depends on: none
+- Files: `plugins/fa-cycle/skills/run-report/report.py`, `plugins/fa-cycle/skills/run-report/test_report.py`
+- Accept when:
+  - `pending_review` is gone and the report gets the phase from `phase_states`
+  - a test with a `[~]` step and a finished, unreviewed phase shows the `[~]` step first
+
+### [ ] S4. One shared module for the commit patterns and git helpers
+
+- The commit-subject patterns, `take()` and `git()` are copied in `commits.py`, `phase.py`, `brief.py`, `headless.py` and `report.py`. Move them to one module in `run-plan` and import them from it.
+- Depends on: none
+- Files: `plugins/fa-cycle/skills/run-plan/*.py`, `plugins/fa-cycle/skills/run-report/report.py`
+- Accept when:
+  - each pattern and helper is defined in one place only (a grep finds one definition)
+  - every unit suite passes unchanged
+
+### [ ] S5. One rule for which file is the decisions file
+
+- `verify.py` and `phase.py` treat only `<plan>.decisions.md` as the decisions file. `tripwires.py` and `security_scope.py` treat any `*.decisions.md` as one. Use the plan's own decisions file everywhere, through `phase.side_files`.
+- Depends on: none
+- Files: `plugins/fa-cycle/skills/run-plan/tripwires.py`, `plugins/fa-cycle/skills/run-plan/security_scope.py`, their tests
+- Accept when:
+  - a change to another plan's `.decisions.md` is checked by the tripwires and by security scope like any other file
+  - the plan's own decisions file is still left out
+
+### [ ] S6. Decisions log records the phase and the source
+
+- The decisions log format in `decision-policy/SKILL.md` has no `Phase <n>` heading. It also has no `Source:` value for a refiner split or for approving phase-review steps. Add both, and make run-plan write them.
+- Depends on: none
+- Files: `plugins/fa-cycle/skills/decision-policy/SKILL.md`, `plugins/fa-cycle/skills/run-plan/SKILL.md`
+- Accept when: the format shows a phase heading and lists `refiner split` and `phase review` as `Source:` values, and run-plan's split and phase-review sections say to log with them.
+
+### [ ] S7. README lists every unit test suite
+
+- The README's unit tests line lists only the hooks and run-plan suites. Add write-plan and run-report.
+- Depends on: none
+- Files: `README.md`
+- Accept when: every folder with `test_*.py` files under `plugins/fa-cycle` is in the README's unit tests line, and each listed command runs.
+
+## Phase 3 — Things never checked live
+
+### [ ] S8. A resumed step keeps its "paused" note
+
+- Value: plan-format says notes are only added to and never rewritten. A resumed step currently replaces its `paused` line with a `resumed` one.
+- In run-plan's one-step mode, keep the `paused <date>: …` line when the step resumes and add a `resumed <date>: <question IDs> answered` line under it.
+- Depends on: none
+- Files: `plugins/fa-cycle/skills/run-plan/SKILL.md`
+- Accept when: the "Rerun with answers" part of one-step mode says to add the `resumed` line and keep the `paused` line.
+
+### [ ] S9. Live headless run where a phase review adds steps
+
+- Value: a phase review that proposes steps, so a headless run pauses to ask, has been unit-tested but never run for real.
+- Add a sample plan with a planted cross-step flaw (for example the same helper written twice in two steps), run it with `headless.py` in a scratch repo, answer the pause, and let the added step run.
+- Depends on: S8
+- Files: `plugins/fa-cycle/samples/headless-review/plan.md`, `plugins/fa-cycle/samples/headless-review/RUN.md`
+- Accept when:
+  - the first run stops with exit 3 and a pause file with a `phase-review` question
+  - after the answer, the approved step is added at the end of the phase and gets built, and the run ends with exit 0
+  - `RUN.md` records the sessions, the commits and the exit codes
