@@ -260,7 +260,12 @@ def build(plan, since, started):
         elif p:
             reviews.append(p.group(1))
         prev = c["time"]
-    run_steps = [sid for sid, _, _ in done] + [sid for sid, _, _ in blocked]
+    # A step blocked and then finished in the same run counts as done only, and
+    # a step with several commits in the run is listed once.
+    finished = {sid for sid, _, _ in done}
+    blocked = [e for i, e in enumerate(blocked)
+               if e[0] not in finished and e[0] not in {b[0] for b in blocked[:i]}]
+    run_steps = list(dict.fromkeys([sid for sid, _, _ in done] + [sid for sid, _, _ in blocked]))
     left = [s for s in steps if marks[s] in " ~" and s not in skip]
 
     out = [f"# Run report — {title}", ""]
