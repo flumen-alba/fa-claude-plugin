@@ -7,10 +7,12 @@ says (mark steps, commit, leave partial work, write or remove the pause file).
 import json
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -53,6 +55,14 @@ pause = plan[:-3] + ".pause.md"
 seen = open(pause, encoding="utf-8").read() if os.path.exists(pause) else None
 with open(log, "a", encoding="utf-8") as f:
     f.write(json.dumps({"argv": sys.argv[1:], "pause": seen}) + "\n")
+if act.get("child"):
+    # A child that outlives this process unless its whole tree is stopped;
+    # it gets no pipes, so it can't keep the test's capture_output open.
+    null = subprocess.DEVNULL
+    kid = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"],
+                           stdin=null, stdout=null, stderr=null)
+    with open(act["child"], "w") as f:
+        f.write(str(kid.pid))
 if act.get("sleep"):
     import time
     time.sleep(act["sleep"])
@@ -97,6 +107,35 @@ GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
 
 def plan(m1=" ", m2=" ", m3=" "):
     return PLAN.format(m1=m1, m2=m2, m3=m3)
+
+
+def alive(pid):
+    """Whether process `pid` still runs. os.kill(pid, 0) would stop it on Windows."""
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"],
+                             capture_output=True, text=True, errors="replace").stdout
+        return f'"{pid}"' in out
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def kill_pidfile(pidfile):
+    """Test cleanup: stop the fake's child if a failed test left it running."""
+    if not os.path.exists(pidfile):
+        return
+    with open(pidfile) as f:
+        pid = int(f.read())
+    if not alive(pid):
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)
+    else:
+        os.kill(pid, signal.SIGKILL)
 
 
 class PauseStateTest(unittest.TestCase):
@@ -348,6 +387,26 @@ class HeadlessRunTest(unittest.TestCase):
         self.assertEqual(p.stdout.count("NO PROGRESS: S1 (timed out)"), 2, p.stdout)
         self.assertIn("BLOCKED: S1 after 2 sessions", p.stdout)
         self.assertIn("### [!] S1. One", self.read_plan())
+
+    def test_timeout_stops_the_session_children(self):
+        self.start(plan())
+        pidfile = os.path.join(self.d, "child.pid")
+        self.addCleanup(kill_pidfile, pidfile)
+        p = self.run_script([
+            {"child": pidfile, "sleep": 30},
+            {"mark": {"S1": "x", "S2": "x", "S3": "x"}, "commit": "feat: all (S2)"},
+            {"review": True, "commit": "docs(plan): phase 1 review"},
+        ], "--timeout", "2")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(p.stdout.count("NO PROGRESS: S1 (timed out)"), 1, p.stdout)
+        self.assertIn("SESSION: S1 (session 2/2)", p.stdout)
+        self.assertIn("FINISHED: S1", p.stdout)
+        with open(pidfile) as f:
+            pid = int(f.read())
+        deadline = time.monotonic() + 5
+        while alive(pid) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        self.assertFalse(alive(pid), f"child {pid} still runs after the timeout")
 
     def test_bad_timeout_is_usage_error(self):
         self.start(plan())

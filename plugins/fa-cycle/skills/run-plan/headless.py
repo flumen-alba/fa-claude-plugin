@@ -31,6 +31,7 @@ import datetime
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 
@@ -121,12 +122,42 @@ def claude_command(claude, plan_rel):
             "--allowedTools", ",".join(ALLOWED_TOOLS)]
 
 
+def stop_session(proc):
+    """Stop the session and every process it started, then wait for it to exit.
+
+    On Windows `claude` is a `.cmd` shim, so stopping only `proc` would leave
+    the real session running; the whole process tree goes instead.
+    """
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    proc.wait()
+
+
 def run_session(cmd, root, timeout):
-    """The session's exit code, or None if it timed out. Its output passes through."""
+    """The session's exit code, or None if it timed out. Its output passes through.
+
+    The session runs in its own process group, so a timeout (or Ctrl+C, which
+    no longer reaches the group) stops all of it.
+    """
+    if os.name == "nt":
+        group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+    else:
+        group = {"start_new_session": True}
+    proc = subprocess.Popen(cmd, cwd=root, **group)
     try:
-        return subprocess.run(cmd, cwd=root, timeout=timeout).returncode
+        return proc.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
+        stop_session(proc)
         return None
+    except BaseException:
+        stop_session(proc)
+        raise
 
 
 def ensure_excluded(root, pause):

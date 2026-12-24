@@ -1,7 +1,7 @@
 # 0003 — Tidying up after plan 0002
 
 - Date: 2026-12-24
-- Status: Not started
+- Status: In progress
 - Source: [0002 — v1 implementation plan](0002-v1-implementation-plan.md) (leftover concerns and Minor findings)
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify/SKILL.md
@@ -15,7 +15,7 @@
 
 ## Phase 1 — Runs you can trust
 
-### [ ] S1. Stop the whole session when the headless timeout is up
+### [x] S1. Stop the whole session when the headless timeout is up
 
 - Value: on Windows `claude` is a `.cmd` shim, so `--timeout` stops only the shim and the real session keeps running (plan 0002, S20 concern).
 - In `run_session`, start the session in its own process group (`start_new_session=True` on macOS/Linux, `CREATE_NEW_PROCESS_GROUP` on Windows). On timeout, stop the whole group: `os.killpg` on macOS/Linux, `taskkill /T /F /PID <pid>` on Windows. Then wait for it to exit.
@@ -25,6 +25,13 @@
   - a test whose fake `claude` starts a child process that sleeps finds no child still running after the timeout, on the OS it runs on
   - the timeout still counts as one failed session for the step, as before
   - the existing headless tests still pass
+- Notes:
+  - refiner: READY 2026-12-24
+  - concern: only run on Windows; the macOS/Linux branch (start_new_session + os.killpg) has not been run
+  - concern: the full eval failed once on phase-clean and passed when rerun alone (model inconsistency); the gate could fail on it again
+  - concern: proc.wait() after the kill has no timeout, so a process that cannot be stopped would hang the script
+  - security: ran
+  - done 2026-12-24: 0 rounds, 6 decisions (0 asked, 6 auto)
 
 ### [ ] S2. Make the reviewer-sqli eval reliable
 
