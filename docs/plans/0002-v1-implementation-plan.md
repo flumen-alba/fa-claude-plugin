@@ -514,6 +514,12 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 
 ## Phase 3 — Headless (later, optional)
 
+- Phase review: 2026-12-24 c279fea3c333..b075675cbeb5 — 4 findings, added none
+  - S29's sample plan has no phase heading, so the live run never covered a phase-review session or showed whether the guard hook fires under `claude -p` (samples/headless/plan.md:1) — minor
+  - section 7 sets `Status: Done` before the last phase's review; if that review adds steps, `Done` sits above new `[ ]` steps until 2.2 resets it (run-plan/SKILL.md:136) — minor
+  - headless.py `next_target` rebuilds phase.py's "finished, not reviewed" check, and `decisions_path`/`pause_path`/`rel_to` rebuild `side_files` and `paths.rel` (headless.py:493) — minor
+  - headless.py `block_step` commits `chore(plan): block S<n>` without the `commits.py message --blocked` check run-plan uses (headless.py:591) — minor
+
 ### [x] S20. Outer loop with `claude -p`
 
 - Value: reliable long runs that nobody watches.
