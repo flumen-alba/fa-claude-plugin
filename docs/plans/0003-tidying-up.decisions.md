@@ -155,3 +155,99 @@
 - By: auto
 - Cost if wrong: edit one test line
 - Date: 2026-12-24
+
+## S4 — shared module is named shared.py
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: name it shared.py; gitutil.py; common.py; git_helpers.py
+- Choice: shared.py
+- By: auto
+- Cost if wrong: rename one file and its imports
+- Date: 2026-12-24
+
+## S4 — also remove the git() copies in tripwires.py, security_scope.py and verify.py
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "each pattern and helper is defined in one place only (a grep finds one definition)"
+- Source: assumption
+- Options: remove them; leave them
+- Choice: remove them
+- By: auto
+- Cost if wrong: restore three small helpers
+- Date: 2026-12-24
+
+## S4 — one git() signature: git(*args, cwd=None, check=True)
+
+- Class: C2
+- Rule: rule 2 (code basis)
+- Basis: code: plugins/fa-cycle/skills/run-plan/headless.py:58
+- Source: assumption
+- Options: cwd keyword; keep root as the first argument; per-module wrappers
+- Choice: cwd keyword
+- By: auto
+- Cost if wrong: change the call sites again
+- Date: 2026-12-24
+
+## S4 — tripwires.py now reads git output as UTF-8
+
+- Class: C3
+- Rule: rule 4 (visible: TRIPWIRE lines with non-ASCII paths on Windows)
+- Basis: code: plugins/fa-cycle/skills/run-plan/commits.py:120
+- Source: assumption
+- Options: keep UTF-8; add an encoding option to keep the old behaviour
+- Choice: keep UTF-8
+- By: user
+- Cost if wrong: add one encoding argument
+- Date: 2026-12-24
+
+## S4 — shared pattern names STEP_COMMIT, BLOCK_COMMIT, PHASE_COMMIT
+
+- Class: C2
+- Rule: rule 2 (code basis)
+- Basis: code: plugins/fa-cycle/skills/run-report/report.py:39
+- Source: assumption
+- Options: report.py's names; commits.py's names
+- Choice: report.py's names
+- By: auto
+- Cost if wrong: rename three constants
+- Date: 2026-12-24
+
+## S4 — try_git moves to shared.py with a cwd keyword
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: move it; keep it in report.py
+- Choice: move it
+- By: auto
+- Cost if wrong: move one function back
+- Date: 2026-12-24
+
+## S4 — brief.default_out keeps calling subprocess directly
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: leave it; switch it to try_git
+- Choice: leave it
+- By: auto
+- Cost if wrong: swap one call
+- Date: 2026-12-24
+
+## S4 — add test_shared.py for the shared module
+
+- Class: C2
+- Rule: rule 3 (convention)
+- Basis: convention
+- Source: assumption
+- Options: add tests; no new tests
+- Choice: add tests
+- By: auto
+- Cost if wrong: delete one test file
+- Date: 2026-12-24

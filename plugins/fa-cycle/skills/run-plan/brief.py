@@ -21,6 +21,8 @@ import re
 import subprocess
 import sys
 
+from shared import take  # same folder
+
 STEP = re.compile(r"^### \[.\] (S\d+)\.")
 PHASE = re.compile(r"^## Phase\b")
 SECTION_END = re.compile(r"^#{1,3} ")
@@ -103,18 +105,6 @@ def fill(brief, context):
         ctx = NO_CONTEXT
     i = lines.index(PENDING)
     return "\n".join(lines[:i] + ctx.splitlines() + lines[i + 1:]) + "\n"
-
-
-def take(args, flag):
-    """Remove `flag value` from args; return (value, ok)."""
-    if flag not in args:
-        return None, True
-    i = args.index(flag)
-    if i + 1 >= len(args):
-        return None, False
-    value = args[i + 1]
-    del args[i:i + 2]
-    return value, True
 
 
 def write(path, text):

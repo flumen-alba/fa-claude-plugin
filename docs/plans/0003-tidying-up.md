@@ -71,7 +71,7 @@
   - minor: plugins/fa-cycle/skills/run-report/report.py:360 — the `(" (in progress)" if marks[nxt] == "~" else "")` suffix in the `elif nxt` branch can no longer run, because the new first branch already handles every `[~]` step — drop the conditional and print `NEXT: {nxt} {title}` there
   - done 2026-12-24: 0 rounds, 2 decisions (0 asked, 2 auto)
 
-### [ ] S4. One shared module for the commit patterns and git helpers
+### [x] S4. One shared module for the commit patterns and git helpers
 
 - The commit-subject patterns, `take()` and `git()` are copied in `commits.py`, `phase.py`, `brief.py`, `headless.py` and `report.py`. Move them to one module in `run-plan` and import them from it.
 - Depends on: none
@@ -79,6 +79,12 @@
 - Accept when:
   - each pattern and helper is defined in one place only (a grep finds one definition)
   - every unit suite passes unchanged
+- Notes:
+  - refiner: READY 2026-12-24
+  - security: ran
+  - minor: plugins/fa-cycle/skills/run-plan/headless.py:285 — `main()` still has its own inline copy of the `take()` logic for `--timeout` (find the flag, check for a value, `del args[i:i + 2]`). The spec names `headless.py` as holding a `take()` copy. — Use `take(args, "--timeout")` and keep the digit check after it.
+  - minor: plugins/fa-cycle/skills/run-plan/brief.py:118 — `default_out()` still runs git through its own `subprocess.run`, not the shared helper. — Use `try_git("rev-parse", "--git-path", ...)` from `shared`.
+  - done 2026-12-24: 0 rounds, 8 decisions (1 asked, 7 auto)
 
 ### [ ] S5. One rule for which file is the decisions file
 

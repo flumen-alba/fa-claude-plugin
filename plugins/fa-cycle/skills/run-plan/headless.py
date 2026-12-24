@@ -37,6 +37,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
+from shared import git  # noqa: E402
 from brief import depends, sections  # noqa: E402
 from commits import check_message  # noqa: E402
 from phase import markers, phase_states, phases, side_files, skipped  # noqa: E402
@@ -53,11 +54,6 @@ NOTE_DROP = re.compile(r"^\s+- (in flight:|last developer:|reviewed:)")
 def emit(line):
     sys.stdout.buffer.write((line + "\n").encode("utf-8", "replace"))
     sys.stdout.buffer.flush()
-
-
-def git(root, *args, check=True):
-    return subprocess.run(["git", *args], cwd=root, check=check, capture_output=True,
-                          text=True, encoding="utf-8", errors="replace").stdout
 
 
 def pause_path(plan):
@@ -163,7 +159,7 @@ def run_session(cmd, root, timeout):
 def ensure_excluded(root, pause):
     """Add the pause file to .git/info/exclude, once."""
     entry = "/" + paths.rel(pause, root)
-    exclude = git(root, "rev-parse", "--git-path", "info/exclude").strip()
+    exclude = git("rev-parse", "--git-path", "info/exclude", cwd=root).strip()
     if not os.path.isabs(exclude):
         exclude = os.path.join(root, exclude)
     current = ""
@@ -202,7 +198,7 @@ def block_text(text, sid, reason, today):
 
 def block_step(root, plan, sid, reason):
     """Mark sid [!], commit plan and decisions files, stash the step's code. An error text or None."""
-    branch = git(root, "branch", "--show-current").strip()
+    branch = git("branch", "--show-current", cwd=root).strip()
     if branch in ("main", "master"):
         return f"on {branch}; not committing the block of {sid}"
     with open(plan, encoding="utf-8") as f:
@@ -215,10 +211,10 @@ def block_step(root, plan, sid, reason):
         f.write(block_text(text, sid, reason, datetime.date.today().isoformat()))
     files = [paths.rel(p, root) for p in side_files(plan) if os.path.isfile(p)]
     try:
-        git(root, "add", "--", *files)
-        git(root, "commit", "-m", message, "--", *files)
-        if git(root, "status", "--porcelain").strip():
-            git(root, "stash", "push", "-u", "-m", f"fa-cycle: blocked {sid}")
+        git("add", "--", *files, cwd=root)
+        git("commit", "-m", message, "--", *files, cwd=root)
+        if git("status", "--porcelain", cwd=root).strip():
+            git("stash", "push", "-u", "-m", f"fa-cycle: blocked {sid}", cwd=root)
     except subprocess.CalledProcessError as e:
         return f"git failed while blocking {sid}: {(e.stderr or '').strip()}"
     return None
@@ -230,7 +226,7 @@ def label(target):
 
 def run(plan, timeout=None):
     try:
-        root = git(os.path.dirname(os.path.abspath(plan)), "rev-parse", "--show-toplevel").strip()
+        root = git("rev-parse", "--show-toplevel", cwd=os.path.dirname(os.path.abspath(plan))).strip()
     except (OSError, subprocess.CalledProcessError):
         emit(f"ERROR: {plan} is not inside a git repository")
         return 2

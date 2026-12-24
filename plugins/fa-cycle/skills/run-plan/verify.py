@@ -29,6 +29,7 @@ import subprocess
 import sys
 
 import paths  # same folder: on sys.path when run or imported by the hooks
+from shared import git  # same folder
 
 SKILL = os.path.join(".claude", "skills", "verify", "SKILL.md")
 LINE = re.compile(r"^- (Test|Lint|Format):\s*`([^`]+)`", re.MULTILINE)
@@ -36,13 +37,8 @@ PLAN_VERIFY = re.compile(r"^- Verify:\s*`([^`]+)`", re.MULTILINE)
 TAIL = 60
 
 
-def git(root, *args):
-    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace").stdout
-
-
 def repo_root(start):
-    out = git(start, "rev-parse", "--show-toplevel").strip()
+    out = git("rev-parse", "--show-toplevel", cwd=start, check=False).strip()
     return out or os.path.abspath(start)
 
 
@@ -77,8 +73,8 @@ def side_files(plan):
 
 def changed(root):
     """Uncommitted changes: (tracked modified/added, untracked), relative paths."""
-    tracked = set(git(root, "diff", "--name-only", "--diff-filter=d", "HEAD").split("\n"))
-    untracked = set(git(root, "ls-files", "--others", "--exclude-standard").split("\n"))
+    tracked = set(git("diff", "--name-only", "--diff-filter=d", "HEAD", cwd=root, check=False).split("\n"))
+    untracked = set(git("ls-files", "--others", "--exclude-standard", cwd=root, check=False).split("\n"))
     return {p for p in tracked if p}, {p for p in untracked if p}
 
 
@@ -165,7 +161,7 @@ def fix(root, plan, timeout=None):
     after_tracked, _ = changed(root)
     outside = sorted(after_tracked - before_tracked)
     if outside:
-        git(root, "checkout", "--", *outside)
+        git("checkout", "--", *outside, cwd=root, check=False)
         out.append("REVERTED (outside the step, clean before): " + ", ".join(outside))
     out.append("RESULT: " + ("FAIL" if code else "PASS"))
     return code, "\n".join(out)

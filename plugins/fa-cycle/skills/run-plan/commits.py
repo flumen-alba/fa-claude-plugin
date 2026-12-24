@@ -20,11 +20,11 @@ import re
 import subprocess
 import sys
 
+from shared import BLOCK_COMMIT, STEP_COMMIT, git  # same folder
+
 TYPES = ("feat", "fix", "docs", "test", "refactor", "chore")
 SUBJECT = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^)]*)\))?: (?P<summary>.+)$")
 SCOPE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-STEP_END = re.compile(r" \((S\d+)\)$")
-BLOCKED = re.compile(r"^chore\(plan\): block (S\d+)$")
 TRAILERS = (
     ("Rounds", re.compile(r"^Rounds: [0-3]$"), "Rounds: <0-3>"),
     ("Decisions", re.compile(r"^Decisions: asked \d+, auto \d+$"), "Decisions: asked <n>, auto <n>"),
@@ -78,7 +78,7 @@ def check_message(text, step=None, blocked=None):
     paras = paragraphs(rest)
 
     if blocked:
-        m = BLOCKED.match(subject)
+        m = BLOCK_COMMIT.match(subject)
         if not m:
             return [f"subject must be `chore(plan): block {blocked}`"]
         problems = [] if m[1] == blocked else [f"subject names {m[1]}, the step is {blocked}"]
@@ -87,7 +87,7 @@ def check_message(text, step=None, blocked=None):
         return problems
 
     problems, summary = check_subject(subject, need_scope=bool(step))
-    end = STEP_END.search(subject)
+    end = STEP_COMMIT.search(subject)
     if not step:
         if end:
             problems.append(f"subject ends with ({end[1]}) but this is not a step commit")
@@ -117,11 +117,6 @@ def check_message(text, step=None, blocked=None):
     return problems
 
 
-def git(*args):
-    return subprocess.run(("git",) + args, check=True, capture_output=True,
-                          text=True, encoding="utf-8", errors="replace").stdout
-
-
 def marks_done(sha, plan, step):
     diff = git("show", "--format=", "-U0", sha, "--", plan)
     return re.search(rf"^\+### \[x\] {re.escape(step)}\.", diff, re.M) is not None
@@ -136,8 +131,8 @@ def check_range(rev_range, plan=None):
         text = git("log", "-1", "--format=%B", sha)
         subject = text.split("\n", 1)[0].rstrip()
         short = sha[:7]
-        end = STEP_END.search(subject)
-        blocked = BLOCKED.match(subject)
+        end = STEP_COMMIT.search(subject)
+        blocked = BLOCK_COMMIT.match(subject)
         if blocked:
             problems = check_message(text, blocked=blocked[1])
         elif end:
