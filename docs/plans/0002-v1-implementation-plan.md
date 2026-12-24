@@ -514,8 +514,21 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
 
 ## Phase 3 — Headless (later, optional)
 
-### [ ] S20. Outer loop with the Agent SDK or `claude -p`
+### [!] S20. Outer loop with the Agent SDK or `claude -p`
 
 - Value: reliable long runs that nobody watches.
 - Write a script that runs `run-plan` one step at a time. Code enforces the retry limit, and questions for the user go to a pause file or a Slack message.
 - Accept when: a sample plan with 5 steps finishes with no one at the terminal, pausing only on C1 or C3 decisions.
+- Notes:
+  - refiner: UNCLEAR 2026-12-23
+  - question: What drives each run: a `claude -p` subprocess from a stdlib Python script, or the Claude Agent SDK (which language)?
+  - question: Where do questions for the user go in v1: a pause file only, Slack only, or both?
+  - question: How does the user answer and resume: write the answer into the pause file and rerun (fresh session), resume the paused session, or have the script watch the file? Pause file path and fields?
+  - question: How does the script run one step at a time: a headless/one-step mode in run-plan, control from outside, or the script replaces the orchestrator?
+  - question: Which retry limit does code enforce: a per-step session cap (number?), the 3-round count moved into the script, or both?
+  - question: On a cap or failure: mark the step `[!]` and go on (K13), or stop the whole run?
+  - question: Do the other stops that ask today (K12 late decisions, refiner SPLIT, unresolved NEEDS_CONTEXT, missing preflight) also pause, or block or take a default?
+  - question: What permissions may unattended sessions have: an allowed-tools list plus the guard hooks, skip prompts only in a sandbox, or user-passed flags only?
+  - question: What proves acceptance: a committed 5-step sample plan with a recorded live run (with one planted C1) plus fake-`claude` unit tests, the live run only, or the tests only?
+  - question: Where do the script and its tests go (inside `plugins/fa-cycle/` or repo `scripts/`), and how does a user start it?
+  - blocked 2026-12-23: unclear
