@@ -64,6 +64,74 @@ plugins/fa-cycle/templates/verify/          # template for a project's verify sk
 .claude/skills/verify/                     # this repo's own verify commands
 ```
 
+## The cycle at a glance (fa-cycle)
+
+Blue is a skill, green is an agent (or a stage that uses one), and yellow is
+where you act or decide. `run-plan` calls the agents for you.
+
+```mermaid
+flowchart TD
+    Goal(["👤 Goal or PRD"]) --> WP["/fa-cycle:write-plan"]
+
+    subgraph PLAN["Stage 1: Plan"]
+        WP --> PC["plan_check.py +<br/>plan-refiner on every step"]
+        PC --> PF[("docs/plans/NNNN-name.md")]
+    end
+
+    PF --> UR["👤 Review and commit the plan"]
+    UR --> RP["/fa-cycle:run-plan plan.md<br/>(or headless.py for unattended runs)"]
+    RP --> NEXT{"What is next?"}
+
+    subgraph STEP["Stage 2: Build, repeated for each step"]
+        REF["plan-refiner<br/>is the step ready?"]
+        EXP["explorer<br/>finds files and patterns"]
+        DEV["developer<br/>writes code and tests"]
+        VER["Project verify commands<br/>+ tripwires"]
+        REV["reviewer<br/>+ security-reviewer on risky diffs"]
+        COM["Format, verify again,<br/>one commit per step"]
+        BLK["Mark step blocked,<br/>stash its code"]
+
+        REF -->|READY| EXP
+        REF -->|UNCLEAR| BLK
+        EXP --> DEV
+        DEV -->|DONE| VER
+        DEV -->|BLOCKED| BLK
+        VER -->|pass| REV
+        VER -->|"fail: fix round"| DEV
+        REV -->|PASS| COM
+        REV -->|"FIX: fix round"| DEV
+        REV -->|"still failing after 3 rounds"| BLK
+    end
+
+    NEXT -->|step ready| REF
+    COM --> NEXT
+    BLK --> NEXT
+
+    subgraph CLOSE["Stage 3: Review and clean up"]
+        PR["phase-reviewer<br/>checks the whole phase"]
+        CL["Cleanup<br/>👤 choose which findings to fix"]
+    end
+
+    NEXT -->|phase finished| PR
+    PR -->|"👤 approved fixes become steps"| NEXT
+    NEXT -->|"no step ready, findings open"| CL
+    CL -->|"chosen fixes become one step"| NEXT
+
+    NEXT -->|nothing left| REP["run-report"]
+    REP --> SHIP(["👤 Push, open a PR, merge"])
+
+    ASK["👤 Costly decisions<br/>and step splits"]
+    REF -.->|SPLIT| ASK
+    DEV -.->|DECISION_NEEDED| ASK
+
+    classDef user fill:#fff3cd,stroke:#b58900,color:#000
+    classDef skill fill:#d6e9ff,stroke:#1f6feb,color:#000
+    classDef agent fill:#dcf5e3,stroke:#2da44e,color:#000
+    class Goal,UR,CL,SHIP,ASK user
+    class WP,RP,REP skill
+    class PC,REF,EXP,DEV,REV,PR agent
+```
+
 ## Writing a plan (fa-cycle)
 
 ```
