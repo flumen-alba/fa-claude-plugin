@@ -92,7 +92,7 @@ A step is **ready** when its marker is `[ ]` and every step it depends on is `[x
 - Expected: the csv tests pass, none skipped
 - Accept when: the tests cover quoting, empty values and unicode.
 - Notes:
-  - 2026-12-20 auto-decision (C2, 0.9): empty values become `""`.
+  - 2026-12-20 auto-decision (C2, rule 2): empty values become `""`.
 
 ### [~] S2. Export endpoint
 

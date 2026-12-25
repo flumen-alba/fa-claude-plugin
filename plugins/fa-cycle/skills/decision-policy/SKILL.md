@@ -44,7 +44,7 @@ A `convention:` basis (a common practice that the code doesn't show) is not a ci
 - **`DECISION_NEEDED`** from the developer: classify, then ask (C1, C3) or answer with its recommendation (C2).
 - **`CONCERNS:`** after `DONE_WITH_CONCERNS`: a concern that the spec may be wrong or contradictory is C3: ask. Any other concern goes in the step's notes as a `concern: <text>` line, which the run report lists.
 - **`ASSUMPTIONS:`** after `DONE`: classify each item. C2 items are logged as `auto`. C1 or C3 items are decisions caught after the fact.
-- **Diff tripwire** hits (`tripwires.py`): always C1, caught after the fact, unless that exact change was already approved in `decisions.md` for this step.
+- **Diff tripwire** hits (`tripwires.py`): always C1, caught after the fact, unless that exact change was already approved in `<plan-name>.decisions.md` for this step.
 - **Reviewer** finding about an unreported costly decision: C1, caught after the fact.
 - **Dispute** of a Critical or Important finding: classify the disputed choice like any decision (K15).
 - **Refiner split**: the user's answer to a `SPLIT` verdict (apply, keep as is, or block). It changes the plan, so it is always asked; log it under the step's ID with `Class: C3`, `Rule: rule 4 (changes the plan; always asked)` and `Source: refiner split`.
