@@ -66,8 +66,12 @@ plugins/fa-cycle/templates/verify/          # template for a project's verify sk
 
 ## The cycle at a glance (fa-cycle)
 
+<!-- docs checked: fa-cycle 0.2.8 -->
+
 Blue is a skill, green is an agent (or a stage that uses one), and yellow is
-where you act or decide. `run-plan` calls the agents for you.
+where you act or decide. The skills call the agents for you. Not shown are the
+skills that hold the cycle's rules: `plan-format`, `decision-policy`,
+`review-rubric` and `commit-conventions`.
 
 ```mermaid
 flowchart TD
@@ -98,6 +102,7 @@ flowchart TD
         DEV -->|BLOCKED| BLK
         VER -->|pass| REV
         VER -->|"fail: fix round"| DEV
+        VER -->|"still failing after 3 rounds"| BLK
         REV -->|PASS| COM
         REV -->|"FIX: fix round"| DEV
         REV -->|"still failing after 3 rounds"| BLK
@@ -375,3 +380,7 @@ A branch that changes a plugin must bump `version` in that plugin's
 `.claude-plugin/plugin.json` (once per branch is enough): GitHub installs cache
 each version separately. `scripts/check_versions.py` checks this against `main`,
 and verify runs it.
+
+A branch that changes the workflow must also check this README and its diagram;
+`CLAUDE.md` says how. `scripts/check_docs.py` checks the names in them and that
+the `docs checked` line has the plugin's current version, and verify runs it.

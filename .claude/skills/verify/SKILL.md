@@ -12,6 +12,7 @@ order from the repo root; each must exit 0.
 - Test: `claude plugin validate .`
 - Test: `sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/hooks && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/run-plan && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/write-plan && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/run-report && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/evals/reviewer-sqli && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s scripts`
 - Test: `sh plugins/fa-cycle/hooks/py.sh scripts/check_versions.py`
+- Test: `sh plugins/fa-cycle/hooks/py.sh scripts/check_docs.py`
 - Test: `claude plugin eval plugins/fa-cycle --ablation none --runs 1 --trust-plugin --no-publish --scaffold --allow-tools Write Edit -j 5`
 
 The unit tests start Python through `plugins/fa-cycle/hooks/py.sh`, which picks
@@ -19,4 +20,6 @@ The unit tests start Python through `plugins/fa-cycle/hooks/py.sh`, which picks
 
 The eval run costs about $2 and takes a few minutes; see
 `plugins/fa-cycle/evals/README.md`. `scripts/check_versions.py` fails when a plugin changed since `main` but its
-version was not bumped. No lint or format tool is set up for this repo yet.
+version was not bumped. `scripts/check_docs.py` fails when the README or its
+diagram no longer matches the plugin, or was not checked for its current
+version (see `CLAUDE.md`). No lint or format tool is set up for this repo yet.
