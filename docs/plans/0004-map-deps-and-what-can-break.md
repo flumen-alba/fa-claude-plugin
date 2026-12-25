@@ -29,6 +29,7 @@ Left out: calling `what-can-break` from `write-plan` and `run-plan` (plan 0005, 
 - Map format: JSON, because the standard library can't read YAML (user, 2026-12-24).
 - Weekly run: Claude Code's own local scheduling (user, 2026-12-24). That means a Desktop **local scheduled task**: it can run weekly, reads local files and survives restarts, but runs only while the app is open and the computer is awake. `/loop` and the cron tools are not used: they need an open session and expire after 30 days.
 - Workspace layout: a marker file at the root, repos always at `repos/<project>/<repo>`, no nested repos, repo names unique, the map in `knowledge-base/dependency-map/` (user, 2026-12-24). S3 has the rule.
+- Worktrees: one folder per ticket, `worktrees/<ticket>/<repo>/`. `what-can-break` run from a ticket's folder uses that ticket's copy of a repo where there is one; the map is built only from the clones in `repos/`, so unfinished work never gets into it (user, 2026-12-24).
 - `knowledge-base/` becomes a local-only git repo (user, 2026-12-24), so the map is reviewed with `git diff` and is not shared with the team.
 
 ## Phase 1 — The dependency map
@@ -93,22 +94,29 @@ Left out: calling `what-can-break` from `write-plan` and `run-plan` (plan 0005, 
     repos/
       platform/repoA/  platform/repoB/
       product-A/repoC/
+    worktrees/                       (optional)
+      PROJ-123/repoA/  PROJ-123/repoC/
   ```
 
 - Create `locate.py` with `find_root`, which goes up from `cwd` to the nearest folder that holds the marker, and `locate`, which returns the map folder, the repos by name, the name of the repo that contains `cwd` (`None` when it is in no repo) and the skipped folders.
-- A repo is a folder at that exact depth that contains `.git` (a folder or a file). Its name is its folder name. Nothing deeper or higher is a repo, so the root, `knowledge-base/` or a project folder may be a git repo of its own without being listed. A folder at that depth without `.git`, or whose name does not match `[A-Za-z0-9][A-Za-z0-9._-]*`, is skipped with the reason.
+- A repo is a folder at that exact depth that contains `.git` (a folder or a file). Its name is its folder name. Nothing deeper or higher is a repo, so the root, `knowledge-base/` or a project folder may be a git repo of its own without being listed. A folder at that depth without `.git`, or whose name does not match `[A-Za-z0-9][A-Za-z0-9._-]*`, is skipped with the reason. So is a git worktree at that depth (its `.git` is a file whose `gitdir:` path has a `worktrees` part), with the reason `worktree`: it is a second copy of a repo, not another repo.
+- **Ticket worktrees.** A ticket's copy of a repo is exactly `worktrees/<ticket>/<repo>/`, contains `.git`, and has the same folder name as its clone in `repos/`. When `cwd` is in `worktrees/<ticket>/` or below, each such copy replaces the path of the clone with that name; repos without a copy keep their clone's path. The name of the repo that contains `cwd` is found there in the same way. A folder in `worktrees/<ticket>/` without `.git`, or with no clone of that name, is skipped with the reason. Other tickets' folders are never looked at, and from anywhere else in the workspace `worktrees/` is ignored.
+- With `clones_only`, `locate` always returns the clones' paths, wherever `cwd` is; the name of the repo that contains `cwd` stays the same.
 - The map folder doesn't have to exist yet; `locate.py` creates nothing.
-- The command `locate.py [--cwd <folder>]` prints `MAP: <path>`, one `REPO: <name>=<path>` line per repo sorted by name, `NAME: <repo>` or `NAME: none`, and one `SKIPPED: <path> <reason>` line per skipped folder. Paths are absolute, with `/`.
-- Exit 0 on success. Exit 2 with one `WORKSPACE:` line when there is no marker (the line names `.fa-workspace`, `--map` and `--repo`), when `repos/` is missing, or when two repos have the same name (the line gives both paths).
-- Add a README section "Workspace layout (fa-cycle)" with the tree, how to create the marker, and the advice to make `knowledge-base/` a local-only git repo (`git init`, no remote) so that map changes can be reviewed with `git diff`.
+- The command `locate.py [--cwd <folder>] [--clones]` (`--clones` sets `clones_only`) prints `MAP: <path>`, one `REPO: <name>=<path>` line per repo sorted by name, `NAME: <repo>` or `NAME: none`, and one `SKIPPED: <path> <reason>` line per skipped folder. Paths are absolute, with `/`.
+- Exit 0 on success. Exit 2 with one `WORKSPACE:` line when there is no marker (the line names `.fa-workspace`, `--map` and `--repo`), when `repos/` is missing, or when two clones have the same name (the line gives both paths).
+- Add a README section "Workspace layout (fa-cycle)" with the tree, how to create the marker, how to add a ticket's worktree (`git worktree add -b feat/PROJ-123 <root>/worktrees/PROJ-123/repoA main`, run in the clone), and the advice to make `knowledge-base/` a local-only git repo (`git init`, no remote) so that map changes can be reviewed with `git diff`.
 - Depends on: S1
 - Files: create `plugins/fa-cycle/skills/map-dependencies/locate.py` and `test_locate.py` beside it; modify `README.md`
 - Interfaces:
-  - Produces: `find_root(cwd: str) -> str | None`, `locate(cwd: str) -> tuple[str, dict[str, str], str | None, list[tuple[str, str]]]`, the command `locate.py`
+  - Produces: `find_root(cwd: str) -> str | None`, `locate(cwd: str, clones_only: bool = False) -> tuple[str, dict[str, str], str | None, list[tuple[str, str]]]`, the command `locate.py`
 - Accept when:
   - a test builds the tree above in a temporary folder and gets the same map folder and repos from the root, from `knowledge-base/docs`, and from a subfolder of `repoC`; only the last gives the name `repoC`
   - a test where `product-A/` is itself a git repo still lists `repoC` and not `product-A`
   - tests cover no marker, no `repos/`, a duplicate name and a skipped folder
+  - a test with real git worktrees of `repoA` and `repoC` in `worktrees/PROJ-123/` gets, from inside that `repoA`, the name `repoA`, the ticket's paths for `repoA` and `repoC` and the clone's path for `repoB`; with `--clones` it gets three clone paths and the same name
+  - from `worktrees/PROJ-123/` itself the paths are the ticket's and the name is `none`; from `worktrees/PROJ-456/` and from the root, no `PROJ-123` path is returned
+  - a worktree made at `repos/platform/repoA-PROJ-123` is skipped with the reason `worktree`, and a folder in `worktrees/PROJ-123/` with no clone of that name is skipped too
 
 ### [ ] S4. dependency-mapper agent
 
@@ -138,7 +146,7 @@ Left out: calling `what-can-break` from `write-plan` and `run-plan` (plan 0005, 
 ### [ ] S5. map-dependencies skill
 
 - Value: one command that creates or refreshes the map.
-- Create the skill, called as `/fa-cycle:map-dependencies [--map <folder>] [--repo <name>=<path>...] [--all]`. When `--map` or `--repo` is missing it runs `locate.py` first; a given `--map` replaces only the map folder, and any `--repo` replaces the whole list of repos. If `locate.py` fails and a value is still missing, it stops and shows the `WORKSPACE:` line. It does this in order:
+- Create the skill, called as `/fa-cycle:map-dependencies [--map <folder>] [--repo <name>=<path>...] [--all]`. When `--map` or `--repo` is missing it runs `locate.py --clones` first, so a run started in a ticket's worktree still scans the clones; a given `--map` replaces only the map folder, and any `--repo` replaces the whole list of repos. If `locate.py` fails and a value is still missing, it stops and shows the `WORKSPACE:` line. It does this in order:
   1. Runs `depmap.py stale`. It scans the `STALE` repos, or every repo that isn't `MISSING` when `--all` is given.
   2. Calls `fa-cycle:dependency-mapper` once per repo to scan, at most 4 at a time.
   3. Pipes each `FACTS:` block to `depmap.py merge`. If it is refused, asks the same agent once to correct it, giving it the `FACTS:` problem lines; if it is refused again, that repo counts as failed.
@@ -153,6 +161,7 @@ Left out: calling `what-can-break` from `write-plan` and `run-plan` (plan 0005, 
   - Produces: `/fa-cycle:map-dependencies`
 - Accept when:
   - the skill file contains the five actions, the one-retry limit, and the never-ask and never-commit rules
+  - the skill file calls `locate.py` with `--clones` and says why
   - every `depmap.py` command in the skill file has the arguments that `depmap.py` accepts
   - the README section shows the command without arguments and with `--map` and two `--repo` arguments, and names the files in the map folder
   - `scripts/check_docs.py` prints `OK`
@@ -241,6 +250,7 @@ Left out: calling `what-can-break` from `write-plan` and `run-plan` (plan 0005, 
 
 - Value: the command a developer runs before building a change and again before merging it.
 - Create the skill, called as `/fa-cycle:what-can-break [<base>..<head> | <goal text>] [--map <folder>] [--name <repo>] [--repo <name>=<path>...] [--out <file>]`. When `--map`, `--name` or `--repo` is missing it runs `locate.py` from the map-dependencies skill's folder; a given `--map` or `--name` replaces only its own value, and any `--repo` replaces the whole list of repos. If a value is still missing, it stops and says which. With neither a range nor a goal, the change is the current branch since its merge base with `main` (or `master`), including uncommitted changes and untracked files that git doesn't ignore. The current folder is the changed repo.
+- Started in a ticket's worktree, it checks the other repos as `locate.py` gives them: that ticket's copy where there is one, the clone otherwise. It never passes `--clones`. The reply shown to the user names the repos that were checked in the ticket's worktree, because the result holds only if those branches are deployed too.
 - It does this in order:
   1. For a diff, writes it to `fa-cycle/impact.diff` in the git folder (`git rev-parse --git-path`), runs `impact.py touched`, then reads the diff for shared names that the map lacks and adds them. For a goal, picks the surfaces from the goal, the map and the repo's code.
   2. Runs `impact.py uses` with those surfaces.
@@ -256,6 +266,7 @@ Left out: calling `what-can-break` from `write-plan` and `run-plan` (plan 0005, 
   - Produces: `/fa-cycle:what-can-break`
 - Accept when:
   - the skill file contains both modes, the five actions and the "no shared surface found" rule
+  - the skill file calls `locate.py` without `--clones`, and says to name the repos checked in the ticket's worktree and why
   - every `impact.py` command in the skill file has the arguments that `impact.py` accepts
   - the README section has one example for a goal and one for a branch, explains the three verdicts, and says what is not found: problems visible only in production data, and uses whose name or address is put together from pieces at run time
   - `scripts/check_docs.py` prints `OK`
