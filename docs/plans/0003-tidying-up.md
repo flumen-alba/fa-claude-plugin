@@ -163,3 +163,25 @@
   - concern: RUN.md records the second (successful) attempt; the first attempt, which passed with added none, is described in prose only
   - minor: RUN.md:34 says developers and step reviewers never see text under a phase heading, but the S2 step reviewer's note cites the Phase 1 goal; only the brief leaves it out — narrow the sentence to the brief
   - done 2026-12-24: 0 rounds, 4 decisions (0 asked, 4 auto)
+
+## Cleanup
+
+- Cleanup: 2026-12-24 — 18 open, fixing none (done by hand: 12 fixed, 6 dropped)
+  - S1 concern: only run on Windows; the macOS/Linux branch (start_new_session + os.killpg) has not been run — dropped (needs a run on macOS)
+  - S1 concern: the full eval failed once on phase-clean and passed when rerun alone (model inconsistency); the gate could fail on it again — dropped (fixed by S2's eval change)
+  - S1 concern: proc.wait() after the kill has no timeout, so a process that cannot be stopped would hang the script — dropped (not fixed; worth its own small step)
+  - S2 concern: after the change, 4 of 5 runs graded the f-string slug query Important instead of Minor; the reviewer may be noisier on other diffs — dropped (noise only, no wrong grade)
+  - S2 concern: 5/5 runs do not prove reliability at the old rate of about 1 failure in 33 runs — dropped
+  - S2 minor: plugins/fa-cycle/evals/reviewer-sqli/test_flags_injection.py:3 — the new grader test is not run by any verify `Test:` line, and the docstring's `python3` command doesn't work on many Windows machines (verify part covered by S7) — fixed on fix/leftovers
+  - Phase 2 minor: verify.py:66 keeps its own `side_files` instead of calling `phase.side_files` — fixed on fix/leftovers
+  - Phase 2 minor: report.py:86 copies the "what comes next" order instead of reusing `headless.next_target` — fixed on fix/leftovers
+  - Phase 2 minor: README.md:225 unit tests line says `python3`, which fails on many Windows machines; point at `py.sh` or mention `python`/`py` — fixed on fix/leftovers
+  - S3 minor: plugins/fa-cycle/skills/run-report/report.py:360 — the `(" (in progress)" if marks[nxt] == "~" else "")` suffix in the `elif nxt` branch can no longer run, because the new first branch already handles every `[~]` step — drop the conditional and print `NEXT: {nxt} {title}` there — fixed on fix/leftovers
+  - S4 minor: plugins/fa-cycle/skills/run-plan/headless.py:285 — `main()` still has its own inline copy of the `take()` logic for `--timeout` (find the flag, check for a value, `del args[i:i + 2]`). The spec names `headless.py` as holding a `take()` copy. — Use `take(args, "--timeout")` and keep the digit check after it. — fixed on fix/leftovers
+  - S4 minor: plugins/fa-cycle/skills/run-plan/brief.py:118 — `default_out()` still runs git through its own `subprocess.run`, not the shared helper. — Use `try_git("rev-parse", "--git-path", ...)` from `shared`. — fixed on fix/leftovers
+  - S6 minor: decision-policy/SKILL.md:50 — the new `refiner split` and `phase review` sources say "always asked" but not which `Class:` and `Rule:` to log — fixed on fix/leftovers
+  - S6 minor: decision-policy/SKILL.md:66 — the template stacks `## S<n>` and `## Phase <n>` in one code block, which could read as one entry with two headings — fixed on fix/leftovers
+  - Phase 3 minor: samples/headless/RUN.md:202 still says the phase-review-adds-steps path is covered only by unit tests and that run-plan doesn't say whether the `paused` line stays; both are out of date after S8 and S9 — fixed on fix/leftovers
+  - S9 concern: a duplicated helper alone gets no step added: the step reviewer grades it Minor and the phase reviewer skips Minor findings already in step notes (phase-reviewer.md:26); the sample needed a phase goal to make it Important — fixed on fix/leftovers (the cleanup now collects such findings)
+  - S9 concern: RUN.md records the second (successful) attempt; the first attempt, which passed with added none, is described in prose only — dropped
+  - S9 minor: RUN.md:34 says developers and step reviewers never see text under a phase heading, but the S2 step reviewer's note cites the Phase 1 goal; only the brief leaves it out — narrow the sentence to the brief — fixed on fix/leftovers

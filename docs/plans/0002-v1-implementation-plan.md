@@ -576,3 +576,35 @@ Goal: `/fa-cycle:run-plan <plan.md>` builds every step of a small plan. Each ste
   - done 2026-12-24: 0 rounds, decisions 7 (asked 1, auto 6)
   - concern: the section 7 `Status: Done` fix in run-plan SKILL.md came after the live run and has not been run live
   - concern: the step also changes `run-report/report.py` and `run-plan/SKILL.md`, outside its Files list, under "fix what the run shows is broken"
+
+## Cleanup
+
+- Cleanup: 2026-12-24 — 28 open, fixing none (done by hand: 26 fixed, 2 dropped)
+  - Phase 1 minor: [Minor] plan-format/SKILL.md example note `auto-decision (C2, 0.9)` still shows a confidence number, removed in S22 — fixed on fix/leftovers
+  - Phase 1 minor: [Minor] run-plan/SKILL.md:77 and decision-policy/SKILL.md:47 say `decisions.md` instead of `<plan-name>.decisions.md` — fixed on fix/leftovers
+  - Phase 1 minor: [Minor] run-plan/tripwires.py:43 `costly_globs`/`match` are rebuilt in security_scope.py:122-130, and tripwires' `git()` decodes without `encoding="utf-8"` — dropped (the git decoding was fixed in plan 0003 S4; the two glob readers read different header keys)
+  - S27 minor: plugins/fa-cycle/.claude-plugin/plugin.json:1 — the plan's every-step rule ("version in plugin.json is bumped") is not done in this diff, and no run-plan script does it automatically — bump the patch version in plugin.json with this step's commit — fixed later (the version is bumped once per branch)
+  - S28 concern: verify failed once on the `reviewer-sqli` eval (score 0.75, `flags-injection` regex missed); a README-only change cannot affect it, and a rerun of that case passed 3/3, so it was treated as a flaky eval, not a round — fixed in plan 0003 S2
+  - Phase 2 minor: [Minor] run-report/report.py:139 `pending_review` re-implements `phase.py status`, and report.py:356 puts a pending phase review ahead of a `[~]` step — fixed in plan 0003 S3
+  - Phase 2 minor: [Minor] run-report/report.py:38 commit-subject regexes, `take()` and `git()` are duplicated across commits.py, phase.py, brief.py and report.py — fixed in plan 0003 S4
+  - Phase 2 minor: [Minor] run-plan/verify.py:68 the decisions file is excluded as `<plan>.decisions.md` (verify.py, phase.py) but as any `*.decisions.md` (tripwires.py, security_scope.py) — fixed later (all four use phase.side_files)
+  - Phase 2 minor: [Minor] decision-policy/SKILL.md:64 the log format has no `Phase <n>` heading and no `Source:` for refiner splits or phase-review approvals — fixed in plan 0003 S6
+  - Phase 2 minor: [Minor] README.md:164 the unit tests line lists only the hooks and run-plan suites, not write-plan and run-report — fixed in plan 0003 S7
+  - S24 concern: verify.py `side_files`/`step_files` compare paths with abspath+normcase only, so a plan path given as a Windows 8.3 short name (e.g. `IGORSO~1`) misses git's long-name root and the plan and decisions files still go to `{files}`; the S24 test works around it with `realpath`; fix (realpath in `side_files`) is outside S24 — fixed later (paths.key)
+  - S24 minor: plugins/fa-cycle/hooks/verify_gate.py:56 — `in_git_dir` checks every component of the absolute path, so a repo that itself sits under a directory named `.git` would have its real plan skipped (side files then reach `{files}` again) — check only the components of the path relative to the repo root, or skip only paths under `<repo_root>/.git` — fixed later — fixed later
+  - S24 minor: plugins/fa-cycle/hooks/test_verify_gate.py:115 — SKILL.md opened without `encoding="utf-8"`, unlike the other writes in the test — add `encoding="utf-8"` — fixed later — fixed later
+  - S25 concern: round 1 verify failed only on the `reviewer-sqli` eval (`flags-injection` regex missed, score 0.75); a rerun scored 2/3 and the same case failed on the README-only S28, and the reviewer agent loads neither changed skill, so it is a pre-existing flaky eval, not a round — fixed in plan 0003 S2
+  - S25 concern: README.md:153 still says "A blocked step commits only the plan", without the decisions file; not in S25's Files, left alone — fixed later (README names the decisions file)
+  - S26 minor: a renamed plan file drops the commits made before the rename (the log has no --follow) — fixed later: the log follows renames, but not copies — fixed later
+  - S26 minor: the second half of test_second_plan_takes_only_its_own_commits doesn't assert the return code — fixed later — fixed later
+  - S26 concern: reviewer-sqli eval is flaky (flags-injection missed in 2 of 3 developer runs); S26 touches no agent or eval files — may need its own step (reviewer prompt or grader pattern) — fixed in plan 0003 S2
+  - Phase 3 minor: S29's sample plan has no phase heading, so the live run never covered a phase-review session or showed whether the guard hook fires under `claude -p` (samples/headless/plan.md:1) — fixed in plan 0003 S9 (samples/headless-review)
+  - Phase 3 minor: section 7 sets `Status: Done` before the last phase's review; if that review adds steps, `Done` sits above new `[ ]` steps until 2.2 resets it (run-plan/SKILL.md:136) — fixed later (run-plan 10.4 sets Status back to In progress)
+  - Phase 3 minor: headless.py `next_target` rebuilds phase.py's "finished, not reviewed" check, and `decisions_path`/`pause_path`/`rel_to` rebuild `side_files` and `paths.rel` (headless.py:99) — fixed later (next_target uses phase_states, pause_path uses side_files)
+  - Phase 3 minor: headless.py `block_step` commits `chore(plan): block S<n>` without the `commits.py message --blocked` check run-plan uses (headless.py:197) — fixed later (block_step runs check_message)
+  - S20 concern: not checked live: whether `/fa-cycle:run-plan` works as a `claude -p` prompt, whether the skill's guard hook turns on in print mode, and whether the Agent/SendMessage/ListAgents/TaskStop names are right for `--allowedTools` (S29 should confirm) — fixed in S29 (live run)
+  - S20 concern: `--timeout` kills only the direct child; on Windows, where `claude` is a `.cmd` shim, its children outlive the timeout (seen in the timeout test), so a hung real session could keep running — fixed in plan 0003 S1
+  - S20 concern: verify's reviewer-sqli eval failed once (flags-injection) and then passed 3/3 on rerun; S20 touches no agent or eval — fixed in plan 0003 S2
+  - S29 minor: plugins/fa-cycle/skills/run-report/test_report.py:190 — the comment says "S1 in progress", but the fixture has S1 [x] and S2 [!]; the test checks that no step commit falls in HEAD..HEAD — fixed later (comment corrected)
+  - S29 concern: the section 7 `Status: Done` fix in run-plan SKILL.md came after the live run and has not been run live — fixed later (plan 0003 ran it live)
+  - S29 concern: the step also changes `run-report/report.py` and `run-plan/SKILL.md`, outside its Files list, under "fix what the run shows is broken" — dropped (the extra files were part of the fix the step asked for)
