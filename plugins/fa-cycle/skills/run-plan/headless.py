@@ -125,11 +125,17 @@ def claude_command(claude, plan_rel):
             "--allowedTools", ",".join(ALLOWED_TOOLS)]
 
 
-def stop_session(proc):
+STOP_WAIT = 10  # seconds to wait for a stopped session to exit
+
+
+def stop_session(proc, wait=STOP_WAIT):
     """Stop the session and every process it started, then wait for it to exit.
 
     On Windows `claude` is a `.cmd` shim, so stopping only `proc` would leave
-    the real session running; the whole process tree goes instead.
+    the real session running; the whole process tree goes instead. The wait
+    has a limit: if the session still hasn't exited, `proc` itself is killed
+    once more and, if even that doesn't end it, the run goes on with a warning
+    instead of hanging.
     """
     if os.name == "nt":
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
@@ -139,7 +145,17 @@ def stop_session(proc):
             os.killpg(proc.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
             pass
-    proc.wait()
+    try:
+        proc.wait(timeout=wait)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        proc.kill()
+        proc.wait(timeout=wait)
+    except (OSError, subprocess.TimeoutExpired):
+        print(f"headless: session {proc.pid} did not exit after being stopped; "
+              "going on without it", file=sys.stderr)
 
 
 def run_session(cmd, root, timeout):

@@ -19,7 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "headless.py")
 sys.path.insert(0, HERE)
 from headless import (ALLOWED_TOOLS, ANSWERED, PAUSED, block_text, claude_command,  # noqa: E402
-                      ensure_excluded, finished, next_target, pause_state)
+                      ensure_excluded, finished, next_target, pause_state,
+                      stop_session)
 
 PLAN = """# Plan
 
@@ -442,6 +443,48 @@ class HeadlessRunTest(unittest.TestCase):
         self.assertEqual(argv[argv.index("--allowedTools") + 1], ",".join(ALLOWED_TOOLS))
         self.assertFalse([a for a in argv if "skip-permissions" in a or "bypass" in a.lower()])
 
+
+
+class StopSessionTest(unittest.TestCase):
+    """stop_session never hangs on a session that won't exit (cleanup of 0003)."""
+
+    class Stuck:
+        pid = 999999999  # no such process: the tree kill finds nothing
+
+        def __init__(self, exits_on_kill):
+            self.exits_on_kill = exits_on_kill
+            self.killed = False
+            self.waits = []
+
+        def wait(self, timeout=None):
+            self.waits.append(timeout)
+            if self.killed and self.exits_on_kill:
+                return -9
+            raise subprocess.TimeoutExpired("claude", timeout)
+
+        def kill(self):
+            self.killed = True
+
+    def test_kills_again_when_the_first_stop_does_not_end_it(self):
+        proc = self.Stuck(exits_on_kill=True)
+        stop_session(proc, wait=0.01)
+        self.assertTrue(proc.killed)
+        self.assertEqual(proc.waits, [0.01, 0.01])
+
+    def test_goes_on_with_a_warning_when_nothing_ends_it(self):
+        import contextlib
+        import io
+        proc = self.Stuck(exits_on_kill=False)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            stop_session(proc, wait=0.01)
+        self.assertEqual(proc.waits, [0.01, 0.01])
+        self.assertIn("did not exit after being stopped", err.getvalue())
+
+    def test_every_wait_has_a_limit(self):
+        proc = self.Stuck(exits_on_kill=True)
+        stop_session(proc, wait=0.01)
+        self.assertNotIn(None, proc.waits)
 
 if __name__ == "__main__":
     unittest.main()

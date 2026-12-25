@@ -169,7 +169,7 @@
 - Cleanup: 2026-12-24 — 18 open, fixing none (done by hand: 12 fixed, 6 dropped)
   - S1 concern: only run on Windows; the macOS/Linux branch (start_new_session + os.killpg) has not been run — dropped (needs a run on macOS)
   - S1 concern: the full eval failed once on phase-clean and passed when rerun alone (model inconsistency); the gate could fail on it again — dropped (fixed by S2's eval change)
-  - S1 concern: proc.wait() after the kill has no timeout, so a process that cannot be stopped would hang the script — dropped (not fixed; worth its own small step)
+  - S1 concern: proc.wait() after the kill has no timeout, so a process that cannot be stopped would hang the script — dropped here; fixed later on branch fix/kill-wait (stop_session waits at most 10 s, kills again, then goes on with a warning)
   - S2 concern: after the change, 4 of 5 runs graded the f-string slug query Important instead of Minor; the reviewer may be noisier on other diffs — dropped (noise only, no wrong grade)
   - S2 concern: 5/5 runs do not prove reliability at the old rate of about 1 failure in 33 runs — dropped
   - S2 minor: plugins/fa-cycle/evals/reviewer-sqli/test_flags_injection.py:3 — the new grader test is not run by any verify `Test:` line, and the docstring's `python3` command doesn't work on many Windows machines (verify part covered by S7) — fixed on fix/leftovers
