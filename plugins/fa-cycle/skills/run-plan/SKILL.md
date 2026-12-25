@@ -1,6 +1,6 @@
 ---
 name: run-plan
-description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:plan-refiner, fa-cycle:explorer, fa-cycle:developer and fa-cycle:reviewer agents, plus fa-cycle:security-reviewer on risky diffs and fa-cycle:phase-reviewer when a phase is finished, and ends with the fa-cycle:run-report report. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
+description: Run a whole fa-cycle plan, step by step, resuming where it stopped, each step through the develop → verify → review → fix → commit loop, using the fa-cycle:plan-refiner, fa-cycle:explorer, fa-cycle:developer and fa-cycle:reviewer agents, plus fa-cycle:security-reviewer on risky diffs and fa-cycle:phase-reviewer when a phase is finished, then a cleanup of the findings set aside along the way, and ends with the fa-cycle:run-report report. Use when the user runs /fa-cycle:run-plan <plan.md> or asks to run, execute or continue an fa plan.
 argument-hint: <path/to/plan.md> [--one-step]
 hooks:
   PreToolUse:
@@ -19,10 +19,10 @@ Plan: `$ARGUMENTS`. If it ends with `--one-step`, take that word off: the rest i
 
 **One-step mode (S20).** `headless.py` in this skill's folder runs the plan with nobody watching: it starts a fresh `claude -p "/fa-cycle:run-plan <plan> --one-step"` session for each step, and stops when you pause. In one-step mode:
 
-- **Never use AskUserQuestion.** Every point below where you would ask the user (preflight that fails or asks in 1, the long wait in 2.1, a step blocked before in 2.3, a refiner `SPLIT` in 2.5, C1 and C3 decisions and concerns that the spec may be wrong in 3, an unresolved `NEEDS_CONTEXT` in 3, decisions caught after the fact (K12) in 3, 4 and 5, disputes that decision-policy says to ask, and the proposed phase-review steps in 10.4) instead writes the question to the pause file and stops. None of them takes a default, not even the recommendation. Write all the questions you have at that point, then stop: leave the step `[~]` with its uncommitted work, add a notes line `paused <date>: <question IDs> in <pause file>`, write the final report (9) with `STOPPED: paused`, and end the session.
-- **Pause file.** `<plan-name>.pause.md` next to the plan (the plan's file name with `.md` replaced by `.pause.md`). It is never committed, stashed or counted as a change: before writing it, check that `/<its path from the repo top>` is a line of the file `git rev-parse --git-path info/exclude` names, and append it with Bash if not (`headless.py` adds it too). Because of that, preflight's `git status` in 1.3, the stray-files rule in 4, `git add -A` and `git stash push -u` in 7 never see it. One `## Q<k>. <step or "preflight">: <short title>` section per question, with these bullets: `- Step: S<n>` (or `none`), `- Class: C1 | C3 | late | split | needs-context | preflight | blocked-before | dispute | phase-review`, `- Question: <one sentence>`, `- Context: <what the user needs to decide, a few lines>`, `- Options:` with `  - A: <option> — <trade-off>` sub-bullets, `- Recommendation: <letter> — <why>`, and an empty `- Answer:` line last. The user writes the answer after `- Answer:` (a letter, or free text).
-- **Rerun with answers.** Right after preflight 1.1, look for the pause file. If any `- Answer:` line is empty, stop at once with `STOPPED: paused` (no step, no report changes). If every question has an answer: log each in the decisions file as the user's answer (see Decisions), then carry it out at the point where it was asked, as if the user had answered there: resume the paused `[~]` step as in 2.1 (the previous session's developer is gone, so start a fresh developer with the brief, the diff and the notes, plus the answer; keep its `paused <date>: …` notes line as it is and add a `resumed <date>: <question IDs> answered` line under it, since notes are only added to), apply or reject a split, approve or undo a late decision, add the approved phase-review steps, and so on. Then delete the pause file and go on with the step.
-- **One step only.** Do at most one step (2–8) or one phase review (10), then go to 9 and stop, instead of going back to 2. Skip the plugin reload stop in 7: the next step runs in a fresh session anyway.
+- **Never use AskUserQuestion.** Every point below where you would ask the user (preflight that fails or asks in 1, the long wait in 2.1, a step blocked before in 2.3, a refiner `SPLIT` in 2.5, C1 and C3 decisions and concerns that the spec may be wrong in 3, an unresolved `NEEDS_CONTEXT` in 3, decisions caught after the fact (K12) in 3, 4 and 5, disputes that decision-policy says to ask, the proposed phase-review steps in 10.4, and the cleanup's question in 11.2) instead writes the question to the pause file and stops. None of them takes a default, not even the recommendation. Write all the questions you have at that point, then stop: leave the step `[~]` with its uncommitted work, add a notes line `paused <date>: <question IDs> in <pause file>`, write the final report (9) with `STOPPED: paused`, and end the session.
+- **Pause file.** `<plan-name>.pause.md` next to the plan (the plan's file name with `.md` replaced by `.pause.md`). It is never committed, stashed or counted as a change: before writing it, check that `/<its path from the repo top>` is a line of the file `git rev-parse --git-path info/exclude` names, and append it with Bash if not (`headless.py` adds it too). Because of that, preflight's `git status` in 1.3, the stray-files rule in 4, `git add -A` and `git stash push -u` in 7 never see it. One `## Q<k>. <step or "preflight">: <short title>` section per question, with these bullets: `- Step: S<n>` (or `none`), `- Class: C1 | C3 | late | split | needs-context | preflight | blocked-before | dispute | phase-review | cleanup`, `- Question: <one sentence>`, `- Context: <what the user needs to decide, a few lines>`, `- Options:` with `  - A: <option> — <trade-off>` sub-bullets, `- Recommendation: <letter> — <why>`, and an empty `- Answer:` line last. The user writes the answer after `- Answer:` (a letter, or free text).
+- **Rerun with answers.** Right after preflight 1.1, look for the pause file. If any `- Answer:` line is empty, stop at once with `STOPPED: paused` (no step, no report changes). If every question has an answer: log each in the decisions file as the user's answer (see Decisions), then carry it out at the point where it was asked, as if the user had answered there: resume the paused `[~]` step as in 2.1 (the previous session's developer is gone, so start a fresh developer with the brief, the diff and the notes, plus the answer; keep its `paused <date>: …` notes line as it is and add a `resumed <date>: <question IDs> answered` line under it, since notes are only added to), apply or reject a split, approve or undo a late decision, add the approved phase-review steps or cleanup step, and so on. Then delete the pause file and go on with the step.
+- **One step only.** Do at most one step (2–8), one phase review (10) or the cleanup (11), then go to 9 and stop, instead of going back to 2. Skip the plugin reload stop in 7: the next step runs in a fresh session anyway.
 - `headless.py` caps sessions per step at 2 and marks the step `[!]` itself; the 3 fix rounds (6) stay with you.
 
 **Models.** Each agent's file names its model, by the kind of work: `plan-refiner` and `explorer` (reading and checking) run on sonnet; `developer`, `reviewer`, `security-reviewer` and `phase-reviewer` (writing and judging code) run on opus. Don't pass a `model` to override them.
@@ -54,7 +54,7 @@ Re-read the plan's markers each time you come here; the plan file is the only st
    Then go on as in 3, with rounds counted from 1.
 2. Otherwise pick the first **ready** step (K13): marker `[ ]`, and every dependency `[x]` (see plan-format, Readiness). A step that depends, directly or through other steps, on a `[!]` step is never ready: skip it and remember it as skipped, with the blocked step as the reason.
 3. **Blocked before.** A ready step whose notes already hold 2 or more `blocked` lines (the user put it back to `[ ]` after earlier blocks) is not run again on its own: ask the user whether to run it once more or leave it `[!]`. Don't count it as ready until they answer.
-4. If no step is ready, go to 9 (O6).
+4. If no step is ready, run `python3 "<this skill's base directory>/cleanup.py" <plan file> status` from the repo root. If its last line is `CLEANUP: due`, do the cleanup (see 11), then come back here. Otherwise go to 9 (O6).
 5. **Refine.** For a step picked in 2.2 (not a resume), call `fa-cycle:plan-refiner` with the plan path and step ID, unless the step's notes already have a `refiner: READY`, `refiner: split approved` or `refiner: user kept as is` line. A `refiner: UNCLEAR` line doesn't count: the user has since changed the step to unblock it, so refine it again. Handle its verdict:
    - `READY` → add `refiner: READY <date>` to the notes and go on.
    - `UNCLEAR` (K13) → mark the step `[!]` and add the refiner's questions to its notes, one per line. Go to 7 (blocked) with the reason `unclear`. No code was written, so leave out the stash line and the `git stash`. The user unblocks it by answering the questions in the step's text and setting it back to `[ ]`.
@@ -184,3 +184,33 @@ A phase is reviewed once, as a whole, after its last step is finished: step revi
    ```
 
    The line marks the phase reviewed: it is never reviewed again, even after its new steps are done (one fix wave only). Commit only the plan and decisions files: `git commit -m "docs(plan): phase <n> review" -- <plan file> <decisions file>` (leave out the decisions file if it doesn't exist). Then go back to 2.
+
+## 11. Cleanup
+
+A run sets small things aside instead of fixing them: Minor findings (`minor:` notes lines), developer concerns (`concern:` lines) and Minor phase-review findings. Left alone they pile up from plan to plan. So once, at the end of the plan, run-plan collects every one of them and the user decides on each: fix it now, in this branch, or drop it. The plan then ends with nothing open. `cleanup.py` decides when (see 2.4): no step is left to do or in progress, no phase review is due, there are open items, and the plan has no `- Cleanup:` line yet.
+
+1. Take the `ITEM <k>:` lines `cleanup.py <plan file> status` printed.
+2. Ask the user with AskUserQuestion (multiSelect), one option per item: where it is (step or phase), its kind and its text. Recommend fixing every `minor` item, and each `concern` that names something the code does wrong; a concern that only notes a risk or a test not run is better dropped, unless a fix is plain. With more than 4 items, ask in several questions of up to 4 (several calls if needed). Items left unchosen are dropped. Log the answer in the decisions file (see Decisions), under `## Cleanup — <short decision>` with `Source: cleanup`.
+3. If any item was chosen, add one step to a `## Cleanup` section at the end of the plan (create it after everything else in the file):
+
+   ```
+   ### [ ] S<next free number>. Clean up the open findings
+
+   - Value: cleanup: the findings set aside during the plan, fixed before it ends
+   - <one bullet per chosen item: where it is and the fix>
+   - Depends on: none
+   - Files: <the paths the items name>
+   - Accept when: each listed finding is fixed or shown to be already fixed, and Verify passes
+   - Notes:
+     - from cleanup <date>
+   ```
+
+   Number it as in 10.4. If the plan's `Status:` is `Done`, set it back to `In progress` in the same edit. It runs next, through the normal loop (refiner, developer, reviews). Its own new Minor findings and concerns stay in its notes: the cleanup is done once.
+4. Write the cleanup line right under the `## Cleanup` heading (create the section if step 3 didn't), before its step, then every item as a sub-bullet:
+
+   ```
+   - Cleanup: <date> — <k> open, fixing <j> in S<m> | fixing none
+     - <where> <kind>: <text> — fix S<m> | dropped
+   ```
+
+   The line marks the cleanup done. Commit only the plan and decisions files: `git commit -m "docs(plan): cleanup" -- <plan file> <decisions file>`. Then go back to 2.

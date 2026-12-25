@@ -3,15 +3,16 @@
 Usage (from the repo root): python3 headless.py <plan.md> [--timeout <seconds>]
 
 Each session runs `/fa-cycle:run-plan <plan> --one-step`, which does one step
-(or one phase review) and stops. Instead of asking the user, run-plan writes
+(or one phase review, or the cleanup) and stops. Instead of asking the user, run-plan writes
 each question to the pause file `<plan-name>.pause.md` next to the plan; the
 script then stops. Answer every question in that file (fill in its
 `- Answer:` lines) and run the script again: the next session reads the
 answers and resumes the step.
 
 The script picks the next piece of work the way run-plan does (a `[~]` step,
-else a finished phase that needs its review, else the first ready step) and
-loops until nothing is ready. A session that ends without finishing its step
+else a finished phase that needs its review, else the first ready step, else
+the plan's cleanup when `cleanup.py` says it is due) and loops until nothing
+is ready. A session that ends without finishing its step
 (a crash, a timeout or no progress) counts against that step; after 2 such
 sessions the script marks the step `[!]`, commits the plan and decisions files
 as `chore(plan): block S<n>`, puts the step's code aside with
@@ -39,6 +40,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
 from shared import git, take  # noqa: E402
 from brief import depends, sections  # noqa: E402
+from cleanup import CLEANUP_LINE  # noqa: E402
+from cleanup import state as cleanup_state  # noqa: E402
 from commits import check_message  # noqa: E402
 from phase import markers, phase_states, phases, side_files, skipped  # noqa: E402
 
@@ -85,7 +88,7 @@ def pause_step(path):
 
 
 def next_target(text):
-    """("step", S<n>), ("review", <phase>) or None, in run-plan's order (2.0-2.2)."""
+    """("step", S<n>), ("review", <phase>), ("cleanup", "plan") or None, in run-plan's order (2)."""
     lines = text.splitlines()
     secs, _ = sections(lines)
     marks = markers(lines)
@@ -101,6 +104,8 @@ def next_target(text):
         if marks.get(sid) == " " and sid not in skip and all(
                 marks.get(d) == "x" for d in depends(lines, secs, sid)):
             return ("step", sid)
+    if cleanup_state(text)[1] == "due":  # run-plan 2.4: nothing ready, cleanup due
+        return ("cleanup", "plan")
     return None
 
 
@@ -109,6 +114,8 @@ def finished(text, target):
     lines = text.splitlines()
     if kind == "review":
         return any(n == ident and reviewed for n, _, _, _, reviewed in phases(lines))
+    if kind == "cleanup":
+        return any(line.startswith(CLEANUP_LINE) for line in lines)
     # A step is finished when it is [x] or [!], or gone (an approved split replaced it).
     return markers(lines).get(ident, "x") in ("x", "!")
 
@@ -221,6 +228,8 @@ def block_step(root, plan, sid, reason):
 
 
 def label(target):
+    if target[0] == "cleanup":
+        return "cleanup"
     return target[1] if target[0] == "step" else f"phase {target[1]} review"
 
 
@@ -269,7 +278,7 @@ def run(plan, timeout=None):
         emit(f"NO PROGRESS: {label(target)} ({why})")
         if failed[target] < SESSION_CAP:
             continue
-        if target[0] == "review":
+        if target[0] in ("review", "cleanup"):
             emit(f"ERROR: {label(target)} did not finish in {SESSION_CAP} sessions")
             return 1
         err = block_step(root, plan, target[1], f"{SESSION_CAP} headless sessions did not finish the step")

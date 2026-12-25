@@ -29,6 +29,10 @@ Other header keys (Date, Source, ...) are allowed. Text after the backticked com
 
 When every step of a phase is finished, run-plan reviews the phase as a whole and writes a `- Phase review: <date> <range> — <k> findings, added S<a> | added none` line, with the findings as sub-bullets, between the phase heading and its first step. That line marks the phase reviewed; delete it to have the phase reviewed again. Steps the review adds go at the end of the phase.
 
+## Cleanup
+
+At the end of the plan, run-plan collects the findings set aside during the run (`minor:` and `concern:` notes lines, Minor phase-review findings) and the user picks which to fix. It writes a `## Cleanup` section last in the file, with a `- Cleanup: <date> — <k> open, fixing <j> in S<m> | fixing none` line and the items as sub-bullets, followed by the cleanup step if any item is fixed. The line marks the cleanup done; delete it to have the cleanup run again. `## Cleanup` is not a phase, so it gets no phase review.
+
 ## Steps
 
 Each step is a level-3 heading:

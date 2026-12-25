@@ -125,13 +125,26 @@ phase and run next. A `- Phase review:` line under the phase heading records the
 result, and the phase isn't reviewed again (one fix wave). Delete that line to
 have it reviewed again.
 
+## Cleanup (fa-cycle)
+
+Reviews set small things aside instead of fixing them: Minor findings and
+developer concerns go in the step's notes, and Minor phase-review findings
+under the review line. So that they don't pile up from plan to plan, run-plan
+collects them all once, when nothing else is left to do
+(`skills/run-plan/cleanup.py` lists them and says when the cleanup is due). You
+pick which to fix; the rest are dropped. The chosen ones become one last step
+in a `## Cleanup` section at the end of the plan, which runs through the normal
+loop. A `- Cleanup:` line in that section records what was fixed and what was
+dropped, and the cleanup isn't done again. Delete that line to have it run
+again.
+
 ## Run report (fa-cycle)
 
 A run ends with a report in a fixed template (the `fa-cycle:run-report`
 skill): steps done with their commits, review rounds, decisions made
 automatically (with their class, rule and basis), questions asked, blocked and
-skipped steps, deferred Minor findings, concerns, phase reviews and a commit
-check. `skills/run-report/report.py` builds it from the plan, its decisions
+skipped steps, deferred Minor findings, concerns, phase reviews, the cleanup
+and a commit check. `skills/run-report/report.py` builds it from the plan, its decisions
 file and git, not from the session, so you can also make it after an
 unattended run: `python3 plugins/fa-cycle/skills/run-report/report.py <plan
 file> --since <commit the run started from>` (without `--since`, everything
@@ -183,8 +196,8 @@ A session that crashes or ends without finishing its step counts against that
 step; after 2 such sessions the script marks the step `[!]`, commits
 `chore(plan): block S<n>`, stashes its code as run-plan does, and goes on with
 the steps that don't depend on it. Exit codes: 0 no step ready, 3 paused, 1 a
-failure the script can't recover from (for example a phase review that did
-not finish in 2 sessions), 2 bad usage or no `claude` on PATH.
+failure the script can't recover from (for example a phase review or the
+cleanup that did not finish in 2 sessions), 2 bad usage or no `claude` on PATH.
 
 ## Commits (fa-cycle)
 
