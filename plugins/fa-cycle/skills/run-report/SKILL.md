@@ -1,6 +1,6 @@
 ---
 name: run-report
-description: The fa-cycle run report, a fixed template (steps done with commits, review rounds, decisions made automatically with their class and basis, questions asked, blocked and skipped steps, deferred Minor findings, phase reviews, commit check), built by report.py from the plan, its decisions file and git. Use when run-plan finishes or stops, or when the user asks for a report on a plan run, including checking an unattended one afterwards.
+description: The fa-cycle run report, a fixed template (steps done with commits, review rounds, decisions made automatically with their class and basis, questions asked, blocked and skipped steps, deferred Minor findings, phase reviews, cleanup, commit check), built by report.py from the plan, its decisions file and git. Use when run-plan finishes or stops, or when the user asks for a report on a plan run, including checking an unattended one afterwards.
 argument-hint: <path/to/plan.md> [since <commit>]
 ---
 
@@ -58,11 +58,15 @@ PLAN STATUS: <the plan's Status:>
 ## Phase reviews
 - Phase <n> — <the plan's phase review line>
 
+## Cleanup
+- Cleanup: <the plan's cleanup line>
+  - <its items>
+
 ## Commits
 COMMIT: <n> checked, <n> bad
 
 ## Next
-NEXT: S<m> <title> | phase <n> review | none ready
+NEXT: S<m> <title> | phase <n> review | cleanup of the open findings | none ready
 REVIEW AND MERGE: git log --oneline <since>..<branch>, then git diff <since>...<branch>; push and open a PR yourself when happy.
 ```
 
@@ -82,7 +86,8 @@ An empty section says `- none`. Every section is always there, so a reader (or a
 | Deferred minor findings | `minor:` notes lines of the run's steps, and findings marked `minor` under the phase reviews in the range |
 | Concerns | `concern:` notes lines of the run's steps |
 | Phase reviews | `docs(plan): phase <n> review` commits, with that phase's `- Phase review:` line |
+| Cleanup | the plan's `- Cleanup:` line and its sub-bullets |
 | Commits | `commits.py range <since>..HEAD --plan <plan>` |
-| Next | a `[~]` step, else a phase waiting for its review, else the first ready step |
+| Next | a `[~]` step, else a phase waiting for its review, else the first ready step, else the cleanup when `cleanup.py` says it is due |
 
 So the report is only as good as the notes. run-plan writes those lines in a fixed form for this reason: one `minor: <finding>` line per Minor finding, one `concern: <text>` line per developer concern, and the `round` and `blocked` lines described in its sections 6 and 7.

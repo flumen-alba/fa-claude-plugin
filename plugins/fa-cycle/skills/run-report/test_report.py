@@ -162,7 +162,7 @@ class ReportTest(unittest.TestCase):
         text = self.report()
         names = ["Steps done", "Review rounds", "Decisions made automatically", "Questions asked",
                  "Blocked", "Skipped", "Deferred minor findings", "Concerns", "Phase reviews",
-                 "Commits", "Next"]
+                 "Cleanup", "Commits", "Next"]
         at = [text.index(f"\n## {n}\n") for n in names]
         self.assertEqual(at, sorted(at))
         self.assertTrue(text.startswith("# Run report — 0009 — Sample\n"))
@@ -247,8 +247,17 @@ class ReportTest(unittest.TestCase):
                    .replace("## Phase 2 — More\n\n", "## Phase 2 — More\n\n- Phase review: x\n\n"))
         self.commit("feat(docs): Docs (S4)\n\nRounds: 0\nDecisions: asked 0, auto 0\nSecurity: skipped")
         text = self.report()
-        self.assertIn("NEXT: none ready", text)
+        # S1's notes hold a minor finding and a concern, so the cleanup comes last.
+        self.assertIn("NEXT: cleanup of the open findings", text)
         self.assertIn("— 2 done, 1 blocked, 1 skipped, 0 left", text)
+        self.assertIn("- none", self.section(text, "Cleanup"))
+        self.append("plan.md", "\n## Cleanup\n\n- Cleanup: 2026-12-23 — 2 open, fixing none\n"
+                    "  - S1 minor: x — dropped\n")
+        self.commit("docs(plan): cleanup")
+        text = self.report()
+        self.assertIn("NEXT: none ready", text)
+        self.assertIn("- Cleanup: 2026-12-23 — 2 open, fixing none\n  - S1 minor: x — dropped",
+                      self.section(text, "Cleanup"))
 
     def test_step_blocked_then_done_counts_once(self):
         # The user answers S2's questions, sets it back to [ ], and the same run finishes it.

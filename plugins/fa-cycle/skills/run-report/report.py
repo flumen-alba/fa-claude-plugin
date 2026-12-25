@@ -31,6 +31,7 @@ from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "run-plan"))
 from brief import depends, sections  # noqa: E402
+from cleanup import CLEANUP_LINE  # noqa: E402
 from commits import check_range  # noqa: E402
 from headless import next_target  # noqa: E402
 from phase import markers, phases, side_files, skipped  # noqa: E402
@@ -82,6 +83,19 @@ def blocked_by(lines, secs, marks, sid, seen=()):
         if hit:
             return hit
     return None
+
+
+def cleanup_lines(lines):
+    """The plan's `- Cleanup:` line and its sub-bullets, or []."""
+    for i, line in enumerate(lines):
+        if line.startswith(CLEANUP_LINE):
+            out = [line]
+            for sub in lines[i + 1:]:
+                if not sub.startswith((" ", "\t")) or not sub.strip():
+                    break
+                out.append(sub)
+            return out
+    return []
 
 
 def review_lines(lines):
@@ -317,6 +331,9 @@ def build(plan, since, started):
     rows = [f"- Phase {n} — {lines_by_phase.get(n, 'review line missing from the plan')}" for n in reviews]
     out += rows or [NONE]
 
+    out += ["", "## Cleanup", ""]
+    out += cleanup_lines(lines) or [NONE]
+
     out += ["", "## Commits", ""]
     try:
         count, problems = check_range(f"{since}..HEAD" if since else "HEAD", plan)
@@ -331,6 +348,8 @@ def build(plan, since, started):
         out.append("NEXT: none ready")
     elif target[0] == "review":
         out.append(f"NEXT: phase {target[1]} review")
+    elif target[0] == "cleanup":
+        out.append("NEXT: cleanup of the open findings (run-plan, section 11)")
     else:
         nxt = target[1]
         out.append(f"NEXT: {nxt} {steps[nxt]['title']}" + (" (in progress)" if marks[nxt] == "~" else ""))

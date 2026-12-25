@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "headless.py")
 sys.path.insert(0, HERE)
 from headless import (ALLOWED_TOOLS, ANSWERED, PAUSED, block_text, claude_command,  # noqa: E402
-                      ensure_excluded, next_target, pause_state)
+                      ensure_excluded, finished, next_target, pause_state)
 
 PLAN = """# Plan
 
@@ -181,6 +181,15 @@ class NextTargetTest(unittest.TestCase):
     def test_reviewed_and_done_is_none(self):
         text = plan("x", "x", "x").replace("## Phase 1 — Core\n", "## Phase 1 — Core\n\n- Phase review: done\n")
         self.assertIsNone(next_target(text))
+
+    def test_cleanup_after_everything_else(self):
+        text = plan("x", "x", "x").replace("## Phase 1 — Core\n", "## Phase 1 — Core\n\n- Phase review: done\n")
+        text = text.replace("- Accept when: one.\n", "- Accept when: one.\n- Notes:\n  - minor: a small thing\n")
+        self.assertEqual(next_target(text), ("cleanup", "plan"))
+        self.assertFalse(finished(text, ("cleanup", "plan")))
+        text += "\n## Cleanup\n\n- Cleanup: 2026-12-24 — 1 open, fixing none\n"
+        self.assertIsNone(next_target(text))
+        self.assertTrue(finished(text, ("cleanup", "plan")))
 
     def test_dependent_of_blocked_step_is_skipped(self):
         self.assertEqual(next_target(plan("!", " ", " ")), ("step", "S3"))
