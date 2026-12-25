@@ -1,5 +1,5 @@
 {
   "name": "fa-cycle",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Agentic plan cycle: run a plan step by step with developer and reviewer agents."
 }
