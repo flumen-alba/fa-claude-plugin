@@ -3,7 +3,7 @@
 A Claude Code marketplace (`flumen-alba`) that contains two plugins:
 
 - `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents).
-- `fa-general`: general skills and agents unrelated to the cycle (`/fa-general:redate`).
+- `fa-general`: general skills and agents unrelated to the cycle (`/fa-general:redate`, `/fa-general:sounds`), and sounds when Claude finishes or waits for you.
 
 Install either or both.
 
@@ -60,6 +60,7 @@ plugins/<name>/.claude-plugin/plugin.json  # plugin manifest (bump "version" on 
 plugins/<name>/agents/                     # subagents (*.md)
 plugins/<name>/skills/<skill>/SKILL.md     # skills
 plugins/fa-cycle/hooks/                    # hooks.json, guard scripts and their tests
+plugins/fa-general/hooks/                  # hooks.json for the sounds
 plugins/fa-cycle/templates/verify/          # template for a project's verify skill
 .claude/skills/verify/                     # this repo's own verify commands
 ```
@@ -314,7 +315,8 @@ Unit tests: run `python3 -m unittest discover -s <folder>` (`python` on a
 Windows python.org install) for each of
 `plugins/fa-cycle/hooks`, `plugins/fa-cycle/skills/run-plan`,
 `plugins/fa-cycle/skills/write-plan`, `plugins/fa-cycle/skills/run-report`,
-`plugins/fa-cycle/evals/reviewer-sqli` and `plugins/fa-general/skills/redate`, or run this repo's `/verify`.
+`plugins/fa-cycle/evals/reviewer-sqli`, `plugins/fa-general/skills/redate` and
+`plugins/fa-general/skills/sounds`, or run this repo's `/verify`.
 
 ## Commit dates (fa-general)
 
@@ -339,6 +341,31 @@ yes. Rewriting leaves files, messages, names and the working tree alone, but
 gives the commits (and later ones on the branch) new hashes and drops
 signatures. It prints a command that undoes it, and never pushes. The skill
 runs only when you type its command.
+
+## Sounds (fa-general)
+
+Claude Code plays a sound when Claude finishes a turn, and another when it has
+waited about six seconds for you to answer a permission prompt or a question:
+
+| | Windows | macOS |
+|---|---|---|
+| Finished | `chimes.wav` | `Glass.aiff` |
+| Waiting for you | `notify.wav` | `Ping.aiff` |
+
+The plugin's own hooks (`hooks/hooks.json`) do this, so the sounds are on as
+soon as it is installed and gone when it is uninstalled, and `settings.json`
+isn't changed. Unattended sessions (`claude -p`) are silent, and so is Linux.
+
+```
+/fa-general:sounds off
+/fa-general:sounds on
+/fa-general:sounds test
+/fa-general:sounds status
+```
+
+`off` applies at once to every session on the machine and survives updates. If
+you had set up the same sounds in `settings.json` by hand, remove them there, or
+they play twice; `status` tells you.
 
 ## Platform support
 
