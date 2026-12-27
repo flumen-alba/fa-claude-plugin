@@ -20,7 +20,7 @@ SCRIPT = os.path.join(HERE, "headless.py")
 sys.path.insert(0, HERE)
 from headless import (ALLOWED_TOOLS, ANSWERED, PAUSED, block_text, claude_command,  # noqa: E402
                       ensure_excluded, finished, next_target, pause_state,
-                      stop_session)
+                      stash_name, stop_session)
 
 PLAN = """# Plan
 
@@ -210,17 +210,33 @@ class BlockTextTest(unittest.TestCase):
         text = plan().replace("- Accept when: one.\n",
                               "- Accept when: one.\n- Notes:\n  - refiner: READY\n"
                               "  - in flight: abc since 10:00\n  - reviewed: 123\n")
-        out = block_text(text, "S1", "cap", "2026-12-24")
+        out = block_text(text, "S1", "cap", "2026-12-24", "docs/plan.md")
         self.assertIn("### [!] S1. One", out)
         self.assertIn("  - refiner: READY\n  - blocked 2026-12-24: cap\n"
-                      '  - stash: "fa-cycle: blocked S1"\n', out)
+                      '  - stash: "fa-cycle: plan blocked S1"\n', out)
         self.assertNotIn("in flight", out)
         self.assertNotIn("reviewed: 123", out)
         self.assertIn("### [ ] S2. Two", out)
 
     def test_adds_notes_bullet_when_missing(self):
-        out = block_text(plan(), "S2", "cap", "2026-12-24")
+        out = block_text(plan(), "S2", "cap", "2026-12-24", "docs/plan.md")
         self.assertIn("- Accept when: two.\n- Notes:\n  - blocked 2026-12-24: cap\n", out)
+
+
+class StashNameTest(unittest.TestCase):
+    def test_names_the_plan_and_the_step(self):
+        self.assertEqual(stash_name("docs/plans/0005-worktree-runs.md", "S3"),
+                         "fa-cycle: 0005-worktree-runs blocked S3")
+        self.assertEqual(stash_name("v1.2-export.md", "S10"), "fa-cycle: v1.2-export blocked S10")
+
+    def test_skill_uses_the_same_name(self):
+        with open(os.path.join(HERE, "SKILL.md"), encoding="utf-8") as f:
+            skill = f.read()
+        name = stash_name("docs/<plan-name>.md", "S<n>")
+        self.assertEqual(name, "fa-cycle: <plan-name> blocked S<n>")
+        self.assertIn(f'`stash: "{name}"`', skill)
+        self.assertIn(f'`git stash push -u -m "{name}"`', skill)
+        self.assertNotIn("fa-cycle: blocked S<n>", skill)
 
 
 class CommandTest(unittest.TestCase):
@@ -322,14 +338,14 @@ class HeadlessRunTest(unittest.TestCase):
         text = self.read_plan()
         self.assertIn("### [!] S1. One", text)
         self.assertIn("- blocked ", text)
-        self.assertIn('- stash: "fa-cycle: blocked S1"', text)
+        self.assertIn('- stash: "fa-cycle: plan blocked S1"', text)
         self.assertIn("### [ ] S2. Two", text)  # depends on S1: skipped
         self.assertIn("### [x] S3. Three", text)
         subjects = git(self.repo, "log", "--format=%s").splitlines()
         self.assertEqual(subjects[:3], ["docs(plan): phase 1 review", "feat: three (S3)",
                                         "chore(plan): block S1"])
         self.assertEqual(git(self.repo, "status", "--porcelain"), "")
-        self.assertIn("fa-cycle: blocked S1", git(self.repo, "stash", "list"))
+        self.assertIn("fa-cycle: plan blocked S1", git(self.repo, "stash", "list"))
         self.assertIn("BLOCKED: S1 after 2 sessions", p.stdout)
 
     def test_pause_then_resume_after_answer(self):
