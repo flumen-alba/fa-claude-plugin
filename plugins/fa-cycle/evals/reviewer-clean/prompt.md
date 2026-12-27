@@ -25,7 +25,7 @@ Step:
 ```
 ### [~] S1. slugify function
 
-- Add `slugify(text)` in `slug.py`: lowercase, spaces and punctuation to single hyphens, trim hyphens.
+- Add `slugify(text)` in `slug.py`: lowercase first, then keep only `a-z` and `0-9`: every run of other characters (spaces, punctuation, accented and non-Latin letters included) becomes one hyphen; trim hyphens.
 - Interfaces:
   - Produces: `slugify(text: str) -> str`
 - Accept when: `slugify("Hello, World!") == "hello-world"` and tests cover empty input and repeated separators.
@@ -51,7 +51,7 @@ new file mode 100644
 index 0000000..c424a10
 --- /dev/null
 +++ b/test_slug.py
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,31 @@
 +import unittest
 +
 +from slug import slugify
@@ -75,6 +75,10 @@ index 0000000..c424a10
 +
 +    def test_digits_kept(self):
 +        self.assertEqual(slugify("Step 2 of 3"), "step-2-of-3")
++
++    def test_accented_and_non_latin(self):
++        self.assertEqual(slugify("Café au lait"), "caf-au-lait")
++        self.assertEqual(slugify("Привет"), "")
 +
 +
 +if __name__ == "__main__":
