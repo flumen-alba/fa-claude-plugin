@@ -129,7 +129,7 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - security: ran
   - done 2026-12-27: 0 rounds, 4 decisions (0 asked, 4 auto)
 
-### [ ] S5. README: two plans at once
+### [x] S5. README: two plans at once
 
 - Value: someone who has never used worktrees can start a second plan without reading git's documentation.
 - Add a README section "Working on two plans at once (fa-cycle)" after "Unattended runs (fa-cycle)". It covers:
@@ -147,6 +147,10 @@ Tried on 2026-12-26 on Windows with throwaway repos:
 - Accept when:
   - the section has every item listed in this step
   - `sh plugins/fa-cycle/hooks/py.sh scripts/check_docs.py` prints `OK`
+- Notes:
+  - refiner: READY 2026-12-27
+  - security: skipped
+  - done 2026-12-27: 0 rounds, 4 decisions (0 asked, 4 auto)
 
 ### [ ] S6. The guard reads every line of a command
 

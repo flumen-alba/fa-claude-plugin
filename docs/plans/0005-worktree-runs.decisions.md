@@ -167,3 +167,51 @@
 - By: auto
 - Cost if wrong: edit test_worktree.py
 - Date: 2026-12-27
+
+## S5 — the worktree's branch name is the plan's `Branch:`, and `main` stands for the base branch
+
+- Class: C2
+- Rule: rule 3 (not visible: wording of the docs)
+- Basis: code: plugins/fa-cycle/skills/run-plan/SKILL.md:39
+- Source: assumption
+- Options: explain both; only the literal commands
+- Choice: explain both
+- By: auto
+- Cost if wrong: edit the README section
+- Date: 2026-12-27
+
+## S5 — say that run-plan stops when the plan's branch is checked out in another worktree
+
+- Class: C2
+- Rule: rule 3 (not visible: wording of the docs)
+- Basis: code: plugins/fa-cycle/skills/run-plan/SKILL.md:39
+- Source: assumption
+- Options: say it; leave it out
+- Choice: say it
+- By: auto
+- Cost if wrong: edit the README section
+- Date: 2026-12-27
+
+## S5 — warn that `git worktree remove` deletes ignored files such as `.env`
+
+- Class: C2
+- Rule: rule 3 (not visible: wording of the docs)
+- Basis: none
+- Source: assumption
+- Options: warn; mention only the refusal on uncommitted changes
+- Choice: warn
+- By: auto
+- Cost if wrong: edit the README section
+- Date: 2026-12-27
+
+## S5 — explain where a worktree's briefs and diffs are only in the new section
+
+- Class: C2
+- Rule: rule 3 (not visible: wording of the docs)
+- Basis: none
+- Source: assumption
+- Options: only in the new section; a remark in each older section too
+- Choice: only in the new section
+- By: auto
+- Cost if wrong: edit the README section
+- Date: 2026-12-27
