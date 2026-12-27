@@ -503,3 +503,63 @@
 - By: auto
 - Cost if wrong: edit the fixture
 - Date: 2026-12-27
+
+## S8 — add a step that fixes the `reviewer-clean` example
+
+- Class: C3
+- Rule: rule 4 (adds work the plan does not decide)
+- Basis: none
+- Source: developer question
+- Options: add step S8; leave the eval as it is
+- Choice: add step S8
+- By: user
+- Cost if wrong: revert the step's commit
+- Date: 2026-12-27
+
+## S8 — the example's diff gets one more test, for accented and non-Latin letters
+
+- Class: C3
+- Rule: rule 4 (an exception to the step's "Don't change the example's diff")
+- Basis: none
+- Source: developer question
+- Options: add the test; keep the diff as it is
+- Choice: add the test
+- By: user
+- Cost if wrong: edit the example in prompt.md
+- Date: 2026-12-27
+
+## S8 — the spec line says "lowercase first, then keep only `a-z` and `0-9`"
+
+- Class: C2
+- Rule: rule 2 (code)
+- Basis: code: plugins/fa-cycle/evals/reviewer-clean/prompt.md:48
+- Source: assumption
+- Options: name the order; leave it out
+- Choice: name the order
+- By: auto
+- Cost if wrong: edit the example in prompt.md
+- Date: 2026-12-27
+
+## S8 — one test method, `test_accented_and_non_latin`, last in the class
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: one method; two separate tests
+- Choice: one method
+- By: auto
+- Cost if wrong: edit the example in prompt.md
+- Date: 2026-12-27
+
+## S8 — the example diff's `index` line keeps its old hash
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: keep it (`git apply` accepts it); update it to the new blob hash
+- Choice: keep it
+- By: auto
+- Cost if wrong: edit the example in prompt.md
+- Date: 2026-12-27

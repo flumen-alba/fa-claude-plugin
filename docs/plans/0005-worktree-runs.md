@@ -201,3 +201,21 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - done 2026-12-27: 0 rounds, 5 decisions (1 asked, 4 auto)
   - verify: the first check after the review failed only on the model eval `reviewer-clean`, which this step does not touch; the kept trace shows a fair finding about its example (`slugify` drops accented letters, its spec names only spaces and punctuation), so no round was counted
   - minor: plugins/fa-cycle/evals/phase-clean/fixture.sh:116 — a title holding a lone surrogate (valid JSON such as `"\ud800"`) raises `UnicodeEncodeError`, a `ValueError`, while the CSV is written, so this rare input still ends in a traceback — catch `(OSError, ValueError) as e` and print `{e}` instead of `{e.strerror}`
+
+### [x] S8. The `reviewer-clean` example is really clean
+
+- Value: the model eval `reviewer-clean` fails now and then, because the example's spec says "spaces and punctuation to single hyphens" while its code also drops letters such as é, and the reviewer sometimes reports that. Verify then fails for no good reason.
+- In `reviewer-clean/prompt.md`, change the spec line of the example step so that it says what the code does: lowercase, keep only `a-z` and `0-9`, turn every run of other characters (accented and non-Latin letters included) into one hyphen, trim hyphens.
+- Add one test to the example's `test_slug.py` for accented and non-Latin letters (approved by the user while the step was built). Change nothing else in the example's diff, and leave the graders and all other evals alone: the check stays as strict as it is.
+- Depends on: none
+- Files: modify `plugins/fa-cycle/evals/reviewer-clean/prompt.md`
+- Run: `claude plugin eval plugins/fa-cycle --case reviewer-clean --ablation none --runs 15 --trust-plugin --no-publish --scaffold --allow-tools Write Edit -j 8 --keep-temp`
+- Expected: 15 of 15 runs pass
+- Accept when:
+  - the spec line in the example matches what `slugify` in the example's diff does, for ASCII and other letters
+  - `reviewer-clean` passes 15 of 15 runs; if a run fails, its finding is read from the trace, and a real flaw it names in the example is fixed
+- Notes:
+  - added 2026-12-27 with the user's approval, found while finishing S7
+  - refiner: READY 2026-12-27
+  - security: skipped
+  - done 2026-12-27: 0 rounds, 5 decisions (2 asked, 3 auto)
