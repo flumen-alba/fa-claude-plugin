@@ -1,0 +1,20 @@
+{
+  "description": "fa-general sounds: one when Claude finishes a turn, another when it waits for you. /fa-general:sounds turns them off and on. Async, so they never hold Claude up.",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/skills/sounds/sounds.sh\" play done", "async": true, "timeout": 15 }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input",
+        "hooks": [
+          { "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/skills/sounds/sounds.sh\" play input", "async": true, "timeout": 15 }
+        ]
+      }
+    ]
+  }
+}
