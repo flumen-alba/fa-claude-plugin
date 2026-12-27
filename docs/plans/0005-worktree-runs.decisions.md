@@ -455,3 +455,51 @@
 - By: auto
 - Cost if wrong: edit one function in git_guard.py and its test
 - Date: 2026-12-27
+
+## S7 — the fixture also reports JSON of the wrong shape and an unreadable items file through `errors.fail`
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "Every command reports errors through it"
+- Source: assumption
+- Options: report these too; handle only invalid JSON
+- Choice: report these too
+- By: auto
+- Cost if wrong: edit the fixture
+- Date: 2026-12-27
+
+## S7 — wording of the fixture's error texts
+
+- Class: C2
+- Rule: rule 3 (not visible: wording of a message)
+- Basis: code: plugins/fa-cycle/evals/phase-clean/fixture.sh:104
+- Source: assumption
+- Options: short texts naming the path; include the JSON parser's message
+- Choice: short texts
+- By: auto
+- Cost if wrong: edit the fixture
+- Date: 2026-12-27
+
+## S7 — the fixture builds all rows before it opens the output file
+
+- Class: C2
+- Rule: rule 3 (not visible: example code inside a test fixture)
+- Basis: none
+- Source: assumption
+- Options: build first, so a bad items file never empties the CSV; write row by row
+- Choice: build first
+- By: auto
+- Cost if wrong: edit the fixture
+- Date: 2026-12-27
+
+## S7 — a shared `assert_fails` helper in the fixture's tests
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: convention
+- Source: assumption
+- Options: shared helper; repeat the checks
+- Choice: shared helper
+- By: auto
+- Cost if wrong: edit the fixture
+- Date: 2026-12-27

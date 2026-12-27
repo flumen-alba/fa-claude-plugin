@@ -1,7 +1,7 @@
 # 0005 — Runs in a git worktree
 
 - Date: 2026-12-26
-- Status: In progress
+- Status: Done
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify/SKILL.md
 - Branch: `feat/worktree-runs`
@@ -181,7 +181,7 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - verify: the developer reported BLOCKED only because the model evals `phase-clean` and `reviewer-clean` failed at random, on the committed version too for `phase-clean`; the orchestrator's full check passed, so the step went on, with no round counted; the fixture's flaw is step S7
   - verify: after round 1 only `phase-clean` failed, twice; the kept trace shows the reviewer naming the fixture flaw that S7 fixes, so no round was counted
 
-### [ ] S7. The `phase-clean` fixture is really clean
+### [x] S7. The `phase-clean` fixture is really clean
 
 - Value: the model eval `phase-clean` fails in about 1 of 5 runs, on `main` too, because its "clean" example has a real flaw that the phase reviewer sometimes reports. Verify then fails for no good reason.
 - The fixture's plan says of `errors.fail`: "Every command reports errors through it". In `export.py` a wrong number of arguments, an items file that isn't valid JSON and an output path that can't be written end in a traceback instead.
@@ -196,3 +196,8 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - `phase-clean` passes 15 of 15 runs; if a run fails, its finding is read from the trace, and a real flaw it names in the fixture is fixed
 - Notes:
   - added 2026-12-27 with the user's approval, found while building S6
+  - refiner: READY 2026-12-27
+  - security: skipped
+  - done 2026-12-27: 0 rounds, 5 decisions (1 asked, 4 auto)
+  - verify: the first check after the review failed only on the model eval `reviewer-clean`, which this step does not touch; the kept trace shows a fair finding about its example (`slugify` drops accented letters, its spec names only spaces and punctuation), so no round was counted
+  - minor: plugins/fa-cycle/evals/phase-clean/fixture.sh:116 — a title holding a lone surrogate (valid JSON such as `"\ud800"`) raises `UnicodeEncodeError`, a `ValueError`, while the CSV is written, so this rare input still ends in a traceback — catch `(OSError, ValueError) as e` and print `{e}` instead of `{e.strerror}`

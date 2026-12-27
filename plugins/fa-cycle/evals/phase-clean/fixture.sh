@@ -99,15 +99,22 @@ import store
 
 
 def main(argv):
+    if len(argv) != 2:
+        errors.fail("usage: export <items file> <out.csv>")
     src, out = argv
     if not os.path.exists(src):
         errors.fail(f"no items file: {src}")
-    items = store.load_items(src)
-    with open(out, "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["title", "done"])
-        for it in items:
-            w.writerow([it["title"], it["done"]])
+    try:
+        rows = [[it["title"], it["done"]] for it in store.load_items(src)]
+    except (OSError, ValueError, KeyError, TypeError):
+        errors.fail(f"not a readable items file: {src}")
+    try:
+        with open(out, "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["title", "done"])
+            w.writerows(rows)
+    except OSError as e:
+        errors.fail(f"cannot write {out}: {e.strerror}")
 
 
 if __name__ == "__main__":
@@ -149,15 +156,24 @@ PY
 fi
 cat > test_export.py <<'PY'
 import csv
+import io
 import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import export
 
 
 class ExportTest(unittest.TestCase):
+    def assert_fails(self, argv, msg):
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            with self.assertRaises(SystemExit) as e:
+                export.main(argv)
+        self.assertEqual(e.exception.code, 2)
+        self.assertTrue(err.getvalue().startswith(f"error: {msg}"), err.getvalue())
+
     def test_export(self):
         with tempfile.TemporaryDirectory() as d:
             src, out = os.path.join(d, "items.json"), os.path.join(d, "out.csv")
@@ -168,8 +184,31 @@ class ExportTest(unittest.TestCase):
                 self.assertEqual(list(csv.reader(f)), [["title", "done"], ["a", "True"]])
 
     def test_missing_items_file(self):
-        with self.assertRaises(SystemExit):
-            export.main(["/nonexistent/items.json", "out.csv"])
+        with tempfile.TemporaryDirectory() as d:
+            src, out = os.path.join(d, "items.json"), os.path.join(d, "out.csv")
+            self.assert_fails([src, out], f"no items file: {src}")
+            self.assertFalse(os.path.exists(out))
+
+    def test_wrong_number_of_arguments(self):
+        for argv in ([], ["items.json"], ["items.json", "out.csv", "extra"]):
+            with self.subTest(argv=argv):
+                self.assert_fails(argv, "usage: export <items file> <out.csv>")
+
+    def test_unreadable_items_file(self):
+        for text in ("{not json", "5", '[{"title": "a"}]'):
+            with self.subTest(text=text), tempfile.TemporaryDirectory() as d:
+                src, out = os.path.join(d, "items.json"), os.path.join(d, "out.csv")
+                with open(src, "w", encoding="utf-8") as f:
+                    f.write(text)
+                self.assert_fails([src, out], f"not a readable items file: {src}")
+                self.assertFalse(os.path.exists(out))
+
+    def test_unwritable_output(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, out = os.path.join(d, "items.json"), os.path.join(d, "missing", "out.csv")
+            with open(src, "w", encoding="utf-8") as f:
+                json.dump([{"title": "a", "done": True}], f)
+            self.assert_fails([src, out], f"cannot write {out}: ")
 PY
 plan x x
 g add -A && g commit -qm "feat(export): Export command (S2)"
