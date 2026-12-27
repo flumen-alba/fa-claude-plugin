@@ -1,7 +1,7 @@
 # 0005 — Runs in a git worktree
 
 - Date: 2026-12-26
-- Status: Not started
+- Status: In progress
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify/SKILL.md
 - Branch: `feat/worktree-runs`
@@ -29,7 +29,7 @@ Tried on 2026-12-26 on Windows with throwaway repos:
 
 ## Phase 1 — Worktree-safe runs
 
-### [ ] S1. The guard follows `cd`
+### [x] S1. The guard follows `cd`
 
 - Value: with worktrees, the clone next door is usually on `main`, and today `cd ../app && git commit` there is not refused.
 - In `git_guard.py`, `check` keeps the current folder while it goes through the simple commands. It starts at `cwd` (the process's folder when `cwd` is `None`). `cd <dir>` changes it; a relative `<dir>` is joined to the current folder, `~` is expanded, and `cd` without an argument goes to the home folder. Options before the folder (`-P`, `-L`, `--`) are skipped.
@@ -51,6 +51,16 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - started on a feature branch, `(cd <main> && git status); git commit -m x` is allowed
   - a test that runs only on Windows refuses `cd /c/... && git commit -m x` and `git -C /c/... commit -m x` for a repo on `main`
   - the existing tests in `test_git_guard.py` pass unchanged
+- Notes:
+  - refiner: READY 2026-12-26
+  - security: ran
+  - done 2026-12-26: 0 rounds, 5 decisions (2 asked, 3 auto)
+  - concern: a quoted argument made only of parentheses, such as `echo ")"`, looks like a real parenthesis, so `(cd <main>; echo ")"; git commit -m x)` started on a feature branch would be allowed (inferred, not tested)
+  - concern: a `cd` in a pipeline or background job (`cd <main> | cat; git commit -m x`) is treated as lasting, though bash runs it in a subshell, so a commit on a feature branch could be refused wrongly (inferred, not tested)
+  - minor: plugins/fa-cycle/hooks/git_guard.py:183 — a `cd` in a pipeline or background job runs in a subshell, but the guard keeps its folder afterwards. Started on `main`, `cd <feature repo> & git commit -m x` or `cd <feature repo> | git commit -m x` commits on `main` and is now allowed; it was refused before this diff. — have `segments` expose `|` and `&`, and don't carry over a `cd` that is part of a pipeline or background job
+  - minor: plugins/fa-cycle/hooks/git_guard.py:180 — `shlex` treats a newline as plain whitespace, so `cd <main>` followed on the next line by `git commit -m x` (or `git push`) becomes one `cd` command, and the git check is skipped. — treat unquoted newlines as command separators in `segments`, with tests (this is step S6)
+  - minor: plugins/fa-cycle/hooks/git_guard.py:182 — on Windows, `os.path.isdir` on a UNC target (`cd //host/share`) makes the hook contact that host, which can send the user's NTLM credentials, before the command is approved. — on Windows, treat targets starting with `//` or `\\` as unknown folders before calling `isdir`
+  - verify: the first check failed only on the model eval `phase-clean`, which this step does not touch; the rerun of the full check passed, so no round was counted
 
 ### [ ] S2. The plan's name in stash names
 

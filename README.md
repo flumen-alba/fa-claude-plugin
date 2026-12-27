@@ -70,7 +70,7 @@ plugins/fa-cycle/templates/verify/          # template for a project's verify sk
 
 ## The cycle at a glance (fa-cycle)
 
-<!-- docs checked: fa-cycle 0.2.8 -->
+<!-- docs checked: fa-cycle 0.2.9 -->
 
 Blue is a skill, green is an agent (or a stage that uses one), and yellow is
 where you act or decide. The skills call the agents for you. Not shown are the
@@ -303,7 +303,9 @@ main..HEAD --plan <plan file>`.
 
 - **Run guard.** In a session that has started `/fa-cycle:run-plan`, and inside
   `fa-cycle` subagents anywhere, Bash calls that push, force or throw away work,
-  or commit on `main`/`master`, are refused (`hooks/git_guard.py`). Other sessions
+  or commit on `main`/`master`, are refused (`hooks/git_guard.py`). The guard
+  follows `cd` and `git -C`, so a commit in another clone that is on `main` is
+  refused too, and one in a clone on a feature branch is not. Other sessions
   and other subagents are not affected; `git push` works as usual there. The
   guard stays on in a run-plan session until it ends or is `/clear`ed.
 - **Test gate.** When `fa-cycle:developer` reports DONE, the project's verify
