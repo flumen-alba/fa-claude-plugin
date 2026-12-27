@@ -1,0 +1,141 @@
+# 0005 — Runs in a git worktree
+
+- Date: 2026-12-26
+- Status: Not started
+- Plugin: `fa-cycle` (`plugins/fa-cycle/`)
+- Verify: from .claude/skills/verify/SKILL.md
+- Branch: `feat/worktree-runs`
+- Security paths: `plugins/fa-cycle/hooks/*.py`
+- Constraints: Python standard library only; everything works on Windows and macOS (README, "Platform support")
+- Review focus:
+  - the guard lets a commit on `main` through after `cd` — a `test_git_guard.py` test with `cd <repo on main> && git commit -m x`
+  - the guard refuses a commit it allowed before — a test with `(cd <repo on main> && git status); git commit -m x` started on a feature branch
+  - `run-plan` and `headless.py` name the same stash differently — a test that the text of `run-plan/SKILL.md` has the format `headless.py` uses
+  - a script writes into the wrong checkout when `.git` is a file — tests that run `brief.py`, `phase.py` and `headless.py` in a real worktree
+
+This plan makes `/fa-cycle:run-plan` safe to use in a git worktree of one repo, so two plans of that repo can be built at the same time, each in its own folder.
+It also closes a gap in the run guard found while planning: only the first line of a command is checked (S6).
+Left out: one ticket across several repos (plan 0006), and creating or removing worktrees for the user.
+
+## What was checked before writing this plan
+
+Tried on 2026-12-26 on Windows with throwaway repos:
+
+- In a worktree, `git rev-parse --git-path fa-cycle/...` is an absolute path in `<main clone>/.git/worktrees/<name>/`. That is outside the session's folder, so Claude Code asks for permission before an agent may read a step brief or a phase diff there. Starting with `--add-dir <that folder>` removes the question.
+- With the `--allowedTools` list that `headless.py` passes, the file is read without `--add-dir`.
+- `info/exclude` and the stash list are shared by all worktrees of a repo.
+- git refuses to switch to a branch that is checked out in another worktree.
+- A hook with the filter `Bash(git *)` also starts for `cd ../app && git status`, so `hooks.json` needs no change.
+
+## Phase 1 — Worktree-safe runs
+
+### [ ] S1. The guard follows `cd`
+
+- Value: with worktrees, the clone next door is usually on `main`, and today `cd ../app && git commit` there is not refused.
+- In `git_guard.py`, `check` keeps the current folder while it goes through the simple commands. It starts at `cwd` (the process's folder when `cwd` is `None`). `cd <dir>` changes it; a relative `<dir>` is joined to the current folder, `~` is expanded, and `cd` without an argument goes to the home folder. Options before the folder (`-P`, `-L`, `--`) are skipped.
+- When the target is not an existing folder (a variable, `cd -`, a wrong path), the current folder stays as it was.
+- A `cd` inside `( ... )` counts only up to the closing parenthesis. A `cd` inside `bash -c "..."` counts only inside that string, which starts in the current folder.
+- `git -C <path>` is taken relative to the current folder. Several `-C` options add up, as in git.
+- On Windows, a Git Bash path such as `/c/code/app` is read as `C:/code/app`, for `cd` and for `-C`. Today git can't open such a path, so the check on `main` passes silently.
+- Only the check for commits on `main` or `master` depends on the folder; all other refusals stay as they are. Update the module's docstring.
+- Bump the plugin version to `0.2.9`. Check the README as `CLAUDE.md` says, add to "Guards (fa-cycle)" that the guard follows `cd`, and set the `docs checked` line.
+- Depends on: none
+- Files: modify `plugins/fa-cycle/hooks/git_guard.py`, `plugins/fa-cycle/hooks/test_git_guard.py`, `plugins/fa-cycle/.claude-plugin/plugin.json`, `README.md`
+- Interfaces:
+  - Produces: `check(command, cwd=None)` with the same signature and return values as before
+- Run: `sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/hooks`
+- Expected: all tests pass
+- Accept when:
+  - started on a feature branch, these are refused, where `<main>` is a repo on `main`: `cd <main> && git commit -m x` with an absolute and with a relative path, `cd <main>; git merge y`, `bash -c 'cd <main> && git commit -m x'`, and `git -C <parent of main> -C <name of main> commit -m x`
+  - started on `main`, `cd <feature repo> && git commit -m x` is allowed, and `cd missing; git commit -m x` and `cd "$X"; git commit -m x` are refused
+  - started on a feature branch, `(cd <main> && git status); git commit -m x` is allowed
+  - a test that runs only on Windows refuses `cd /c/... && git commit -m x` and `git -C /c/... commit -m x` for a repo on `main`
+  - the existing tests in `test_git_guard.py` pass unchanged
+
+### [ ] S2. The plan's name in stash names
+
+- Value: worktrees share one stash list, so two plans that both block their S3 give two stashes with the same name.
+- The new name is `fa-cycle: <plan-name> blocked S<n>`, where `<plan-name>` is the plan's file name without `.md`, for example `fa-cycle: 0005-worktree-runs blocked S3`.
+- Add `stash_name` to `headless.py`. `block_step` uses it for `git stash push`, and `block_text` for the `stash:` notes line. `block_text` gets the plan's path as a new last argument.
+- Change the name in section 7 of `run-plan/SKILL.md` (the notes line and the `git stash push` command), in the docstring of `headless.py`, and in the README section "Commits (fa-cycle)". There, also say to find the stash by its name in `git stash list`, because `git stash apply` without a stash takes the newest one, which can be another worktree's.
+- `report.py` prints the `stash:` notes line as it is, so old names in existing plans still work. Don't change it.
+- Depends on: S1
+- Files: modify `plugins/fa-cycle/skills/run-plan/headless.py`, `plugins/fa-cycle/skills/run-plan/test_headless.py`, `plugins/fa-cycle/skills/run-plan/SKILL.md`, `README.md`
+- Interfaces:
+  - Produces: `stash_name(plan: str, sid: str) -> str`, `block_text(text, sid, reason, today, plan)`
+- Run: `sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/run-plan`
+- Expected: all tests pass
+- Accept when:
+  - `stash_name("docs/plans/0005-worktree-runs.md", "S3")` returns `fa-cycle: 0005-worktree-runs blocked S3`
+  - a headless test finds the same new name in `git stash list` and in the step's notes
+  - a test checks that `run-plan/SKILL.md` contains `fa-cycle: <plan-name> blocked S<n>` and no longer contains `fa-cycle: blocked S<n>`
+
+### [ ] S3. run-plan starts well in a worktree
+
+- Value: the user hears at the start, once, what a worktree run needs, instead of a permission question for every step.
+- In section 1 (Preflight) of `run-plan/SKILL.md`, extend the branch item: if git refuses to switch because the plan's branch is checked out in another worktree, stop and tell the user the folder that git names. Never use `--ignore-other-worktrees` and never make a second branch instead.
+- Add a preflight item after the branch item. Run `git rev-parse --absolute-git-dir` and `git rev-parse --path-format=absolute --git-common-dir`. When the two folders differ, this is a worktree: print one line, `WORKTREE: step briefs and diffs are in <absolute git dir>. If Claude Code asks for permission to read there, allow it, or type /add-dir <absolute git dir>`, and go on without waiting. In one-step mode print nothing, because `headless.py` already allows reading.
+- Update the references to preflight item numbers in the same file (`1.1`, `1.3`) if the numbering changes.
+- In section 3 of the same file and wherever it says that a file is inside `.git`, keep the wording: it is still true, since a worktree's git folder is inside the main clone's `.git`.
+- Files: modify `plugins/fa-cycle/skills/run-plan/SKILL.md`
+- Accept when:
+  - the skill file has the stop rule for a branch checked out elsewhere and names `--ignore-other-worktrees` as forbidden
+  - the skill file has both `git rev-parse` commands, the `WORKTREE:` line, and the exception for one-step mode
+  - every reference to a preflight item in the skill file points to the right item
+
+### [ ] S4. Tests in a real worktree
+
+- Value: the scripts are only tested in plain clones, where `.git` is a folder.
+- Create `test_worktree.py`. Its `setUp` makes a repo in a temporary folder with a committed two-step plan `docs/plan.md`, a branch `main`, and a worktree on `feat/x` in a neighbouring folder made with `git worktree add`. Import the scripts' functions, or run the scripts with `sys.executable` in the worktree.
+- The tests:
+  - `brief.py docs/plan.md S1` writes the brief to a file that exists in the worktree's own git folder, and `git status --porcelain` is empty in both checkouts
+  - `phase.py docs/plan.md diff 1`, after one step commit in the worktree, writes a diff with that step's file to the worktree's own git folder
+  - `ensure_excluded` run in the worktree adds one line to the shared exclude file, and a pause file in the worktree doesn't show in `git status --porcelain`
+  - `block_step` run in the worktree commits on `feat/x`, leaves `main` at its old commit, leaves the worktree clean, and leaves an uncommitted edit in the main clone as it was
+  - `verify_gate.find_plan`, given a prompt that names the brief's absolute path first and then `docs/plan.md`, returns the plan and not the brief
+- If a test shows a bug in one of these scripts, fix it in the same step and say so in the report.
+- Depends on: S2
+- Files: create `plugins/fa-cycle/skills/run-plan/test_worktree.py`
+- Interfaces:
+  - Consumes: `stash_name`
+- Run: `sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/run-plan`
+- Expected: all tests pass, with `test_worktree.py` among them
+- Accept when:
+  - all five tests exist, use a worktree made with `git worktree add`, and pass
+  - the tests remove their temporary folders on Windows too, where git makes some files read-only
+
+### [ ] S5. README: two plans at once
+
+- Value: someone who has never used worktrees can start a second plan without reading git's documentation.
+- Add a README section "Working on two plans at once (fa-cycle)" after "Unattended runs (fa-cycle)". It covers:
+  - what a worktree is, in two sentences: a second folder of the same repo, on its own branch, sharing the commits and the stash list
+  - the commands, from the main clone: `git worktree add -b feat/csv-export ../app-csv-export main`, then `cd ../app-csv-export`, then `claude --add-dir "$(git rev-parse --absolute-git-dir)"`, with one sentence on why `--add-dir` is there
+  - that the plan file must be committed on the base branch, or be created in the worktree, because uncommitted files don't come along
+  - that ignored files don't come along either: install dependencies and copy files such as `.env` first, or the verify commands fail
+  - what stays shared: ports, databases and other services used by the tests can still clash
+  - one run per worktree, and never two runs of one plan
+  - removing it after the merge: `git worktree remove ../app-csv-export`, which refuses while there are uncommitted changes
+- Say in one sentence that this is for one repo, and that plans across several repos aren't supported.
+- Check the README and its diagram as `CLAUDE.md` says for the changes of S1 to S3.
+- Depends on: S2, S3
+- Files: modify `README.md`
+- Accept when:
+  - the section has every item listed in this step
+  - `sh plugins/fa-cycle/hooks/py.sh scripts/check_docs.py` prints `OK`
+
+### [ ] S6. The guard reads every line of a command
+
+- Value: `git_guard.py` treats a line break as a space, so in a command of several lines only the first line is checked. Today `git status`, a line break and `git push` is let through.
+- In `segments`, an unquoted line break (`\n` or `\r\n`) separates commands, as `;` does. A backslash at the end of a line still continues the command on the next one. A line break inside quotes, such as in a commit message of several lines, separates nothing.
+- The body of a here-document (`<<EOF`, `<<'EOF'`, `<<"EOF"`, `<<-EOF`) is text, not commands: skip the lines from the one after the `<<` up to and including the end word. `run-plan` passes the explorer's block this way. The rest of the line that holds the `<<`, and the lines after the end word, are still checked.
+- `<<<` and a `<<` inside quotes don't start a here-document, so the lines after them are checked.
+- If the quotes are unbalanced, the existing fallback split also treats a line break as a separator.
+- Depends on: S1
+- Files: modify `plugins/fa-cycle/hooks/git_guard.py`, `plugins/fa-cycle/hooks/test_git_guard.py`
+- Run: `sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/hooks`
+- Expected: all tests pass
+- Accept when:
+  - these are refused, where `⏎` is a line break: `git status⏎git push`, `echo hi⏎git reset --hard`, `git commit \⏎--amend -m x`, `cat <<'EOF'⏎text⏎EOF⏎git push`, `cat <<< x⏎git push`, `echo "<<EOF"⏎git push`, and, started on a feature branch, `cd <repo on main>⏎git commit -m x`
+  - these are allowed: `cat <<'EOF'⏎git push⏎EOF`, and `git commit -m "one⏎git push"` on a feature branch
+  - `git status` and `git push` separated by `\r\n` is refused
+  - the tests that were in `test_git_guard.py` before this step pass unchanged
