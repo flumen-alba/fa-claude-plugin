@@ -34,6 +34,9 @@ through `.claude/settings.json`) or `--scope local` (just you).
 
 Check that it installed with `claude plugin list`.
 
+If you can't install plugins on a machine, see
+[Appendix 1](#appendix-1-using-the-plugins-without-installing-them).
+
 ## Update
 
 ```
@@ -435,3 +438,43 @@ and verify runs it.
 A branch that changes the workflow must also check this README and its diagram;
 `CLAUDE.md` says how. `scripts/check_docs.py` checks the names in them and that
 the `docs checked` line has the plugin's current version, and verify runs it.
+
+## Appendix 1. Using the plugins without installing them
+
+Use this when `claude plugin install` isn't an option, for example because
+something on the machine clears `~/.claude/plugins` or removes the marketplace.
+Claude Code then reads the plugins straight from a clone of this repo. It needs
+Claude Code 2.1.280 or later (`claude --version`).
+
+On macOS (zsh):
+
+```sh
+git clone https://github.com/flumen-alba/fa-claude-plugin ~/code/fa-claude-plugin
+echo 'export CLAUDE_CODE_PLUGIN_DIRS="$HOME/code/fa-claude-plugin/plugins"' >> ~/.zshrc
+source ~/.zshrc
+claude plugin list
+```
+
+The list should show `fa-cycle@inline` and `fa-general@inline` as loaded, under
+"Session-only plugins". If it doesn't, managed settings may have turned this
+off. On a managed machine, check that loading your own plugins is allowed.
+
+- **Paths.** Use absolute paths: Claude Code skips relative ones. Keep the
+  clone outside `~/.claude`. To load only one plugin, end the path with
+  `/plugins/fa-cycle` or `/plugins/fa-general`. To list several paths, separate
+  them with `:` (`;` on Windows).
+- **One session only.** Run
+  `claude --plugin-dir ~/code/fa-claude-plugin/plugins` instead of setting the
+  variable. Don't rely on the flag for unattended runs: `headless.py` starts
+  its own `claude` sessions and doesn't pass the flag on, but they do inherit
+  the variable.
+- **Apps opened from the Dock** may not see a variable set in `~/.zshrc`.
+- **Update.** Run `git -C ~/code/fa-claude-plugin pull`, then `/reload-plugins`
+  or start a new session. You get whatever branch the clone has checked out.
+- **Already installed plugins.** The copy from the clone replaces an installed
+  plugin of the same name, so hooks don't run twice.
+- **Sounds.** `/fa-general:sounds off` is saved in
+  `~/.claude/plugins/data/fa-general-inline/`, apart from an installed copy's
+  setting. If that folder is cleared, sounds are on again.
+
+Skills, agents and hooks work, under the same names, as in an installed plugin.
