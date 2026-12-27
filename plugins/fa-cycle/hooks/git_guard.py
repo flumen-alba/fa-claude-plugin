@@ -20,13 +20,16 @@ Refused:
   - git checkout -- <path> and git restore of the worktree (they discard edits)
   - git commit --amend (a blocked step's stash sits on the last commit)
   - git commit (or merge, cherry-pick, revert, am) while on main or master,
-    or with an explicit -C path whose branch is main or master
+    in the folder the command runs in: the guard follows cd (in a subshell
+    only up to its closing parenthesis) and git -C. A cd to something that is
+    not an existing folder, such as a variable or "cd -", is ignored
   The same checks run on the inner command of bash -c / sh -c.
 
 It is a guard against slips, not a sandbox: a command built at run time
 (eval, a script file, an alias) can still get past it.
 """
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -40,7 +43,11 @@ SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")", "{", "}", "!", "then", "do", 
 
 
 def segments(command):
-    """Split a shell command into simple commands, as lists of words."""
+    """Split a shell command into simple commands, as lists of words.
+
+    Each parenthesis is yielded too, as the string "(" or ")", so that the
+    caller can see where a subshell starts and ends.
+    """
     lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|(){}")
     lexer.whitespace_split = True
     lexer.commenters = ""
@@ -54,10 +61,34 @@ def segments(command):
             if current:
                 yield current
             current = []
+            yield from (c for c in word if c in "()")
         else:
             current.append(word)
     if current:
         yield current
+
+
+def native(path):
+    """Return a path from a shell command as this system's Python and git read it."""
+    if os.name == "nt":  # Git Bash: /c/code -> C:/code
+        path = re.sub(r"^/([A-Za-z])(?:/|$)", lambda m: m.group(1).upper() + ":/", path)
+    return os.path.expanduser(path)
+
+
+def cd_target(words):
+    """Return the folder that words cd to, or None if they don't run cd."""
+    i = 0
+    while i < len(words) and (re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[i])
+                              or words[i] in {"command", "builtin"}):
+        i += 1
+    if words[i:i + 1] != ["cd"]:
+        return None
+    i += 1
+    while i < len(words) and re.match(r"^-.", words[i]):
+        i += 1
+        if words[i - 1] == "--":
+            break
+    return native(words[i] if i < len(words) else "~")
 
 
 def git_call(words):
@@ -75,7 +106,7 @@ def git_call(words):
         opt = words[i]
         if opt in VALUE_OPTS and i + 1 < len(words):
             if opt == "-C":
-                path = words[i + 1]
+                path = os.path.join(path or "", native(words[i + 1]))
             i += 2
         else:
             i += 1
@@ -136,16 +167,30 @@ def refusal(sub, args, cwd, path):
 
 def check(command, cwd=None):
     """Return the refusal reason for a Bash command, or None if it may run."""
+    folders = [cwd or "."]  # the current folder, one entry per open subshell
     for words in segments(command):
+        if words == "(":
+            folders.append(folders[-1])
+            continue
+        if words == ")":
+            if len(folders) > 1:
+                folders.pop()
+            continue
+        target = cd_target(words)
+        if target is not None:
+            folder = os.path.normpath(os.path.join(folders[-1], target))
+            if os.path.isdir(folder):
+                folders[-1] = folder
+            continue
         # bash -c "..." / sh -c "...": check the inner command too.
         if len(words) >= 3 and re.search(r"(^|[/\\])(ba|z)?sh(\.exe)?$", words[0]) and words[1] == "-c":
-            reason = check(words[2], cwd)
+            reason = check(words[2], folders[-1])
             if reason:
                 return reason
             continue
         call = git_call(words)
         if call:
-            reason = refusal(call[1], call[2], cwd, call[0])
+            reason = refusal(call[1], call[2], folders[-1], call[0])
             if reason:
                 return reason
     return None
