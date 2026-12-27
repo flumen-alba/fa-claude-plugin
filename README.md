@@ -276,6 +276,47 @@ the steps that don't depend on it. Exit codes: 0 no step ready, 3 paused, 1 a
 failure the script can't recover from (for example a phase review or the
 cleanup that did not finish in 2 sessions), 2 bad usage or no `claude` on PATH.
 
+## Working on two plans at once (fa-cycle)
+
+A git worktree is a second folder of the same repo, with its own branch checked
+out. It shares the commits and the stash list with your main clone, but has its
+own files, so a run in one folder doesn't touch the files in the other. This is
+for two plans of one repo; a plan that spans several repos isn't supported.
+
+From the main clone, create the worktree and start Claude Code in it:
+
+```sh
+git worktree add -b feat/csv-export ../app-csv-export main
+cd ../app-csv-export
+claude --add-dir "$(git rev-parse --absolute-git-dir)"
+```
+
+Use the plan's `Branch:` as the branch name, and put the branch the work starts
+from in place of `main`. `--add-dir` is there because a worktree's step briefs,
+diffs and run report are kept in the main clone's `.git/worktrees/` folder,
+outside the folder you started in, and without it Claude Code asks before
+reading them.
+Then run `/fa-cycle:run-plan <plan>` as usual.
+
+- **The plan file.** Uncommitted files don't come along. Commit the plan on the
+  base branch before you create the worktree, or write the plan in the worktree.
+- **Ignored files** don't come along either. Install the dependencies and copy
+  files such as `.env` first, or the verify commands fail.
+- **Still shared.** Ports, databases and other services that the tests use can
+  clash when both runs test at the same time.
+- **One run per worktree**, and never two runs of the same plan. Git allows a
+  branch in only one worktree at a time: if the plan's branch is checked out in
+  another one, `run-plan` stops and names that folder.
+
+After the merge, remove the worktree from the main clone:
+
+```sh
+git worktree remove ../app-csv-export
+```
+
+Git refuses while the worktree has uncommitted changes. Ignored files don't
+count, so a changed `.env` is deleted without a warning.
+
 ## Commits (fa-cycle)
 
 Each finished step is one commit, in the `fa-cycle:commit-conventions` format:
