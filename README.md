@@ -290,8 +290,12 @@ Security: skipped
 
 A blocked step commits only the plan and its decisions file (if there is one)
 as `chore(plan): block S<n>`. Its code is not committed: `run-plan` puts it
-aside with `git stash push -u -m "fa-cycle: blocked S<n>"`, so you can get it
-back later with `git stash apply`.
+aside with `git stash push -u -m "fa-cycle: <plan-name> blocked S<n>"`, where
+`<plan-name>` is the plan's file name without `.md`. To get it back later, find
+the stash by that name in `git stash list` and apply that one, for example
+`git stash apply "stash@{1}"`. Don't run `git stash apply` without a stash: it
+takes the newest one, and all worktrees of a repo share one stash list, so that
+can be another worktree's.
 `skills/run-plan/commits.py` checks each message before `run-plan` commits it,
 and the run's whole range for the run report (`## Commits`). To check a
 branch by hand: `python3 plugins/fa-cycle/skills/run-plan/commits.py range

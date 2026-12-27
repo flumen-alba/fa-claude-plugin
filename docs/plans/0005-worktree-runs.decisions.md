@@ -59,3 +59,27 @@
 - By: auto
 - Cost if wrong: edit segments and check; S6 edits the same function
 - Date: 2026-12-26
+
+## S2 — `stash_name` takes the plan's name from `side_files`
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: code: plugins/fa-cycle/skills/run-plan/headless.py:63
+- Source: assumption
+- Options: strip `.md` through side_files; `os.path.splitext`, which removes any extension
+- Choice: side_files
+- By: auto
+- Cost if wrong: edit one helper and its test
+- Date: 2026-12-26
+
+## S2 — the README example quotes the stash: `git stash apply "stash@{1}"`
+
+- Class: C2
+- Rule: rule 3 (not visible: wording of the docs)
+- Basis: none
+- Source: assumption
+- Options: quoted, which also works in PowerShell; unquoted; no example
+- Choice: quoted
+- By: auto
+- Cost if wrong: edit one README sentence
+- Date: 2026-12-26

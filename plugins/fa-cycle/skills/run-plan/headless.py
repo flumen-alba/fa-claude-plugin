@@ -16,8 +16,8 @@ is ready. A session that ends without finishing its step
 (a crash, a timeout or no progress) counts against that step; after 2 such
 sessions the script marks the step `[!]`, commits the plan and decisions files
 as `chore(plan): block S<n>`, puts the step's code aside with
-`git stash push -u -m "fa-cycle: blocked S<n>"`, and goes on with the steps
-that don't depend on it. The 3 fix rounds stay inside run-plan.
+`git stash push -u -m "fa-cycle: <plan-name> blocked S<n>"`, and goes on with
+the steps that don't depend on it. The 3 fix rounds stay inside run-plan.
 
 The pause file is added to `.git/info/exclude`, so git status, `git add -A`
 and `git stash -u` never see it.
@@ -198,14 +198,20 @@ def ensure_excluded(root, pause):
         f.write(("\n" if current and not current.endswith("\n") else "") + entry + "\n")
 
 
-def block_text(text, sid, reason, today):
+def stash_name(plan, sid):
+    """The name of a blocked step's stash. Worktrees share one stash list, so it names the plan."""
+    name = os.path.basename(side_files(plan)[1])[:-len(".decisions.md")]
+    return f"fa-cycle: {name} blocked {sid}"
+
+
+def block_text(text, sid, reason, today, plan):
     """The plan text with sid marked [!] and the blocked notes lines added."""
     lines = text.splitlines()
     secs, _ = sections(lines)
     start, end = secs[sid]
     head = re.sub(r"^### \[.\]", "### [!]", lines[start], count=1)
     body = [line for line in lines[start + 1:end] if not NOTE_DROP.match(line)]
-    add = [f"  - blocked {today}: {reason}", f'  - stash: "fa-cycle: blocked {sid}"']
+    add = [f"  - blocked {today}: {reason}", f'  - stash: "{stash_name(plan, sid)}"']
     idx = next((i for i, line in enumerate(body) if line.startswith("- Notes:")), None)
     if idx is None:
         last = max((i for i, line in enumerate(body) if line.strip()), default=-1)
@@ -231,13 +237,13 @@ def block_step(root, plan, sid, reason):
     if problems:
         return f"bad block commit message for {sid}: {'; '.join(problems)}"
     with open(plan, "w", encoding="utf-8", newline="") as f:
-        f.write(block_text(text, sid, reason, datetime.date.today().isoformat()))
+        f.write(block_text(text, sid, reason, datetime.date.today().isoformat(), plan))
     files = [paths.rel(p, root) for p in side_files(plan) if os.path.isfile(p)]
     try:
         git("add", "--", *files, cwd=root)
         git("commit", "-m", message, "--", *files, cwd=root)
         if git("status", "--porcelain", cwd=root).strip():
-            git("stash", "push", "-u", "-m", f"fa-cycle: blocked {sid}", cwd=root)
+            git("stash", "push", "-u", "-m", stash_name(plan, sid), cwd=root)
     except subprocess.CalledProcessError as e:
         return f"git failed while blocking {sid}: {(e.stderr or '').strip()}"
     return None

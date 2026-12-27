@@ -62,7 +62,7 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - minor: plugins/fa-cycle/hooks/git_guard.py:182 — on Windows, `os.path.isdir` on a UNC target (`cd //host/share`) makes the hook contact that host, which can send the user's NTLM credentials, before the command is approved. — on Windows, treat targets starting with `//` or `\\` as unknown folders before calling `isdir`
   - verify: the first check failed only on the model eval `phase-clean`, which this step does not touch; the rerun of the full check passed, so no round was counted
 
-### [ ] S2. The plan's name in stash names
+### [x] S2. The plan's name in stash names
 
 - Value: worktrees share one stash list, so two plans that both block their S3 give two stashes with the same name.
 - The new name is `fa-cycle: <plan-name> blocked S<n>`, where `<plan-name>` is the plan's file name without `.md`, for example `fa-cycle: 0005-worktree-runs blocked S3`.
@@ -79,6 +79,13 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - `stash_name("docs/plans/0005-worktree-runs.md", "S3")` returns `fa-cycle: 0005-worktree-runs blocked S3`
   - a headless test finds the same new name in `git stash list` and in the step's notes
   - a test checks that `run-plan/SKILL.md` contains `fa-cycle: <plan-name> blocked S<n>` and no longer contains `fa-cycle: blocked S<n>`
+- Notes:
+  - refiner: READY 2026-12-26
+  - security: skipped
+  - done 2026-12-26: 0 rounds, 2 decisions (0 asked, 2 auto)
+  - minor: plugins/fa-cycle/skills/run-plan/SKILL.md:137 — still says "so the user can `git stash apply` it later", which suggests the bare command; same point as the concern below — say "so the user can find it by that name in `git stash list` and apply that one later"
+  - concern: section 7 of `run-plan/SKILL.md` still says "so the user can `git stash apply` it later"; the warning about the shared stash list is only in the README
+  - verify: the model eval `phase-clean` failed once in the developer's full run and once in the first check; run alone it passed 5 of 5 on this branch and 5 of 5 on `main`, and this step does not touch its agent or fixture, so no round was counted
 
 ### [ ] S3. run-plan starts well in a worktree
 
