@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -128,6 +129,145 @@ class FollowsCd(unittest.TestCase):
         path = f"/{drive[0].lower()}" + rest.replace("\\", "/")
         self.assertRefused(f'cd "{path}" && git commit -m x')
         self.assertRefused(f'git -C "{path}" commit -m x')
+
+
+class SeveralLines(unittest.TestCase):
+    def setUp(self):
+        self.repo = make_repo("feat/x")
+
+    def assertRefused(self, *commands):
+        for c in commands:
+            self.assertIsNotNone(git_guard.check(c, self.repo), c)
+
+    def assertAllowed(self, *commands):
+        for c in commands:
+            self.assertIsNone(git_guard.check(c, self.repo), c)
+
+    def test_line_break_separates_commands(self):
+        self.assertRefused("git status\ngit push", "git status\r\ngit push", "echo hi\ngit reset --hard",
+                           "git status &&\ngit push", "bash -c 'git status\ngit push'")
+
+    def test_cd_on_its_own_line(self):
+        main = os.path.basename(make_repo("main"))
+        self.assertRefused(f"cd ../{main}\ngit commit -m x")
+        self.assertAllowed(f"(\ncd ../{main}\ngit status\n)\ngit commit -m x")
+
+    def test_continued_line(self):
+        self.assertRefused("git commit \\\n--amend -m x", "git commit \\\r\n--amend -m x", "git \\\n  push")
+        self.assertAllowed("echo \\\ngit push")
+
+    def test_quoted_line_break(self):
+        self.assertAllowed('git commit -m "one\ngit push"', "git commit -m 'one\ngit push'",
+                           'git commit -m "a \\"b\\"\ngit push"')
+        self.assertRefused('git commit -m "one\ntwo"\ngit push')
+
+    def test_heredoc_body_is_text(self):
+        for start in ["<<EOF", "<<'EOF'", '<<"EOF"', "<<\\EOF", "<< EOF", "<<-EOF"]:
+            self.assertAllowed(f"cat {start}\ngit push\nEOF", f"cat {start}\r\ngit push\r\nEOF\r\n",
+                               f"cat {start}\ndon't\ngit push\nEOF\ngit status")
+            self.assertRefused(f"cat {start}\ntext\nEOF\ngit push", f"cat {start}\ndon't\nEOF\ngit push",
+                               f"cat {start} && git push\ntext\nEOF")
+
+    def test_heredoc_end_word(self):
+        self.assertAllowed("cat <<-EOF\n\tgit push\n\tEOF", "cat <<EOF\n EOF\ngit push\nEOF",
+                           "cat <<A <<B\ngit push\nA\ngit push\nB")
+        self.assertRefused("cat <<-EOF\n\ttext\n\tEOF\ngit push", "cat <<A <<B\nA\nB\ngit push")
+
+    def test_not_a_heredoc(self):
+        self.assertRefused("cat <<< x\ngit push\nx", 'echo "<<EOF"\ngit push\nEOF', "echo '<<EOF'\ngit push\nEOF",
+                           "echo \\<<EOF\ngit push", "echo $((1 << 2))\ngit push", "git status # <<EOF\ngit push\nEOF")
+
+    def test_comments(self):
+        self.assertRefused("# don't\ngit push # don't", "echo a#b; git push", "echo \\ #; git push",
+                           "echo '' '#'; git push")
+        self.assertAllowed("# git push\ngit status", "git status # then; git push")
+
+    def test_hash_is_not_a_comment(self):
+        self.assertRefused('git commit -m "$(printf "fix #12")" && git push',
+                           'git commit -m "`printf "fix #12"`" && git push',
+                           'git commit -m "$(printf "$(printf "fix #12")")" && git push',
+                           'echo "${x:-"a #b"}" && git push', "echo ${x/ #/}; git push",
+                           "echo $(echo a)#b && git push",
+                           "echo `echo a # b` && git push", 'echo "$( (echo a) ; echo "b #c")" && git push')
+        self.assertRefused("echo $(echo a # b)\ngit push", 'echo "$(echo a) #b" && git push')
+
+    def test_parenthesis_in_expansion(self):
+        main = os.path.basename(make_repo("main"))
+        self.assertRefused("echo ${x%%(*}; (git push)", 'echo "${x%%(*}"; (git push)',
+                           f"v=${{x%%(*}}; (cd ../{main} && git commit -m x)", "echo ${x#*)}; (git push)")
+
+    def test_commands_in_expansions(self):
+        main = os.path.basename(make_repo("main"))
+        self.assertRefused('echo "$(git push)"', "echo $(git push)", "echo `git push`", 'echo "`git push`"',
+                           'echo "${x:-$(git push)}"', 'echo "$(echo # "\ngit push\n)"',
+                           "git -C $(pwd) push", "echo ${ git push; }", 'echo "${| git push; }"',
+                           f'cd ../{main} && echo "$(git commit -m x)" && cd missing')
+        self.assertAllowed('x="$(git rev-parse HEAD)"', "echo '$(git push)' '`git push`'", "echo \\`git push\\`",
+                           'echo "\\$(git push)"', f'x="$(cd ../{main} && pwd)"; git commit -m x')
+
+    def test_nested_quotes(self):
+        self.assertRefused('echo "${x:-"it\'s"}" \'a\' && git push', "echo $'it\\'s' '; ' && git push",
+                           "echo `echo a # don't` && git push")
+
+    def test_comment_after_parenthesis(self):
+        self.assertRefused("(echo a)# don't\ngit push # don't", "a=(1)#b; git push")
+        self.assertAllowed("(echo a)# b; git push")
+
+    def test_quotes_in_expansions(self):
+        self.assertRefused('echo "${x:-it\'s}"\ngit push', 'echo "$(echo "a\nb")"\ngit push',
+                           "echo '$('\ngit push", "echo '`${'\ngit push", "echo \\$\\(\ngit push")
+        self.assertAllowed('git commit -m "$(printf "one\ngit push")"')
+
+    def test_commit_message_from_heredoc(self):
+        for body in ["don't\ngit push", '5" wide\ngit push', 'say "one\ngit push" x']:
+            c = f"git commit -m \"$(cat <<'EOF'\n{body}\nEOF\n)\""
+            self.assertAllowed(c)
+            self.assertRefused(c + "\ngit push", c + " && git push")
+
+    def test_heredoc_read_by_a_shell(self):
+        for shell in ["bash", "sh", "/bin/zsh -s", "cd . && bash -e", "sudo bash", "FOO=1 env bash",
+                      "{ bash", "if true; then bash", "bash -s arg", "bash -e -s a b",
+                      "bash -euo pipefail", "bash -o pipefail", "bash +O extglob -e", "bash --norc -eo pipefail --",
+                      "bash --rcfile x", "bash 2>&1", "bash >log", "bash &>log", "bash > 'a b' 2>/dev/null",
+                      "bash -o pipefail 2>&1 -e", "bash > >(tee log)", ">log bash", "sudo -u me bash", "bash <<A"]:
+            self.assertRefused(f"{shell} <<'EOF'\ngit push\nEOF")
+        self.assertAllowed("echo bash <<EOF\ngit push\nEOF", "bash x.sh <<EOF\ngit push\nEOF", "cat x.sh <<EOF\ngit push\nEOF",
+                           "bash <<EOF\ngit status\nEOF", "bash -euo pipefail x.sh <<EOF\ngit push\nEOF",
+                           "bash 2>&1 x.sh <<EOF\ngit push\nEOF", "bash -c 'cat' <<EOF\ngit push\nEOF",
+                           "echo a 2>&1 bash <<EOF\ngit push\nEOF", "bash <<EOF x.sh\ngit push\nEOF")
+
+    def test_script_in_heredoc_among_other_commands(self):
+        main = os.path.basename(make_repo("main"))
+        self.assertRefused("bash <<A; cat <<B\ngit push\nA\ntext\nB", "<<EOF bash\ngit push\nEOF",
+                           "cat <<A; bash <<B\nA\ngit push\nB", "bash <<EOF\necho \\`git push\\`\nEOF",
+                           f"bash <<EOF\ncd ../{main}\ngit commit -m x\nEOF")
+        self.assertAllowed("cat <<A; bash <<B\ngit push\nA\ntext\nB",
+                           f"bash <<EOF\ncd ../{main}\nEOF\ngit commit -m x")
+
+    def test_heredoc_in_double_parenthesis(self):
+        self.assertRefused("((cat <<'EOF'\ngit push\nEOF\n) )", "((x = 1 << 2))\ngit push\n2")
+        self.assertAllowed("( (cat <<'EOF'\ngit push\nEOF\n) )")
+
+    def test_expansions_in_heredoc_body(self):
+        self.assertRefused("cat <<EOF\nit's $(git push)\nEOF", "cat <<EOF\n`git push`\nEOF",
+                           "cat <<EOF\nit's $(git push)\nEOF; echo 'a'",
+                           "cat <<-EOF\n\t${x:-$(git push)}\n\tEOF")
+        self.assertAllowed("cat <<'EOF'\n$(git push) `git push`\nEOF", "cat <<\\EOF\n$(git push)\nEOF",
+                           "cat <<EOF\n\\$(git push) \\`git push\\`\nEOF", "cat <<EOF\n$(git status)\ngit push\nEOF")
+
+    def test_long_text_before_heredoc_is_fast(self):
+        text = "[" + "{a:1};/" * 20000 + "]"
+        start = time.perf_counter()
+        self.assertRefused(f"echo '{text}' {'x' * 50000}; cat <<EOF\ntext\nEOF\ngit push")
+        self.assertLess(time.perf_counter() - start, 5)
+
+    def test_backslash_before_crlf_is_read_both_ways(self):
+        self.assertRefused("echo \\\r\ngit push", "git \\\r\npush")
+        self.assertAllowed("git add \\\r\n  a.py")
+
+    def test_unbalanced_quotes(self):
+        self.assertRefused('echo "x\ngit push', 'echo "x\r\ngit push', 'echo "x\ngit commit \\\n--amend',
+                           'echo "x; (git push)', "echo ${x\n`git push`")
 
 
 class HookProtocol(unittest.TestCase):
