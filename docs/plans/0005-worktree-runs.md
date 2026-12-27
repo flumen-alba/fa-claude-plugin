@@ -29,6 +29,10 @@ Tried on 2026-12-26 on Windows with throwaway repos:
 
 ## Phase 1 — Worktree-safe runs
 
+- Phase review: 2026-12-27 abcdb98306d9..571ea35655d0 — 2 findings, added none
+  - [Minor] plugins/fa-cycle/hooks/git_guard.py:462 — two different rules for "this runs a shell": `runs_stdin` knows wrappers, assignments and options, but the `-c` check needs the shell as the first word and exactly `-c` as the second, so `sudo bash -c 'git push'` and `bash -lc 'git push'` are allowed (older than this phase) — use one shared helper for both checks, or name these forms in the docstring's known gaps — minor
+  - [Minor] plugins/fa-cycle/evals/phase-clean/fixture.sh:123 — `phase-clean` and `phase-drift` each hold both variants behind `CLEAN`, and the unused one in each no longer matches: the unused `else` variant here would fail the new `test_export.py`, and the unused clean variant in `phase-drift/fixture.sh:91` still has the flaw S7 fixed — remove the unused branch from each fixture and correct the header comment in `phase-drift/fixture.sh` — minor
+
 ### [x] S1. The guard follows `cd`
 
 - Value: with worktrees, the clone next door is usually on `main`, and today `cd ../app && git commit` there is not refused.
