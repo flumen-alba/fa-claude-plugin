@@ -87,7 +87,7 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - concern: section 7 of `run-plan/SKILL.md` still says "so the user can `git stash apply` it later"; the warning about the shared stash list is only in the README
   - verify: the model eval `phase-clean` failed once in the developer's full run and once in the first check; run alone it passed 5 of 5 on this branch and 5 of 5 on `main`, and this step does not touch its agent or fixture, so no round was counted
 
-### [ ] S3. run-plan starts well in a worktree
+### [x] S3. run-plan starts well in a worktree
 
 - Value: the user hears at the start, once, what a worktree run needs, instead of a permission question for every step.
 - In section 1 (Preflight) of `run-plan/SKILL.md`, extend the branch item: if git refuses to switch because the plan's branch is checked out in another worktree, stop and tell the user the folder that git names. Never use `--ignore-other-worktrees` and never make a second branch instead.
@@ -99,6 +99,10 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - the skill file has the stop rule for a branch checked out elsewhere and names `--ignore-other-worktrees` as forbidden
   - the skill file has both `git rev-parse` commands, the `WORKTREE:` line, and the exception for one-step mode
   - every reference to a preflight item in the skill file points to the right item
+- Notes:
+  - refiner: READY 2026-12-26
+  - security: skipped
+  - done 2026-12-26: 0 rounds, 3 decisions (0 asked, 3 auto)
 
 ### [ ] S4. Tests in a real worktree
 

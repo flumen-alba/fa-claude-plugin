@@ -83,3 +83,39 @@
 - By: auto
 - Cost if wrong: edit one README sentence
 - Date: 2026-12-26
+
+## S3 — quote git's two refusal messages in the stop rule
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: quote both messages (the one for older git is untested); describe the refusal without quoting
+- Choice: quote both
+- By: auto
+- Cost if wrong: edit one sentence of run-plan/SKILL.md
+- Date: 2026-12-26
+
+## S3 — the stop message also names the two ways out
+
+- Class: C2
+- Rule: rule 3 (wording of a message; it carries the folder the spec asks for)
+- Basis: none
+- Source: assumption
+- Options: name the folder and the ways out (run the plan there, or have that worktree leave the branch); name only the folder
+- Choice: name both
+- By: auto
+- Cost if wrong: edit one sentence of run-plan/SKILL.md
+- Date: 2026-12-26
+
+## S3 — no automated test for the new skill text
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "Files: modify `plugins/fa-cycle/skills/run-plan/SKILL.md`"
+- Source: assumption
+- Options: no test; a test in test_headless.py that checks SKILL.md for the commands
+- Choice: no test
+- By: auto
+- Cost if wrong: add one text test
+- Date: 2026-12-26
