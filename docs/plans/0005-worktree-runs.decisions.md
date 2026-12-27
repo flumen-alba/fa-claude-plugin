@@ -119,3 +119,51 @@
 - By: auto
 - Cost if wrong: add one text test
 - Date: 2026-12-26
+
+## S4 — `brief.py` and `phase.py` run as subprocesses, the rest is imported
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "Import the scripts' functions, or run the scripts with `sys.executable` in the worktree."
+- Source: assumption
+- Options: mix of both; import everything; run everything as subprocesses
+- Choice: mix of both
+- By: auto
+- Cost if wrong: edit test_worktree.py
+- Date: 2026-12-27
+
+## S4 — `tempfile.TemporaryDirectory` for the temporary folders
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: code: plugins/fa-cycle/skills/run-plan/test_phase.py:93
+- Source: assumption
+- Options: TemporaryDirectory; mkdtemp plus rmtree with a read-only handler
+- Choice: TemporaryDirectory
+- By: auto
+- Cost if wrong: edit test_worktree.py
+- Date: 2026-12-27
+
+## S4 — git identity and settings in the test repo's own config
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: convention
+- Source: assumption
+- Options: repo config; patch `os.environ`
+- Choice: repo config
+- By: auto
+- Cost if wrong: edit test_worktree.py
+- Date: 2026-12-27
+
+## S4 — the `block_step` test also checks the stash name, commit subject and `[!]` marker
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: spec: "Consumes: `stash_name`"
+- Source: assumption
+- Options: check these too; check only the listed outcomes
+- Choice: check these too
+- By: auto
+- Cost if wrong: edit test_worktree.py
+- Date: 2026-12-27

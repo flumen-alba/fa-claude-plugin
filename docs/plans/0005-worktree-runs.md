@@ -104,7 +104,7 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - security: skipped
   - done 2026-12-26: 0 rounds, 3 decisions (0 asked, 3 auto)
 
-### [ ] S4. Tests in a real worktree
+### [x] S4. Tests in a real worktree
 
 - Value: the scripts are only tested in plain clones, where `.git` is a folder.
 - Create `test_worktree.py`. Its `setUp` makes a repo in a temporary folder with a committed two-step plan `docs/plan.md`, a branch `main`, and a worktree on `feat/x` in a neighbouring folder made with `git worktree add`. Import the scripts' functions, or run the scripts with `sys.executable` in the worktree.
@@ -124,6 +124,10 @@ Tried on 2026-12-26 on Windows with throwaway repos:
 - Accept when:
   - all five tests exist, use a worktree made with `git worktree add`, and pass
   - the tests remove their temporary folders on Windows too, where git makes some files read-only
+- Notes:
+  - refiner: READY 2026-12-26
+  - security: ran
+  - done 2026-12-27: 0 rounds, 4 decisions (0 asked, 4 auto)
 
 ### [ ] S5. README: two plans at once
 
