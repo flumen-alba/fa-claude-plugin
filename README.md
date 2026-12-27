@@ -3,7 +3,7 @@
 A Claude Code marketplace (`flumen-alba`) that contains two plugins:
 
 - `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents).
-- `fa-general`: general skills and agents unrelated to the cycle.
+- `fa-general`: general skills and agents unrelated to the cycle (`/fa-general:redate`).
 
 Install either or both.
 
@@ -313,8 +313,32 @@ it exits at once outside `fa-cycle` agents (about 0.4 s on Windows).
 Unit tests: run `python3 -m unittest discover -s <folder>` (`python` on a
 Windows python.org install) for each of
 `plugins/fa-cycle/hooks`, `plugins/fa-cycle/skills/run-plan`,
-`plugins/fa-cycle/skills/write-plan`, `plugins/fa-cycle/skills/run-report` and
-`plugins/fa-cycle/evals/reviewer-sqli`, or run this repo's `/verify`.
+`plugins/fa-cycle/skills/write-plan`, `plugins/fa-cycle/skills/run-report`,
+`plugins/fa-cycle/evals/reviewer-sqli` and `plugins/fa-general/skills/redate`, or run this repo's `/verify`.
+
+## Commit dates (fa-general)
+
+`/fa-general:redate` sets a commit's AuthorDate and CommitDate to the same
+chosen time:
+
+```
+/fa-general:redate commit yesterday at 14:30
+/fa-general:redate amend HEAD to Dec 18, 9:15
+/fa-general:redate spread this branch over Dec 17 to Dec 19
+```
+
+- `commit` makes a new commit from what is staged.
+- `amend` changes only the dates of one existing commit, the last by default.
+- `spread` dates a range of commits in order, evenly between two times, a fixed
+  number of minutes apart, or at exact times. The first two skip the night.
+
+Times are Pacific unless you name another zone. `skills/redate/redate.py`
+refuses a time outside 06:00-22:00 or in the future, a commit dated before its
+parent, and a rewrite of commits that are already on a remote, until you say
+yes. Rewriting leaves files, messages, names and the working tree alone, but
+gives the commits (and later ones on the branch) new hashes and drops
+signatures. It prints a command that undoes it, and never pushes. The skill
+runs only when you type its command.
 
 ## Platform support
 
