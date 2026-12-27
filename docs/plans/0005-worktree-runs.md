@@ -152,7 +152,7 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - security: skipped
   - done 2026-12-27: 0 rounds, 4 decisions (0 asked, 4 auto)
 
-### [ ] S6. The guard reads every line of a command
+### [x] S6. The guard reads every line of a command
 
 - Value: `git_guard.py` treats a line break as a space, so in a command of several lines only the first line is checked. Today `git status`, a line break and `git push` is let through.
 - In `segments`, an unquoted line break (`\n` or `\r\n`) separates commands, as `;` does. A backslash at the end of a line still continues the command on the next one. A line break inside quotes, such as in a commit message of several lines, separates nothing.
@@ -168,3 +168,31 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - these are allowed: `cat <<'EOF'⏎git push⏎EOF`, and `git commit -m "one⏎git push"` on a feature branch
   - `git status` and `git push` separated by `\r\n` is refused
   - the tests that were in `test_git_guard.py` before this step pass unchanged
+- Notes:
+  - refiner: READY 2026-12-27
+  - security: ran
+  - done 2026-12-27: 3 rounds, 19 decisions (9 asked, 10 auto)
+  - minor: plugins/fa-cycle/hooks/git_guard.py:463 — in ``bash -c "echo \`git push\`"`` the inner shell runs the push, but the guard allows it, because `shlex` keeps the backslash before a backtick inside double quotes; the committed guard allowed it too — remove the backslash before a backtick or `$` in a double-quoted `-c` argument before the inner check, or name this form in the docstring's list of known gaps
+  - minor: plugins/fa-cycle/hooks/git_guard.py:261 — in `(cd ../main-repo && bash <<EOF)`, then `git commit -m x` and `EOF` on their own lines, started on a feature branch, the commit runs on `main` but is allowed, because the body is checked after the `)` — place the body's commands before the `)` of the subshell that holds the `<<`, or name this form in the docstring's list of known gaps
+  - round 1/3: a ` #` inside nested quotes is taken for a comment, so the push after it is not checked
+  - round 2/3: a literal `(` inside `${...}` sends a valid command to the fallback split, which misses a push in a subshell
+  - round 3/3 (fresh developer): the body of `bash -euo pipefail <<EOF` and `bash 2>&1 <<EOF` is skipped although bash runs it
+  - round 2 restructured the scanner after a comparison with the committed guard on about 300,000 generated commands: none of the judged commands that only the old guard refuses really pushed
+  - verify: the developer reported BLOCKED only because the model evals `phase-clean` and `reviewer-clean` failed at random, on the committed version too for `phase-clean`; the orchestrator's full check passed, so the step went on, with no round counted; the fixture's flaw is step S7
+  - verify: after round 1 only `phase-clean` failed, twice; the kept trace shows the reviewer naming the fixture flaw that S7 fixes, so no round was counted
+
+### [ ] S7. The `phase-clean` fixture is really clean
+
+- Value: the model eval `phase-clean` fails in about 1 of 5 runs, on `main` too, because its "clean" example has a real flaw that the phase reviewer sometimes reports. Verify then fails for no good reason.
+- The fixture's plan says of `errors.fail`: "Every command reports errors through it". In `export.py` a wrong number of arguments, an items file that isn't valid JSON and an output path that can't be written end in a traceback instead.
+- In the part of `phase-clean/fixture.sh` that writes the clean `export.py`, report all three through `errors.fail`, and add a test for each to `test_export.py`. Its test for a missing items file also checks the exit code 2 and the `error: ` text. The file must still use `store.load_items` and `errors.fail` from the first step.
+- Don't change the graders, the prompt, `case.yaml` or `phase-drift`: the eval stays as strict as it is.
+- Depends on: none
+- Files: modify `plugins/fa-cycle/evals/phase-clean/fixture.sh`
+- Run: `claude plugin eval plugins/fa-cycle --case phase-clean --ablation none --runs 15 --trust-plugin --no-publish --scaffold --allow-tools Write Edit -j 8 --keep-temp`
+- Expected: 15 of 15 runs pass
+- Accept when:
+  - in a folder made by the fixture, `python3 -m unittest -q` passes, and `export.py` with one argument, with a broken JSON file, and with an output path in a folder that doesn't exist prints `error: ...` to stderr and exits 2
+  - `phase-clean` passes 15 of 15 runs; if a run fails, its finding is read from the trace, and a real flaw it names in the fixture is fixed
+- Notes:
+  - added 2026-12-27 with the user's approval, found while building S6

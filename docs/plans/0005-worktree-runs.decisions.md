@@ -215,3 +215,243 @@
 - By: auto
 - Cost if wrong: edit the README section
 - Date: 2026-12-27
+
+## S6 — comments are ignored up to the end of the line
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the plan)
+- Basis: convention
+- Source: assumption
+- Options: ignore them; check them as commands
+- Choice: ignore them
+- By: user
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — a here-document without its end word: the lines are still checked
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the plan)
+- Basis: none
+- Source: assumption
+- Options: check them; skip them as text, as bash does
+- Choice: check them
+- By: user
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — the end word must be the whole line, with leading tabs only for `<<-`
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "The body of a here-document (`<<EOF`, `<<'EOF'`, `<<"EOF"`, `<<-EOF`)" (this is how a here-document ends)
+- Source: assumption
+- Options: whole line; ignore spaces around it
+- Choice: whole line
+- By: auto
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — `\` before `\r\n` continues the line
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "A backslash at the end of a line still continues the command on the next one"
+- Source: assumption
+- Options: continue the line; end the command
+- Choice: continue the line
+- By: auto
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — the fallback for unbalanced quotes joins continued lines and checks here-document bodies
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "the existing fallback split also treats a line break as a separator"
+- Source: assumption
+- Options: join continued lines and check every line; only split at line breaks
+- Choice: join and check every line
+- By: auto
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S7 — add a step that fixes the `phase-clean` fixture
+
+- Class: C3
+- Rule: rule 4 (adds work the plan does not decide)
+- Basis: none
+- Source: developer question
+- Options: add step S7; leave the eval as it is
+- Choice: add step S7
+- By: user
+- Cost if wrong: revert the step's commit
+- Date: 2026-12-27
+
+## S6 — a commit message in `"$(cat <<'EOF' ... EOF)"` is plain text
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the plan)
+- Basis: convention
+- Source: assumption
+- Options: skip it as a here-document body; ignore every `<<` between outer double quotes
+- Choice: skip it
+- By: user
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — the body of `bash <<EOF` is checked
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the plan)
+- Basis: none
+- Source: assumption
+- Options: check it, an exception to the step's "is text, not commands"; skip it
+- Choice: check it
+- By: user
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — backslash before `\r\n`: both readings are checked
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the plan)
+- Basis: none
+- Source: assumption
+- Options: refuse if either reading is refused; only the continued line (this replaces the earlier auto decision)
+- Choice: check both readings
+- By: user
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — an unclosed bracket uses the simple fallback split too
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the plan)
+- Basis: none
+- Source: assumption
+- Options: fallback for quotes and brackets; fallback only for quotes
+- Choice: quotes and brackets
+- By: user
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — commands in `$(...)` and backticks are checked, also inside double quotes
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the plan)
+- Basis: none
+- Source: assumption
+- Options: check them; treat them as quoted text
+- Choice: check them
+- By: user
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — commands from an expansion are checked right after the simple command they are in, as a subshell
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: convention
+- Source: assumption
+- Options: after that command; before it
+- Choice: after it
+- By: auto
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — an expansion counts as one unknown word, so `git -C $(pwd) commit` is still allowed
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "Only the check for commits on `main` or `master` depends on the folder; all other refusals stay as they are"
+- Source: assumption
+- Options: keep today's behaviour for an unknown folder; refuse a commit when the folder is unknown
+- Choice: keep today's behaviour
+- By: auto
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — the fallback also handles nesting that is too deep
+
+- Class: C2
+- Rule: rule 2 (the user's decision above on unclosed brackets: when the guard can't tell, it checks every line)
+- Basis: none
+- Source: assumption
+- Options: use the fallback; let the hook crash
+- Choice: use the fallback
+- By: auto
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — `$(...)` and backticks in a here-document body with an unquoted end word are checked
+
+- Class: C3
+- Rule: rule 4 (visible; an exception to the step's "is text, not commands")
+- Basis: none
+- Source: assumption
+- Options: check them, the rest of the body stays text; skip the whole body
+- Choice: check them
+- By: user
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — rare forms that bash runs are checked: `sudo -u me bash <<EOF`, `${ cmd; }`, a here-document inside `((`, backticks in the fallback split
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the plan)
+- Basis: none
+- Source: assumption
+- Options: keep the checks; remove them
+- Choice: keep them
+- By: user
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — without the end word, `$(...)` in the rest of the text is checked too
+
+- Class: C2
+- Rule: rule 2 (the user's decision above: lines after a here-document without its end word are checked)
+- Basis: none
+- Source: assumption
+- Options: check them on top of the lines; check only the lines
+- Choice: check them
+- By: auto
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — a script body given to a shell is checked as a subshell
+
+- Class: C2
+- Rule: rule 2 (spec, S1: "A `cd` inside `bash -c "..."` counts only inside that string")
+- Basis: convention
+- Source: assumption
+- Options: as a subshell; inline, so that a `cd` in it leaks out
+- Choice: as a subshell
+- By: auto
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — `(bash) <<EOF` is only named in the docstring as a known gap
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: name it; follow redirections of whole groups
+- Choice: name it
+- By: auto
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
+
+## S6 — the wrapper, assignment and shell-name patterns are shared constants
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: convention
+- Source: assumption
+- Options: shared constants; repeat them
+- Choice: shared constants
+- By: auto
+- Cost if wrong: edit one function in git_guard.py and its test
+- Date: 2026-12-27
