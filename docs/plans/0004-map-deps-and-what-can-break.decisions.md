@@ -1031,3 +1031,99 @@
 - By: user
 - Cost if wrong: drop the two steps' commits
 - Date: 2026-12-27
+
+## S12 — empty path parts are refused too
+
+- Class: C3
+- Rule: rule 4 (a concern that the spec leaves the gap half open; always asked)
+- Basis: none
+- Source: concern
+- Options: refuse `src//a.ts` and `src/a.ts/`; accept them
+- Choice: refuse them
+- By: user
+- Cost if wrong: edit one function and its tests
+- Date: 2026-12-28
+
+## S12 — the skill says how to write `file` in a manual entry
+
+- Class: C3
+- Rule: rule 4 (adds a file the step does not name)
+- Basis: none
+- Source: concern
+- Options: add one sentence to `SKILL.md`; only note it
+- Choice: add one sentence
+- By: user
+- Cost if wrong: delete the sentence
+- Date: 2026-12-28
+
+## S12 — wording of the two new messages
+
+- Class: C2
+- Rule: rule 3 (message wording only)
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/depmap.py:133
+- Source: assumption
+- Options: one message per problem; one combined message
+- Choice: one message per problem
+- By: auto
+- Cost if wrong: edit two strings and their tests
+- Date: 2026-12-28
+
+## S12 — a path with several problems gets one line for each
+
+- Class: C2
+- Rule: rule 3 (message wording only)
+- Basis: spec: "with their expected messages updated if needed"
+- Source: assumption
+- Options: one line per problem; only the first problem
+- Choice: one line per problem
+- By: auto
+- Cost if wrong: edit one function and its tests
+- Date: 2026-12-28
+
+## S12 — `.` parts are found after splitting on both separators
+
+- Class: C2
+- Rule: rule 3 (message wording only: such a path is refused either way)
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/depmap.py:131
+- Source: assumption
+- Options: split on `/` and `\`; split on `/` only
+- Choice: split on both
+- By: auto
+- Cost if wrong: edit one expression and its test
+- Date: 2026-12-28
+
+## S12 — wording of the empty-part message
+
+- Class: C2
+- Rule: rule 3 (message wording only)
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/depmap.py:133
+- Source: assumption
+- Options: `file has an empty part`; name the doubled or trailing `/`
+- Choice: `file has an empty part`
+- By: auto
+- Cost if wrong: edit one string and its tests
+- Date: 2026-12-28
+
+## S12 — an absolute path with a later empty part gets both lines
+
+- Class: C2
+- Rule: rule 3 (message wording only: such a path is refused either way)
+- Basis: none
+- Source: assumption
+- Options: both lines; only the absolute-path line
+- Choice: both lines, and a leading separator is never an empty part
+- By: auto
+- Cost if wrong: edit one expression and its test
+- Date: 2026-12-28
+
+## S12 — the sentence about `file` is its own bullet
+
+- Class: C2
+- Rule: rule 3 (not visible behaviour)
+- Basis: convention
+- Source: assumption
+- Options: its own bullet; part of the bullet above
+- Choice: its own bullet
+- By: auto
+- Cost if wrong: move one sentence
+- Date: 2026-12-28

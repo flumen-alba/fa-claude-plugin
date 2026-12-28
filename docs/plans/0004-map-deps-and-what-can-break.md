@@ -208,19 +208,23 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - minor: `SKILL.md:137` and `README.md:385` point only to `git diff`, which doesn't show new facts files; add that they show in `git status`, or in `git diff` after `git add -N .`
   - 2026-12-27: done, 1 round, decisions: asked 9, auto 6
 
-### [ ] S12. Refuse file paths that are not in the map's one form
+### [x] S12. Refuse file paths that are not in the map's one form
 
 - Value: phase 1 review: [Important] `validate_facts` accepts `src\a.ts` and `./src/a.ts`, which duplicate entries on a rescan and never match git's `/` paths.
-- `validate_facts` refuses a `file` that has a `\` or a `.` part, so that the skill's one retry makes the agent correct it.
+- `validate_facts` refuses a `file` that has a `\`, a `.` part or an empty part (`src//a.ts`, `src/a.ts/`), so that the skill's one retry makes the agent correct it. The skill's section on manual entries says how to write `file`.
 - Depends on: none
-- Files: modify `plugins/fa-cycle/skills/map-dependencies/depmap.py`; test `plugins/fa-cycle/skills/map-dependencies/test_depmap.py`
+- Files: modify `plugins/fa-cycle/skills/map-dependencies/depmap.py`, `plugins/fa-cycle/skills/map-dependencies/SKILL.md`; test `plugins/fa-cycle/skills/map-dependencies/test_depmap.py`
 - Accept when:
-  - `validate_facts` returns a problem for `src\a.ts`, `./src/a.ts` and `src/./a.ts`, for both `scan` and `manual` entries
+  - `validate_facts` returns a problem for `src\a.ts`, `./src/a.ts`, `src/./a.ts`, `src//a.ts` and `src/a.ts/`, for both `scan` and `manual` entries
   - `src/a.ts`, `.github/x.yml` and `src/[...slug]/a..b.ts` stay valid
   - a command-line test shows that `merge` exits 1 with a `FACTS:` line for `src\a.ts` and leaves the stored facts file unchanged
   - the tests for absolute paths and `..` parts still pass, with their expected messages updated if needed
 - Notes:
   - from phase 1 review 2026-12-27
+  - refiner: READY 2026-12-27
+  - round 1/3: refuse empty path parts, say how to write `file` in a manual entry (user decisions)
+  - security: ran
+  - 2026-12-28: done, 1 round, decisions: asked 2, auto 6
 
 ### [ ] S13. Test locate.py and depmap.py together
 
