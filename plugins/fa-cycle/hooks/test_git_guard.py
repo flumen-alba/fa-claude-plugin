@@ -270,6 +270,133 @@ class SeveralLines(unittest.TestCase):
                            'echo "x; (git push)', "echo ${x\n`git push`")
 
 
+class CdInPipelineOrBackground(unittest.TestCase):
+    """On main and feature: the repos' paths relative to each other."""
+
+    def setUp(self):
+        self.on_main, self.on_feature = make_repo("main"), make_repo("feat/x")
+        self.main, self.feature = (f"../{os.path.basename(d)}" for d in (self.on_main, self.on_feature))
+
+    def assertRefused(self, start, *commands):
+        for c in commands:
+            self.assertIsNotNone(git_guard.check(c, start), c)
+
+    def assertAllowed(self, start, *commands):
+        for c in commands:
+            self.assertIsNone(git_guard.check(c, start), c)
+
+    def test_cd_to_feature_ends_with_its_job(self):
+        cd = f"cd {self.feature}"
+        self.assertRefused(self.on_main, *(c + "git commit -m x" for c in [
+            f"{cd} & ", f"{cd} | ", f"{cd} |& ", f"{cd}|", f"{cd} && make & ", f"echo a | {cd}; ",
+            f"echo a |\n{cd}\n", f"echo a | # b\n\n{cd}\n", f"{cd} &&\nmake &\n", f"{{ {cd}; }} | ",
+            f"{{ {cd}; }} & ", f"if true; then {cd}; fi | ", f"for i in 1; do {cd}; done & ",
+            f"{cd} && echo $(date) & ", f"{cd} $(date) | "]))
+
+    def test_cd_to_main_ends_with_its_job(self):
+        cd = f"cd {self.main}"
+        self.assertAllowed(self.on_feature, *(c + "git commit -m x" for c in [
+            f"{cd} | cat; ", f"{cd} & ", f"{cd} && ls | cat & ", f"ls | {cd} && ",
+            f"case a in a|b) {cd};; esac | cat; "]))
+
+    def test_cd_within_the_job(self):
+        cd = f"cd {self.main}"
+        self.assertRefused(self.on_feature, f"{cd} && git commit -m x &", f"{cd} && git commit -m x | cat",
+                           f"{cd} && ls | cat; git commit -m x", f"{cd}; ls & git commit -m x",
+                           f"ls | (cat; {cd}; git commit -m x)", f"{{ {cd}; ls | cat; }}; git commit -m x",
+                           f"if true; then {cd}; fi; git commit -m x",
+                           f"case b in a|b) {cd};; esac; git commit -m x")
+
+    def test_redirection_is_not_a_job(self):
+        for redirection in ["2>&1", ">&2", "&>/dev/null", ">|/dev/null", "2>&1 >/dev/null"]:
+            self.assertRefused(self.on_feature, f"cd {self.main} {redirection}; git commit -m x")
+            self.assertAllowed(self.on_main, f"cd {self.feature} {redirection} && git commit -m x")
+        self.assertRefused(self.on_feature, "git commit 2>&1 --amend", "git commit $(echo) 2>&1 --amend")
+        self.assertRefused(self.on_main, f"cd {self.feature}&&ls&>/dev/null&git commit -m x")
+
+    def test_redirection_next_to_a_word(self):
+        for r in ["&>/dev/null", "&>>log", ">log", ">>log", ">&2", " 2>&1", " 2>log", ">|log", "<log", "<>log",
+                  "<<<x", " {fd}>log", ">'a b'", "> \\\n log", "<<EOF"]:
+            self.assertRefused(self.on_feature, f"git push{r}", f"git reset --hard{r}", f"git commit{r} --amend",
+                               f"cd {self.main}{r}\n\nEOF\ngit commit -m x")
+            self.assertRefused(self.on_main, f"git commit{r}")
+            self.assertAllowed(self.on_feature, f"git status{r}", f"git commit{r} -m x")
+        for r in ["&>log", ">log", "2>log", "2>&1", "{fd}>log", "<log"]:
+            self.assertRefused(self.on_feature, f"{r} git push", f"git {r} push", f"bash {r} -c 'git push'",
+                               f"{r} bash -c 'git push'", f"cd {r} {self.main} && git commit -m x")
+        self.assertRefused(self.on_feature, "git push> >(cat)", "git push > >(cat) 2>&1")
+        self.assertAllowed(self.on_feature, "echo a > git push", "git log 'x>' push", "git log \\> push")
+        self.assertRefused(self.on_feature, f"ls | >log; cd {self.main}; git commit -m x", "ls |&>log git push",
+                           "git -C x\\ 2>log push", 'git push>log\necho "x', 'git push&>log\necho "x')
+
+    def test_quoted_separators_are_words(self):
+        self.assertRefused(self.on_feature, *(f"(cd {self.main}; echo {word}; git commit -m x)"
+                                              for word in ['")"', "')'", "\\)", '");"', '"a" ")"']),
+                           f"(cd {self.main}; ')' a; git commit -m x)")
+        self.assertRefused(self.on_main, *(f"(cd {self.feature}); echo {word}; git commit -m x"
+                                           for word in ['"("', "'|'", "\\&"]))
+        self.assertAllowed(self.on_feature, 'echo ";" git push', "echo '&&' git push")
+        self.assertRefused(self.on_feature, 'echo ")" && git push', "echo \\; ; git push")
+
+    def test_heredoc_in_a_subshell(self):
+        self.assertRefused(self.on_feature, f"(cd {self.main} && bash <<EOF)\ngit commit -m x\nEOF",
+                           f"(cd {self.main} && bash <<EOF) | cat\ngit commit -m x\nEOF",
+                           f"(cd {self.main} && cat <<EOF)\n$(git commit -m x)\nEOF",
+                           f"(cd {self.main} && bash <<EOF; git commit -m x)\necho a; esac)\nEOF")
+        self.assertAllowed(self.on_main, f"(cd {self.feature} && bash <<EOF)\ngit commit -m x\nEOF")
+        self.assertAllowed(self.on_feature, f"bash <<EOF; cd {self.main}\ngit commit -m x\nEOF",
+                           f"(cd {self.main} && bash <<EOF); git commit -m x\ngit status\nEOF")
+        self.assertRefused(self.on_main, f"bash <<EOF > >(cd {self.feature}; cat)\ngit commit -m x\nEOF")
+
+    def test_unbalanced_quotes(self):
+        self.assertRefused(self.on_feature, f"ls || cd {self.main}\ngit commit -m \"x")
+
+
+class InnerShell(unittest.TestCase):
+    def setUp(self):
+        self.repo = make_repo("feat/x")
+
+    SHELLS = ["bash -c", "sudo bash -c", "sudo -u me bash -c", "FOO=1 env bash -c", "bash -lc", "bash -l -c",
+              "bash -c -l", "bash -euo pipefail -c", "bash -ceuo pipefail", "bash --norc -c", "bash -c --",
+              "bash --rcfile x -c", "/bin/sh -ec", "exec zsh -c"]
+
+    def test_options_and_wrappers(self):
+        for shell in self.SHELLS:
+            self.assertIsNotNone(git_guard.check(f"{shell} 'git push'", self.repo), shell)
+            self.assertIsNone(git_guard.check(f"{shell} 'git status'", self.repo), shell)
+
+    def test_not_a_command_string(self):
+        for c in ["bash x.sh -c 'git push'", "echo bash -c 'git push'", "bash -c 'echo $0' 'git push'",
+                  "bash -c", "bash -lc"]:
+            self.assertIsNone(git_guard.check(c, self.repo), c)
+
+    def test_escapes_in_double_quotes(self):
+        for c in ['bash -c "echo \\`git push\\`"', 'bash -c "echo \\$(git push)"',
+                  'bash -lc "echo \\"\\$(git push)\\""']:
+            self.assertIsNotNone(git_guard.check(c, self.repo), c)
+        for c in ["bash -c 'echo \\`git push\\`'", 'bash -c "echo \\\\\\`git push\\\\\\`"',
+                  'echo "\\`git push\\`"']:
+            self.assertIsNone(git_guard.check(c, self.repo), c)
+
+
+class NetworkPaths(unittest.TestCase):
+    COMMANDS = ["cd //host/share && git status", "cd '\\\\host\\share' && git commit -m x",
+                "cd /\\\\host/share; git commit -m x", "git -C //host/share commit -m x",
+                "git -C //host/share -C sub commit -m x"]
+
+    @unittest.skipUnless(os.name == "nt", "//host is another host only on Windows")
+    def test_never_looked_at(self):
+        for on in ("main", "feat/x"):
+            repo = make_repo(on)
+            for c in self.COMMANDS:
+                with mock.patch.object(git_guard.os.path, "isdir", wraps=os.path.isdir) as isdir, \
+                        mock.patch.object(git_guard.subprocess, "run", wraps=subprocess.run) as run:
+                    reason = git_guard.check(c, repo)
+                # An unknown folder is ignored: the commit counts as one in the current folder.
+                self.assertEqual(reason is not None, on == "main" and "commit" in c, c)
+                self.assertNotIn("host", str(isdir.call_args_list) + str(run.call_args_list), c)
+
+
 class HookProtocol(unittest.TestCase):
     def run_hook(self, payload):
         p = subprocess.run([sys.executable, os.path.join(HERE, "git_guard.py")],

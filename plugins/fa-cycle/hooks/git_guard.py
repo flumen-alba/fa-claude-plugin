@@ -20,11 +20,13 @@ Refused:
   - git checkout -- <path> and git restore of the worktree (they discard edits)
   - git commit --amend (a blocked step's stash sits on the last commit)
   - git commit (or merge, cherry-pick, revert, am) while on main or master,
-    in the folder the command runs in: the guard follows cd (in a subshell
-    only up to its closing parenthesis) and git -C. A cd to something that is
-    not an existing folder, such as a variable or "cd -", is ignored
-  The same checks run on the inner command of bash -c / sh -c, and on every
-  line of a command. Comments and the body of a here-document are text and are
+    in the folder the command runs in: the guard follows cd (in a subshell, a
+    pipeline or a background job only up to its end) and git -C. A cd to
+    something that is not an existing folder, such as a variable or "cd -", is
+    ignored, and so is a network path (//host/share) in cd or git -C on Windows
+  The same checks run on the inner command of bash -c / sh -c, also after
+  wrappers, assignments and other options (sudo bash -lc), and on every line
+  of a command. Comments and the body of a here-document are text and are
   not checked, except a body that a shell reads directly (bash <<EOF).
   Commands in $(...) and backticks are checked too, also inside double quotes
   and in the body of a here-document whose end word is not quoted.
@@ -48,10 +50,26 @@ VALUE_OPTS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-pat
 WRAPPERS = {"command", "exec", "sudo", "env", "time", "nohup"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 SHELL = re.compile(r"(^|[/\\])(ba|z)?sh(\.exe)?$")
-SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")", "{", "}", "!", "then", "do", "else"}
+KEYWORDS = {"!", "then", "do", "else"}  # a command starts after them
+# Put around the commands of an expansion or a here-document. They are a subshell too, but
+# a stray ")" in them, as after a case pattern, must not close a subshell around them.
+INNER, INNER_END = "\1", "\2"
+PUNCTUATION = ";&|(){}" + INNER + INNER_END
+OPERATOR = re.compile(rf"&&|\|\||\|&|[{PUNCTUATION}]")
+JOINING = {"&&", "||", "|", "|&"}  # the command goes on after them, also on the next line
+# What starts a group of commands: what ends it.
+GROUPS = {INNER: INNER_END, "(": ")", "{": "}", "if": "fi", "case": "esac",
+          "for": "done", "select": "done", "while": "done", "until": "done"}
+# Put before a quoted part of a word, so that ")" is not taken for a parenthesis.
+QUOTED = "\0"
+# Put before the target of a redirection, so that it is not taken for an argument.
+TARGET = "\3"
+MARKS = QUOTED + INNER + INNER_END + TARGET
 # The start of a here-document: <<EOF, <<'EOF', <<"EOF", <<-EOF.
 HEREDOC = re.compile(r"""<<(-?)[ \t]*((?:\\.|'[^'\n]*'|"[^"\n]*"|[^\s;&|()<>'"\\])+)""")
 
+# The start of a redirection up to its target; <( and >( are words instead.
+REDIRECTION = re.compile(r"(&>>?|<<<|<>|[<>]&|>>|>\||[<>](?!\())(?:[ \t]|\\\n)*")
 # A redirection, or else (group 1) a word, in a simple command.
 WORD = r"""(?:\\.|'[^']*'|"(?:\\.|[^"\\])*"|[^\s;&|()<>'"\\])+"""
 REDIRECTION_OR_WORD = re.compile(
@@ -62,9 +80,8 @@ def unquote(word):
     return re.sub(r"\\(.)|['\"]", r"\1", word, flags=re.S)
 
 
-def runs_stdin(command):
-    """Tell if the simple command is a shell that runs its standard input as a script."""
-    words = [unquote(m.group(1)) for m in REDIRECTION_OR_WORD.finditer(command) if m.group(1)]
+def shell_call(words):
+    """Return (option letters, words after the options) if words run a shell, else None."""
     i = 0
     wrapped = False
     while i < len(words) and not SHELL.search(words[i]):
@@ -73,11 +90,12 @@ def runs_stdin(command):
         elif not (words[i] in {"{", "!", "if", "then", "elif", "else", "while", "until", "do"}
                   or ASSIGNMENT.match(words[i])
                   or wrapped and (words[i][:1] == "-" or words[i - 1][:1] == "-")):  # sudo -u me
-            return False
+            return None
         i += 1
     if i == len(words):
-        return False
+        return None
     i += 1
+    letters = ""
     while i < len(words) and words[i][:1] in ("-", "+"):
         option = words[i]
         i += 1
@@ -86,12 +104,17 @@ def runs_stdin(command):
         if option in {"--rcfile", "--init-file"}:
             i += 1
         elif option[:2] != "--":
-            if "c" in option:
-                return False
-            if "s" in option:
-                return True
+            letters += option[1:]
             i += option.count("o") + option.count("O")  # their values, as in -euo pipefail
-    return i >= len(words)  # else the next word is a script file
+    return letters, words[i:]
+
+
+def runs_stdin(command):
+    """Tell if the simple command is a shell that runs its standard input as a script."""
+    call = shell_call([unquote(m.group(1)) for m in REDIRECTION_OR_WORD.finditer(command) if m.group(1)])
+    if not call or "c" in call[0]:
+        return False
+    return "s" in call[0] or not call[1]  # else the next word is a script file
 
 
 def heredoc_body(text, i, word, tabs):
@@ -190,8 +213,8 @@ def double_quoted(text, i):
             out.append("$_")
             i = found[0]
             commands += found[1]
-        elif c == "\\":
-            out.append(text[i:i + 2].replace("\\\n", ""))
+        elif c == "\\":  # shlex removes it before " and \\ only
+            out.append(re.sub(r"\\([$`\n])", unescape, text[i:i + 2]))
             i += 2
         else:
             out.append(c)
@@ -201,40 +224,62 @@ def double_quoted(text, i):
     raise ValueError("unbalanced")
 
 
+def subshell(commands):
+    return f" {INNER} {commands} {INNER_END} "
+
+
+def drop_descriptor(out):
+    """Remove the 2 of 2> or the {fd} of {fd}> from the end of out, a list of tokens."""
+    i = len(out)
+    while i and re.fullmatch(r"[\w{}]", out[i - 1]):
+        i -= 1
+    before = out[i - 1] if i else " "
+    if re.fullmatch(r"\d+|\{\w+\}", "".join(out[i:])) and before[:1] != QUOTED and before[-1:] in " \t;&|()":
+        del out[i:]
+
+
 def scan(text, i, closer=""):
     """Do the work of one_line from text[i] up to closer; return the result and the position after it."""
     out = []
     commands = []  # from expansions in the current simple command
     simple = []  # the text of the current simple command
-    heredocs = []  # (<< match, its simple command) of bodies that start on the next line
+    # Of each here-document whose body starts on the next line: the << match, its simple
+    # command, the number of open brackets, and where in out its commands go, once known.
+    heredocs = []
     # Open "(": whether it starts a word, as a subshell does and a=(1 2) doesn't;
     # the simple command that goes on after its ")", if any; whether it is part of "((".
     brackets = []
     word_start = True  # a # here starts a comment
 
-    def add(token):
-        out.append(token)
+    def add(token, mark=""):
+        out.append(mark + token)
         simple.append(token)
 
     def flush():
-        out.extend(f" ; ( {c} ) ; " for c in commands)
+        """End the simple command: its expansions follow it, then its here-documents."""
+        out.extend(map(subshell, commands))
         commands.clear()
+        for heredoc in heredocs:
+            if heredoc[3] is None and heredoc[2] == len(brackets):
+                heredoc[3] = len(out)
+                out.append("")
 
     while i < len(text):
         c = text[i]
         if c == closer and not brackets and (c == ")" or word_start):
             flush()
             return "".join(out), i + 1
-        if c in ";&|)\n":
+        redirection = REDIRECTION.match(text, i)
+        if c == "&" and out[-1:] in (["&"], ["|"]):  # && or |& and then >
+            redirection = None
+        if c in ";&|)\n" and not redirection:  # the & of &> doesn't end the command
             flush()
-            # The & and | of >&, &> and >| don't end the command.
-            if not (c in "&|" and simple[-1:] in (["<"], [">"]) or text.startswith("&>", i)):
-                simple = []
+            simple = []
         found = expansion(text, i, False)
         start = None if text.startswith("<<<", i) else HEREDOC.match(text, i)
         if c == "\\":
             if text[i + 1:i + 2] != "\n":
-                add(text[i:i + 2])
+                add(text[i:i + 2], QUOTED)
                 word_start = False
             i += 2
         elif found:
@@ -244,38 +289,46 @@ def scan(text, i, closer=""):
             word_start = False
         elif c == '"':
             word, i, more = double_quoted(text, i)
-            add(word)
+            add(word, QUOTED)
             commands += more
             word_start = False
         elif c == "'":
             end = text.index("'", i + 1) + 1
-            add(text[i:end])
+            add(text[i:end], QUOTED)
             i = end
             word_start = False
         elif c == "\n":
             out.append(" ; ")
             i += 1
-            for match, command in heredocs:
+            for match, command, _, place in heredocs:
                 body, i = heredoc_body(text, i, unquote(match.group(2)), bool(match.group(1)))
                 quoted = re.search(r"""[\\'"]""", match.group(2))
-                commands += heredoc_commands(body, quoted, runs_stdin("".join(command)))
-            flush()
-            heredocs = []
+                found = heredoc_commands(body, quoted, runs_stdin("".join(command)))
+                out[len(out) - 1 if place is None else place] += "".join(map(subshell, found))
+            heredocs.clear()
             word_start = True
         elif c == "#" and word_start:
             while i < len(text) and text[i] != "\n":
                 i += 1
         elif start:
-            add(start.group())
+            drop_descriptor(out)
+            out.append(f" {TARGET} ")
+            simple.append(start.group())
             # In "((" it is a shift, or bash may run the body: check the lines as commands.
             if not any(double for _, _, double in brackets):
-                heredocs.append((start, simple))
+                heredocs.append([start, simple, len(brackets), None])
             i = start.end()
             word_start = False
+        elif redirection:
+            if c != "&":
+                drop_descriptor(out)
+            out.append(" " + TARGET)
+            simple.append(redirection.group(1) + " ")
+            i = redirection.end()
+            word_start = True
         else:
-            token = "<<<" if text.startswith("<<<", i) else c
             double = "((" in text[max(i - 1, 0):i + 2]
-            i += len(token)
+            i += 1
             if c == "(":
                 out.append(c)
                 if simple[-1:] in (["<"], [">"]):  # <(command) is a word
@@ -293,7 +346,7 @@ def scan(text, i, closer=""):
                     simple = outer
                     simple.append("$_")
             else:
-                add(token)
+                add(c)
                 word_start = c in " \t;&|<>"
     if closer or brackets:
         raise ValueError("unbalanced")
@@ -307,7 +360,10 @@ def one_line(command):
     - An unquoted line break becomes " ; ", and continued lines are joined.
     - Comments and here-document bodies are left out.
     - $(...), `...` and ${...} become $_, also inside double quotes. The commands
-      in them follow the simple command they are in, as subshells.
+      in them, and those a here-document runs, follow their simple command, each
+      between INNER and INNER_END.
+    - The quoted parts of a word start with QUOTED.
+    - A redirection becomes a word of its own that starts with TARGET.
     Raises ValueError if a quote or bracket is not closed.
     """
     return scan(command, 0)[0]
@@ -316,31 +372,78 @@ def one_line(command):
 def segments(command):
     """Split a shell command into simple commands, as lists of words.
 
-    Each parenthesis is yielded too, as the string "(" or ")", so that the
-    caller can see where a subshell starts and ends.
+    Each operator, parenthesis and brace between them is yielded too, as a
+    string, so that the caller can see where a subshell or a pipeline ends.
+    Redirections are left out; a command that has nothing else is an empty list.
     """
-    command = command.replace("\r\n", "\n")
+    command = re.sub(f"[{MARKS}]", "", command.replace("\r\n", "\n"))
     try:
-        lexer = shlex.shlex(one_line(command), posix=True, punctuation_chars=";&|(){}")
+        lexer = shlex.shlex(one_line(command), posix=True, punctuation_chars=PUNCTUATION)
         lexer.whitespace_split = True
         lexer.commenters = ""
         words = list(lexer)
     except (ValueError, RecursionError):  # unbalanced quotes or brackets: fall back to a plain split
         command = command.replace("\\\n", "").replace("\n", " ; ").replace("`", " ; ")
-        for separator in (";", "&&", "|", "(", ")"):
-            command = command.replace(separator, f" {separator} ")
-        words = command.split()
+        words = re.sub(r"(;|&&|\|\|?|[()]|&?[<>]+)", r" \1 ", command).split()
     current = []
+    redirected = False
     for word in words:
-        if word in SEPARATORS or (word and set(word) <= set(";&|(){}")):
-            if current:
+        if word in KEYWORDS or (word and set(word) <= set(PUNCTUATION)):
+            if current or redirected:
                 yield current
             current = []
-            yield from (c for c in word if c in "()")
+            redirected = False
+            yield from OPERATOR.findall(word)
+        elif word[:1] == TARGET:
+            redirected = True
         else:
-            current.append(word)
+            current.append(word.replace(QUOTED, ""))
     if current:
         yield current
+
+
+class Group:
+    """Commands that belong together, as in (...) or if ... fi, and the folder they have reached."""
+
+    def __init__(self, closer, folder):
+        self.closer = closer
+        self.folder = folder
+        self.pipeline = folder  # the folder at the start of the current pipeline
+        self.list = folder  # the same for the current list: pipelines joined by && and ||
+        self.piped = False
+        self.last = ""  # the last operator, if nothing follows it yet
+
+    def separate(self, operator):
+        """Go past an operator: a cd in a pipeline or background job ends with it."""
+        if operator == ";" and self.last in JOINING:  # a line break after it
+            return
+        self.last = operator
+        self.piped = self.piped or operator in {"|", "|&"}
+        if self.piped:
+            self.folder = self.pipeline
+        if operator in {"|", "|&"}:
+            return
+        if operator == "&":
+            self.folder = self.list
+        self.pipeline = self.folder
+        self.piped = False
+        if operator in {";", "&"}:
+            self.list = self.folder
+
+
+def close(groups, closer):
+    """Leave the group that closer ends, if it is open; unless it is a subshell, its folder stays."""
+    if closer in {")", INNER_END}:
+        for i in range(len(groups) - 1, 0, -1):
+            if groups[i].closer == closer:
+                del groups[i:]
+                return
+            if groups[i].closer == INNER_END:
+                return
+    elif groups[-1].closer == closer:
+        inner = groups.pop()
+        inner.separate(";")
+        groups[-1].folder = inner.folder
 
 
 def native(path):
@@ -348,6 +451,11 @@ def native(path):
     if os.name == "nt":  # Git Bash: /c/code -> C:/code
         path = re.sub(r"^/([A-Za-z])(?:/|$)", lambda m: m.group(1).upper() + ":/", path)
     return os.path.expanduser(path)
+
+
+def is_network(path):
+    """Tell if path is on another host: looking there can hang, or send it the user's login."""
+    return os.name == "nt" and re.match(r"[/\\]{2}", path) is not None
 
 
 def cd_target(words):
@@ -400,6 +508,8 @@ def has_flag(args, *flags):
 
 
 def branch(cwd, path):
+    if path and is_network(path):  # unknown, as for cd
+        path = None
     try:
         out = subprocess.run(["git", "-C", path or ".", "branch", "--show-current"],
                              cwd=cwd or None, capture_output=True, text=True, timeout=10)
@@ -443,30 +553,45 @@ def check(command, cwd=None):
     if "\\\r\n" in command:  # bash may read it as a continued line or as a line end: check both
         return (check(command.replace("\\\r\n", "\\\n"), cwd)
                 or check(command.replace("\\\r\n", "\n"), cwd))
-    folders = [cwd or "."]  # the current folder, one entry per open subshell
+    groups = [Group("", cwd or ".")]  # the open groups, innermost last
     for words in segments(command):
-        if words == "(":
-            folders.append(folders[-1])
+        group = groups[-1]
+        if words == ")" and group.closer == "esac":  # after a pattern
+            group.separate(";")
             continue
-        if words == ")":
-            if len(folders) > 1:
-                folders.pop()
+        if isinstance(words, str) and words not in GROUPS:
+            if words in GROUPS.values():
+                close(groups, words)
+            else:
+                group.separate(words)
+            continue
+        group.last = ""
+        first = words[0] if words else ""
+        if isinstance(words, list) and first in ("(", ")", "{", "}"):  # quoted: a command of that name
+            continue
+        if first in GROUPS:
+            group = Group(GROUPS[first], group.folder)
+            groups.append(group)
+        elif first in GROUPS.values():
+            close(groups, first)
+        if isinstance(words, str):
             continue
         target = cd_target(words)
         if target is not None:
-            folder = os.path.normpath(os.path.join(folders[-1], target))
-            if os.path.isdir(folder):
-                folders[-1] = folder
+            folder = os.path.normpath(os.path.join(group.folder, target))
+            if not is_network(target) and os.path.isdir(folder):
+                group.folder = folder
             continue
         # bash -c "..." / sh -c "...": check the inner command too.
-        if len(words) >= 3 and SHELL.search(words[0]) and words[1] == "-c":
-            reason = check(words[2], folders[-1])
+        shell = shell_call(words)
+        if shell and "c" in shell[0]:
+            reason = check(shell[1][0], group.folder) if shell[1] else None
             if reason:
                 return reason
             continue
         call = git_call(words)
         if call:
-            reason = refusal(call[1], call[2], folders[-1], call[0])
+            reason = refusal(call[1], call[2], group.folder, call[0])
             if reason:
                 return reason
     return None
