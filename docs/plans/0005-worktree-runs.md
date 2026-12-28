@@ -1,7 +1,7 @@
 # 0005 — Runs in a git worktree
 
 - Date: 2026-12-26
-- Status: Done
+- Status: In progress
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify/SKILL.md
 - Branch: `feat/worktree-runs`
@@ -223,3 +223,47 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - refiner: READY 2026-12-27
   - security: skipped
   - done 2026-12-27: 0 rounds, 5 decisions (2 asked, 3 auto)
+
+## Cleanup
+
+- Cleanup: 2026-12-27 — 12 open, fixing 12 in S9
+  - Phase 1 minor: [Minor] plugins/fa-cycle/hooks/git_guard.py:462 — two different rules for "this runs a shell": `runs_stdin` knows wrappers, assignments and options, but the `-c` check needs the shell as the first word and exactly `-c` as the second, so `sudo bash -c 'git push'` and `bash -lc 'git push'` are allowed (older than this phase) — use one shared helper for both checks, or name these forms in the docstring's known gaps — fix S9
+  - Phase 1 minor: [Minor] plugins/fa-cycle/evals/phase-clean/fixture.sh:123 — `phase-clean` and `phase-drift` each hold both variants behind `CLEAN`, and the unused one in each no longer matches: the unused `else` variant here would fail the new `test_export.py`, and the unused clean variant in `phase-drift/fixture.sh:91` still has the flaw S7 fixed — remove the unused branch from each fixture and correct the header comment in `phase-drift/fixture.sh` — fix S9
+  - S1 concern: a quoted argument made only of parentheses, such as `echo ")"`, looks like a real parenthesis, so `(cd <main>; echo ")"; git commit -m x)` started on a feature branch would be allowed (inferred, not tested) — fix S9
+  - S1 concern: a `cd` in a pipeline or background job (`cd <main> | cat; git commit -m x`) is treated as lasting, though bash runs it in a subshell, so a commit on a feature branch could be refused wrongly (inferred, not tested) — fix S9
+  - S1 minor: plugins/fa-cycle/hooks/git_guard.py:183 — a `cd` in a pipeline or background job runs in a subshell, but the guard keeps its folder afterwards. Started on `main`, `cd <feature repo> & git commit -m x` or `cd <feature repo> | git commit -m x` commits on `main` and is now allowed; it was refused before this diff. — have `segments` expose `|` and `&`, and don't carry over a `cd` that is part of a pipeline or background job — fix S9
+  - S1 minor: plugins/fa-cycle/hooks/git_guard.py:180 — `shlex` treats a newline as plain whitespace, so `cd <main>` followed on the next line by `git commit -m x` (or `git push`) becomes one `cd` command, and the git check is skipped. — treat unquoted newlines as command separators in `segments`, with tests (this is step S6) — fix S9 (already fixed by S6; confirm)
+  - S1 minor: plugins/fa-cycle/hooks/git_guard.py:182 — on Windows, `os.path.isdir` on a UNC target (`cd //host/share`) makes the hook contact that host, which can send the user's NTLM credentials, before the command is approved. — on Windows, treat targets starting with `//` or `\\` as unknown folders before calling `isdir` — fix S9
+  - S2 minor: plugins/fa-cycle/skills/run-plan/SKILL.md:137 — still says "so the user can `git stash apply` it later", which suggests the bare command; same point as the concern below — say "so the user can find it by that name in `git stash list` and apply that one later" — fix S9
+  - S2 concern: section 7 of `run-plan/SKILL.md` still says "so the user can `git stash apply` it later"; the warning about the shared stash list is only in the README — fix S9
+  - S6 minor: plugins/fa-cycle/hooks/git_guard.py:463 — in ``bash -c "echo \`git push\`"`` the inner shell runs the push, but the guard allows it, because `shlex` keeps the backslash before a backtick inside double quotes; the committed guard allowed it too — remove the backslash before a backtick or `$` in a double-quoted `-c` argument before the inner check, or name this form in the docstring's list of known gaps — fix S9
+  - S6 minor: plugins/fa-cycle/hooks/git_guard.py:261 — in `(cd ../main-repo && bash <<EOF)`, then `git commit -m x` and `EOF` on their own lines, started on a feature branch, the commit runs on `main` but is allowed, because the body is checked after the `)` — place the body's commands before the `)` of the subshell that holds the `<<`, or name this form in the docstring's list of known gaps — fix S9
+  - S7 minor: plugins/fa-cycle/evals/phase-clean/fixture.sh:116 — a title holding a lone surrogate (valid JSON such as `"\ud800"`) raises `UnicodeEncodeError`, a `ValueError`, while the CSV is written, so this rare input still ends in a traceback — catch `(OSError, ValueError) as e` and print `{e}` instead of `{e.strerror}` — fix S9
+
+### [ ] S9. Clean up the open findings
+
+- Value: the findings set aside during the plan are fixed before it ends
+- `git_guard.py`, `cd` in a pipeline or background job: such a `cd` runs in a subshell, so the guard must not carry its folder over to the commands after it. `cd <folder> && git commit` keeps working as now.
+- `git_guard.py`, quoted parentheses: a quoted argument made only of separator characters, such as `echo ")"`, is a plain word and doesn't open or close a subshell.
+- `git_guard.py`, network paths: on Windows, a `cd` target or `git -C` path that starts with `//` or `\\` is an unknown folder; the guard neither calls `isdir` on it nor runs git in it.
+- `git_guard.py`, inner shells: one shared helper finds the shell and its options for both the `-c` check and `runs_stdin`, so wrappers, assignments and options before `-c` (`sudo bash -c`, `FOO=1 env bash -c`, `bash -lc`, `bash -euo pipefail -c`) are checked like `bash -c`.
+- `git_guard.py`, escaped backticks: in a double-quoted `-c` argument, a backslash before a backtick or `$` is removed before the inner check, as bash does, so ``bash -c "echo \`git push\`"`` is refused.
+- `git_guard.py`, here-documents in a subshell: the body of `(cd <folder> && bash <<EOF)` is checked in the folder of the subshell that holds the `<<`.
+- `git_guard.py`, a `cd` followed by a command on the next line: already fixed by S6; confirm that a test covers it.
+- `run-plan/SKILL.md`, section 7: instead of "so the user can `git stash apply` it later", say that the user finds the stash by that name in `git stash list` and applies that one, because the list is shared by all worktrees.
+- `phase-clean/fixture.sh` and `phase-drift/fixture.sh`: remove the branch each one doesn't use, and make the header comment of `phase-drift/fixture.sh` say what is left. What each fixture writes when it runs stays the same, except for the next point.
+- `phase-clean/fixture.sh`, clean `export.py`: a title that can't be encoded (a lone surrogate, `"\ud800"` in the JSON) is also reported through `errors.fail`, with a test.
+- Keep the docstring of `git_guard.py` and the README's text on the guards true for the new behaviour.
+- Depends on: none
+- Files: modify `plugins/fa-cycle/hooks/git_guard.py`, `plugins/fa-cycle/hooks/test_git_guard.py`, `plugins/fa-cycle/skills/run-plan/SKILL.md`, `plugins/fa-cycle/evals/phase-clean/fixture.sh`, `plugins/fa-cycle/evals/phase-drift/fixture.sh`, `README.md`
+- Run: `python3 -m unittest discover -s plugins/fa-cycle/hooks`
+- Expected: all tests pass
+- Accept when:
+  - tests show, with real repos, one on `main` and one on a feature branch: `cd <feature> & git commit -m x` and `cd <feature> | git commit -m x` started on `main` are refused; `cd <main> | cat; git commit -m x` started on the feature branch is allowed; `(cd <main>; echo ")"; git commit -m x)` and `(cd <main> && bash <<EOF)` with a commit in its body, started on the feature branch, are refused
+  - tests show that `sudo bash -c 'git push'`, `bash -lc 'git push'` and ``bash -c "echo \`git push\`"`` are refused, and `bash -lc 'git status'` is allowed
+  - a test shows that `cd //host/share && git status` calls neither `isdir` nor git for that path on Windows
+  - every test of `test_git_guard.py` from before this step still passes unchanged
+  - the files that `phase-drift/fixture.sh` writes are the same as before this step, and those of `phase-clean/fixture.sh` differ only in `export.py` and `test_export.py`
+  - `phase-clean` and `phase-drift` each pass 5 of 5 runs, and Verify passes
+- Notes:
+  - from cleanup 2026-12-27
