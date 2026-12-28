@@ -563,3 +563,15 @@
 - By: auto
 - Cost if wrong: edit the example in prompt.md
 - Date: 2026-12-27
+
+## Cleanup — fix all open findings in S9
+
+- Class: C3
+- Rule: rule 4 (adds work the plan does not decide; always asked)
+- Basis: none
+- Source: cleanup
+- Options: fix each finding now; drop it
+- Choice: fix all of them (12 items; two pairs were the same finding, and one was already fixed by S6)
+- By: user
+- Cost if wrong: revert the step's commit
+- Date: 2026-12-27
