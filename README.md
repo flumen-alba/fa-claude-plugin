@@ -351,7 +351,8 @@ main..HEAD --plan <plan file>`.
   or commit on `main`/`master`, are refused (`hooks/git_guard.py`). The guard
   follows `cd` and `git -C`, so a commit in another clone that is on `main` is
   refused too, and one in a clone on a feature branch is not. As in the shell, a
-  `cd` in a subshell, a pipeline or a background job ends with it. On Windows,
+  `cd` in a subshell, a pipeline or a background job ends with it. After
+  `x || cd <folder>`, where the `cd` may be skipped, both folders count. On Windows,
   network paths (`//host/share`) are not followed. A command inside another
   shell, such as `sudo bash -lc '...'`, is checked too. Other sessions
   and other subagents are not affected; `git push` works as usual there. The

@@ -348,8 +348,72 @@ class CdInPipelineOrBackground(unittest.TestCase):
                            f"(cd {self.main} && bash <<EOF); git commit -m x\ngit status\nEOF")
         self.assertRefused(self.on_main, f"bash <<EOF > >(cd {self.feature}; cat)\ngit commit -m x\nEOF")
 
+    def test_cd_that_may_be_skipped(self):
+        cd = f"cd {self.feature}"
+        self.assertRefused(self.on_main, f"true || {cd}; git commit -m x", f"true || {cd} && git commit -m x",
+                           f"true ||\n{cd}\ngit commit -m x", f"true || {{ {cd}; }}; git commit -m x",
+                           f"true || {cd}; bash -c 'git commit -m x'", f"true || {cd}; cd missing; git commit -m x")
+        self.assertRefused(self.on_feature, f"true || cd {self.main}; git commit -m x")
+        self.assertAllowed(self.on_main, f"{cd} || exit 1; git commit -m x", f"true || {cd}; {cd}; git commit -m x",
+                           f"true || {{ {cd}; git commit -m x; }}", f"{cd} || true\ngit commit -m x")
+
+    def test_cd_in_a_condition(self):
+        self.assertRefused(self.on_feature, f"if cd {self.main}; then git commit -m x; fi",
+                           f"if a; then b; elif cd {self.main}; then git commit -m x; fi")
+        self.assertAllowed(self.on_main, f"if cd {self.feature}; then git commit -m x; fi")
+
+    def test_heredoc_that_ends_an_expansion(self):
+        for c in ["x=$(cd {} && bash <<EOF)", 'x="$(cd {} && bash <<EOF)"', "cat <(cd {} && bash <<EOF)",
+                  "((cd {} && bash <<EOF) )"]:
+            script = c.format(self.main) + "\ngit commit -m x\nEOF"
+            self.assertRefused(self.on_feature, script)
+            self.assertAllowed(self.on_feature, script.replace("commit -m x", "status"))
+        self.assertRefused(self.on_feature, "x=$(cat <<EOF)\ntext\nEOF\ngit push")
+
     def test_unbalanced_quotes(self):
         self.assertRefused(self.on_feature, f"ls || cd {self.main}\ngit commit -m \"x")
+
+
+class CommandPositions(unittest.TestCase):
+    def setUp(self):
+        self.repo = make_repo("feat/x")
+
+    def assertRefused(self, *commands):
+        for c in commands:
+            self.assertIsNotNone(git_guard.check(c, self.repo), c)
+
+    def assertAllowed(self, *commands):
+        for c in commands:
+            self.assertIsNone(git_guard.check(c, self.repo), c)
+
+    def test_conditions(self):
+        self.assertRefused("if git push; then echo a; fi", "if ! git push; then echo a; fi",
+                           "if a; then b; elif git push; then c; fi", "while git push; do sleep 1; done",
+                           "until git push\ndo sleep 1; done", "if if git push; then a; fi; then b; fi",
+                           "if FOO=1 sudo git push; then a; fi", "if (git push); then a; fi")
+        self.assertAllowed("if git status; then echo a; fi", "echo if git push", "echo while git push",
+                           "until git diff --quiet; do sleep 1; done")
+
+    def test_wrapper_options(self):
+        self.assertRefused("sudo -u me git push", "sudo -n git push", "sudo -u me -- git push",
+                           "env -i A=1 git push", "env -u X git reset --hard", "time -p git push")
+        self.assertAllowed("sudo -u me git status", "sudo -u me ls git push", "echo -u me git push")
+
+    def test_arguments_after_process_substitution(self):
+        self.assertRefused("git commit > >(cat) --amend", "git reset <(echo a) --hard", "git commit 2> >(cat >&2) --amend",
+                           "cat <(git push)", "echo a > >(git push)", "diff <(echo ')') <(git push)")
+        self.assertAllowed("git diff > >(cat) --stat", 'echo "<(git push)"', "diff <(git show HEAD:a) a")
+
+    def test_case_in_an_expansion(self):
+        self.assertRefused("echo $(case x in a) git push;; esac)", 'echo "$(case x in a) git push;; esac)"',
+                           "echo $(case x in (a) git push;; esac)", "echo $(case x in\na|b) echo a;;\n*) git push;;\nesac)",
+                           "echo $(case x in a) b;; esac; git push)", "echo $(case x in a) b;; esac) && git push",
+                           "echo $(case x in a) case y in b) c;; esac;; d) git push;; esac)",
+                           "cat <(case x in a) git push;; esac)", "(case x in a) b;; c) git push;; esac)",
+                           "echo $(if case x in a) b;; esac; then git push; fi)",
+                           "echo $(case x in a) (b);; c) git push;; esac)")
+        self.assertAllowed("echo $(case x in a) git status;; esac)", "echo $(case x in a) b;; esac) git push",
+                           "echo $(echo case x in a) git push", "echo $(case x in a) b;; esac; echo esac) git push")
 
 
 class InnerShell(unittest.TestCase):

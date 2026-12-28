@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -114,6 +115,14 @@ class CheckTest(unittest.TestCase):
     def test_run_expected_pair(self):
         p = problems(GOOD.replace("- Expected: 4 passing\n", ""))
         self.assertIn("S1: `Run:` and `Expected:` go together", p)
+
+    def test_run_plan_cleanup_step_passes(self):
+        path = os.path.join(HERE, "..", "run-plan", "SKILL.md")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        start = text.index("   ### [ ] S<next free number>. Clean up the open findings")
+        step = textwrap.dedent(text[start:text.index("   ```", start)]).replace("S<next free number>", "S4")
+        self.assertEqual(plan_check.check(GOOD + "\n## Cleanup\n\n" + step)[1], [])
 
     def test_vague_words(self):
         p = problems(GOOD.replace("Document the CSV format.", "Document the CSV format and handle edge cases."))
