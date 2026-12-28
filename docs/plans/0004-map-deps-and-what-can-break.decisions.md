@@ -215,3 +215,243 @@
 - By: user
 - Cost if wrong: edit one line of the verify skill
 - Date: 2026-12-27
+
+## S2 — commit must be 4 to 64 hex digits
+
+- Class: C1
+- Rule: rule 1 (item 2: stored data format)
+- Basis: none
+- Source: assumption
+- Options: 4 to 64 hex digits; full hash only; no check in facts
+- Choice: 4 to 64 hex digits
+- By: user
+- Cost if wrong: edit one pattern and its tests; facts with other values must be rescanned
+- Date: 2026-12-27
+
+## S2 — entries in a facts file are sorted
+
+- Class: C1
+- Rule: rule 1 (item 2: stored data format)
+- Basis: none
+- Source: assumption
+- Options: sorted; keep the scan's order
+- Choice: sorted by kind, name, file and line
+- By: user
+- Cost if wrong: edit one sort key and rescan
+- Date: 2026-12-27
+
+## S2 — validate_facts refuses control characters in name and file
+
+- Class: C1
+- Rule: rule 1 (item 2: stored data format)
+- Basis: none
+- Source: assumption
+- Options: refuse them; only clean the output
+- Choice: refuse them in validate_facts too (changes what was built; also fixes the S1 minor finding)
+- By: user
+- Cost if wrong: remove one check and its test
+- Date: 2026-12-27
+
+## S2 — JSON input may have a BOM; text that is not valid UTF-8 is refused
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: accept a BOM and refuse bad text; refuse both; accept both
+- Choice: accept a BOM and refuse bad text
+- By: user
+- Cost if wrong: edit one helper and its tests
+- Date: 2026-12-27
+
+## S2 — stale reports FRESH for a shortened hash of HEAD
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: FRESH; exact match only
+- Choice: FRESH
+- By: user
+- Cost if wrong: edit one comparison and its test
+- Date: 2026-12-27
+
+## S2 — MISSING covers everything but the root of a repo with a commit
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: spec: "when the path is not a git repo" (does not decide subfolders or empty repos)
+- Source: assumption
+- Options: all are MISSING; accept subfolders; a separate reason for no commits
+- Choice: all are MISSING
+- By: user
+- Cost if wrong: edit one helper and its tests
+- Date: 2026-12-27
+
+## S2 — the not seen number counts entries lost in this scan
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: lost in this scan; all entries not seen
+- Choice: lost in this scan
+- By: user
+- Cost if wrong: edit one count and its test
+- Date: 2026-12-27
+
+## S2 — a NEW line without a file shows a dash
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: a dash; nothing
+- Choice: a dash
+- By: user
+- Cost if wrong: edit one default and its test
+- Date: 2026-12-27
+
+## S2 — a broken stored facts file stops the command with exit 1
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: exit 1; exit 2; skip it and go on
+- Choice: exit 1, for merge, build and stale
+- By: user
+- Cost if wrong: edit the error handling and its tests
+- Date: 2026-12-27
+
+## S2 — missing map folder: merge creates it, build exits 2, stale says never scanned
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: as built; merge refuses too; build writes an empty map
+- Choice: as built
+- By: user
+- Cost if wrong: edit one check and its test
+- Date: 2026-12-27
+
+## S2 — parse_repos raises ValueError for a bad name, an empty path or a repeated name
+
+- Class: C1
+- Rule: rule 1 (item 3: an interface other steps depend on)
+- Basis: none
+- Source: assumption
+- Options: raise ValueError; the last one wins if repeated
+- Choice: raise ValueError
+- By: user
+- Cost if wrong: edit one function, its tests and its callers
+- Date: 2026-12-27
+
+## S2 — load_map raises when the map is missing or invalid, with a light check
+
+- Class: C1
+- Rule: rule 1 (item 3: an interface other steps depend on)
+- Basis: none
+- Source: assumption
+- Options: raise with a light check; raise and check every entry; return an empty map
+- Choice: raise: OSError if missing, ValueError if it is not a map
+- By: user
+- Cost if wrong: edit one function, its tests and its callers
+- Date: 2026-12-27
+
+## S2 — --repo can be repeated and can take several values
+
+- Class: C2
+- Rule: rule 2 (spec decides)
+- Basis: spec: "`--repo <name>=<path>...`" and "with `--map` and two `--repo` arguments"
+- Source: assumption
+- Options: both forms; only repeated; only one list
+- Choice: both forms
+- By: auto
+- Cost if wrong: edit one argument and its test
+- Date: 2026-12-27
+
+## S2 — an entry that comes back is not NEW
+
+- Class: C2
+- Rule: rule 2 (spec decides)
+- Basis: spec: "per entry that was not in the old facts"
+- Source: assumption
+- Options: not NEW; NEW; another label
+- Choice: not NEW
+- By: auto
+- Cost if wrong: edit one condition and its test
+- Date: 2026-12-27
+
+## S2 — entries that differ only in line each count and get a line
+
+- Class: C2
+- Rule: rule 2 (spec decides)
+- Basis: spec: "per entry that was not in the old facts"
+- Source: assumption
+- Options: one line per entry; collapse them
+- Choice: one line per entry
+- By: auto
+- Cost if wrong: edit one loop and its test
+- Date: 2026-12-27
+
+## S2 — a manual entry in the new scan does not count as finding a lost scan entry
+
+- Class: C2
+- Rule: rule 2 (spec decides)
+- Basis: spec: "a weekly rescan must not erase manual entries or hide a lost dependency"
+- Source: assumption
+- Options: does not count; counts as found
+- Choice: does not count, and an identical manual entry is stored once
+- By: auto
+- Cost if wrong: edit one condition and its test
+- Date: 2026-12-27
+
+## S2 — not_seen_since on a scan entry in the new facts is removed
+
+- Class: C2
+- Rule: rule 2 (spec decides)
+- Basis: spec: "An entry found again loses `not_seen_since`"
+- Source: assumption
+- Options: remove it; refuse the input; keep it
+- Choice: remove it
+- By: auto
+- Cost if wrong: edit one line and its test
+- Date: 2026-12-27
+
+## S2 — the command line uses argparse
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: code: plugins/fa-cycle/evals/weaken.py:58
+- Source: assumption
+- Options: argparse; parse by hand
+- Choice: argparse
+- By: auto
+- Cost if wrong: rewrite main
+- Date: 2026-12-27
+
+## S2 — wording of the control character messages
+
+- Class: C2
+- Rule: rule 3 (message wording only)
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/depmap.py (the "file has a '..' part" message)
+- Source: assumption
+- Options: one message for all, with the value escaped; separate wording for line separators; leave the value out
+- Choice: one message for all, with the value escaped
+- By: auto
+- Cost if wrong: edit the message text and its tests
+- Date: 2026-12-27
+
+## S2 — JSON nested too deeply to write is invalid input
+
+- Class: C2
+- Rule: rule 2 (spec decides)
+- Basis: spec: "1 when the input is invalid (one `FACTS: <problem>` line each, nothing written)"
+- Source: assumption
+- Options: catch RecursionError in main; indent=2 in the trial dump; require note to be a string
+- Choice: catch RecursionError in main, print "FACTS: JSON is nested too deeply" and exit 1
+- By: auto
+- Cost if wrong: edit one handler and its test
+- Date: 2026-12-27

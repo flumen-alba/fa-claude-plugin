@@ -68,7 +68,7 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - minor: `depmap.py:107`: `_split_endpoint` keeps trailing whitespace, so `GET /orders ` does not join with `GET /orders` and its search text misses most uses; strip the name before matching, with a test
   - 2026-12-27 done: 1 round, 10 decisions asked, 8 auto
 
-### [ ] S2. Rescans that lose nothing, and a command line
+### [x] S2. Rescans that lose nothing, and a command line
 
 - Value: a weekly rescan must not erase manual entries or hide a lost dependency.
 - Add `merge_facts`. The result has the new scan's `commit` and `scanned`. An old `scan` entry that the new scan lacks (same side, surface key and file) is kept, with `not_seen_since` set to `today`, or to its existing date if it has one. An entry found again loses `not_seen_since`. `manual` entries are always kept unchanged.
@@ -88,6 +88,15 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - a test shows a `manual` entry unchanged after a rescan that lacks it
   - invalid JSON on stdin exits 1 and leaves the existing facts file as it was
   - `stale` is tested for all four outcomes with temporary git repos
+- Notes:
+  - refiner: READY 2026-12-27
+  - round 1/3: refuse control characters in name and file (user decision)
+  - round 2/3: tests missing for four decided behaviours (review)
+  - security: ran
+  - minor: `depmap.py:379`: git is started by bare name, so on Windows a `git.exe` in the current folder could run instead; find git on PATH without the current folder, in one change for all scripts that call git (security)
+  - minor: `depmap.py:442`: when `build` hits the nesting limit, the message does not name the stored facts file that caused it; add the `facts/<repo>.json` prefix, with a test
+  - fixes the S1 finding about control characters in `name` and `file`
+  - 2026-12-27 done: 2 rounds, 12 decisions asked, 8 auto
 
 ### [ ] S3. Find the workspace: map folder and repos
 
