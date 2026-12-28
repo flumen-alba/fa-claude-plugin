@@ -274,13 +274,13 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - minor: impact.py:71 git's `copy from`/`copy to` headers are not recognised, so a diff that holds only an exact copy to a path of a different length is refused with exit 2; add them to the pattern, with a case in `test_header_forms`
   - 2026-12-28: done, 1 round, decisions: 9 asked, 3 auto
 
-### [ ] S7. Search the other repos for the names
+### [x] S7. Search the other repos for the names
 
 - Value: catches consumers the map doesn't know about, which is the dangerous kind of staleness.
 - Add `find_uses`. For each surface and each repo other than the changed one, it runs `git grep -n -I -F -e <text>` in the repo's working tree, where the text is the surface's `search_text`, and keeps the lines that `mentions` accepts. Names are compared with the map through `surface_key`. A use is `mapped` when the map lists that repo and file for the surface, otherwise `new`. A mapped file with no match is returned too, with status `gone`, but only when none of the files the map lists for that surface in that repo has a match: a file that uses the name through a constant doesn't contain it.
-- A repo whose path is missing or not a git repo, or whose search fails, gives one `not-checked` item with the reason. A repo in the map that got no `--repo` argument does too. Exit code 1 from `git grep` means no match, not a failure.
+- A repo whose path is missing or not a git repo, or whose search fails, gives one `not-checked` item with the reason. A repo in the map that got no `--repo` argument does too. Exit code 1 from `git grep` means no match, not a failure. The other surfaces are still searched after a failure. If git can't read some file, or tracked files are left out by a sparse checkout, the matches found are kept, the repo gets a `not-checked` item, and there is no `gone` item for that search.
 - A search text shorter than 4 characters is not searched for; it gives one `not-checked` item with the reason `name too short to search: <kind> <name>`.
-- Add the command `impact.py uses --map <folder> --name <repo> --repo <name>=<path>... --surface <kind>:<name>...`. The kind ends at the first `:`. A surface doesn't have to be in the map. Output lines are `USE: <repo> <kind> <name> <file>:<line> (mapped|new)`, `GONE: <repo> <kind> <name> <file>` and `NOT CHECKED: <repo> <reason>` (`-` in place of the repo for a short name). The last line is the same `MAP AGE:` line that `touched` prints. At most 20 `USE:` lines are printed per repo and surface, then `USE: <repo> <kind> <name> ... and <n> more`.
+- Add the command `impact.py uses --map <folder> --name <repo> --repo <name>=<path>... --surface <kind>:<name>...`. The kind ends at the first `:`. A surface doesn't have to be in the map. Output lines are `USE: <repo> <kind> <name> <file>:<line> (mapped|new)`, `GONE: <repo> <kind> <name> <file>` and `NOT CHECKED: <repo> <reason>` (`-` in place of the repo for a short name). The last line is the same `MAP AGE:` line that `touched` prints. At most 20 `USE:` lines are printed per repo and surface, `new` ones first, then `USE: <repo> <kind> <name> ... and <n> more`.
 - Files: modify `plugins/fa-cycle/skills/what-can-break/impact.py`, `plugins/fa-cycle/skills/what-can-break/test_impact.py`
 - Interfaces:
   - Consumes: `load_map`, `parse_repos`, `surface_key`, `search_text`, `mentions`
@@ -290,6 +290,17 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - `--surface "endpoint:GET /orders/:id"` finds a line that calls `/orders/${id}` in a repo the map does not list
   - a surface named `--open-files-in-pager` is searched for as plain text
   - a repo with 25 matches prints 20 `USE:` lines and `... and 5 more`
+  - a `new` use that comes after 20 `mapped` ones in file order is still printed
+  - a repo with a sparse checkout prints its matches and a `NOT CHECKED:` line, and no `GONE:` line
+- Notes:
+  - refiner: READY 2026-12-28
+  - round 1/3: user decisions, sparse checkouts are NOT CHECKED and new uses come first
+  - concern: an unreadable file and a failing `git ls-files` are tested with faked git results, not real ones
+  - concern: a file marked by hand with `git update-index --skip-worktree` makes its repo NOT CHECKED with the misleading reason "sparse checkout" (not tested)
+  - concern: the plugin eval `developer-done` failed once in the check after round 1 (the last message had no report block), then passed 5 of 5; S7 does not change that agent, so the eval is flaky
+  - security: ran
+  - minor: impact.py:150 if a searched repo has git submodules, their files are skipped with no `NOT CHECKED` line (and a mapped file inside one can be printed as `GONE`); detect mode 160000 entries in `git ls-files -s` and add a `not-checked` reason, or state the limit in the docstring
+  - 2026-12-28: done, 1 round, decisions: 7 asked, 8 auto
 
 ### [ ] S8. impact-analyst agent
 
