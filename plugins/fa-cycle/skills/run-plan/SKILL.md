@@ -197,7 +197,7 @@ A run sets small things aside instead of fixing them: Minor findings (`minor:` n
    ```
    ### [ ] S<next free number>. Clean up the open findings
 
-   - Value: cleanup: the findings set aside during the plan, fixed before it ends
+   - Value: the findings set aside during the plan are fixed before it ends
    - <one bullet per chosen item: where it is and the fix>
    - Depends on: none
    - Files: <the paths the items name>
