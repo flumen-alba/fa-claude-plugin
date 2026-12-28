@@ -1019,3 +1019,15 @@
 - By: auto
 - Cost if wrong: add one option to the command in the skill file
 - Date: 2026-12-27
+
+## Phase 1 — both proposed steps are added
+
+- Class: C3
+- Rule: rule 4 (adds work the plan does not decide; always asked)
+- Basis: none
+- Source: phase review
+- Options: refuse file paths that are not in the map's one form (S12); test `locate.py` and `depmap.py` together (S13)
+- Choice: both
+- By: user
+- Cost if wrong: drop the two steps' commits
+- Date: 2026-12-27

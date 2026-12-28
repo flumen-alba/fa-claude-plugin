@@ -34,6 +34,11 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
 
 ## Phase 1 — The dependency map
 
+- Phase review: 2026-12-27 d14cf19a460f..325026573022 — 3 findings, added S12, S13
+  - [Important] `depmap.py:124` `validate_facts` accepts `src\a.ts` and `./src/a.ts`, but `_identity` compares `file` as exact text, so a scan that writes such paths duplicates every entry, and S6 and S7 would miss matches with git's `/` paths — added S12
+  - [Important] `test_locate.py:187` no test passes the output of `locate.py` to `depmap.py`, so a change of format on one side breaks the skill unnoticed — added S13
+  - [Minor] `locate.py:133` `_emit` is a copy of `_emit` in `depmap.py:328`; make it public there and import it, before S6 adds a third copy — minor
+
 ### [x] S1. Map format: validate and join
 
 - Value: everything else reads or writes this format.
@@ -202,6 +207,35 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - minor: `SKILL.md:51` with `--all`, a `FRESH` repo can be listed under both `UNCHANGED:` and `SCANNED:`; say that it goes only under `SCANNED:` or `NOT SCANNED:`
   - minor: `SKILL.md:137` and `README.md:385` point only to `git diff`, which doesn't show new facts files; add that they show in `git status`, or in `git diff` after `git add -N .`
   - 2026-12-27: done, 1 round, decisions: asked 9, auto 6
+
+### [ ] S12. Refuse file paths that are not in the map's one form
+
+- Value: phase 1 review: [Important] `validate_facts` accepts `src\a.ts` and `./src/a.ts`, which duplicate entries on a rescan and never match git's `/` paths.
+- `validate_facts` refuses a `file` that has a `\` or a `.` part, so that the skill's one retry makes the agent correct it.
+- Depends on: none
+- Files: modify `plugins/fa-cycle/skills/map-dependencies/depmap.py`; test `plugins/fa-cycle/skills/map-dependencies/test_depmap.py`
+- Accept when:
+  - `validate_facts` returns a problem for `src\a.ts`, `./src/a.ts` and `src/./a.ts`, for both `scan` and `manual` entries
+  - `src/a.ts`, `.github/x.yml` and `src/[...slug]/a..b.ts` stay valid
+  - a command-line test shows that `merge` exits 1 with a `FACTS:` line for `src\a.ts` and leaves the stored facts file unchanged
+  - the tests for absolute paths and `..` parts still pass, with their expected messages updated if needed
+- Notes:
+  - from phase 1 review 2026-12-27
+
+### [ ] S13. Test locate.py and depmap.py together
+
+- Value: phase 1 review: [Important] no test passes the output of `locate.py` to `depmap.py`, so a change of format on one side breaks the skill unnoticed.
+- Add one test that runs the real commands in sequence, the way the skill does.
+- Depends on: none
+- Files: create `plugins/fa-cycle/skills/map-dependencies/test_pipeline.py`
+- Accept when:
+  - the test builds a temporary workspace whose path contains a space, with two real git repos that each have a commit
+  - it runs `locate.py` as a command and passes its `MAP:` and `REPO:` values unchanged to `depmap.py stale`, which prints `STALE: <name> never scanned` for both
+  - it merges facts for both repos that share one surface; `build` prints `MAP: 2 repos, 1 surfaces, 1 shared` and writes `dependency-map.json` in the folder that `locate.py` printed
+  - a second `stale` prints `FRESH:` for both
+  - the folder's `unittest discover` command runs the test
+- Notes:
+  - from phase 1 review 2026-12-27
 
 ## Phase 2 — Checking a change
 
