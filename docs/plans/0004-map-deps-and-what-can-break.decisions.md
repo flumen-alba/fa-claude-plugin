@@ -647,3 +647,195 @@
 - By: auto
 - Cost if wrong: edit one condition and its test
 - Date: 2026-12-27
+
+## S4 — a name kept in a constant gives two entries: its use and its definition
+
+- Class: C3
+- Rule: rule 4 (the spec may be wrong)
+- Basis: spec: "each with a file and line it has read" (S7 searches the mapped files for the text of the name)
+- Source: assumption
+- Options: both files; only where it is used; only where the text is
+- Choice: both files; S7 calls a mapped file gone only when no mapped file of that repo for the surface has the name (changes what was built, and the plan's S7)
+- By: user
+- Cost if wrong: edit the agent file, its eval and S7; rescan the repos
+- Date: 2026-12-27
+
+## S4 — an endpoint keeps the path part of the base URL
+
+- Class: C3
+- Rule: rule 4 (the spec may be wrong)
+- Basis: spec: "`METHOD /path`, without host, base URL or query string" (changed by this decision)
+- Source: concern
+- Options: keep the path part; keep the plan's rule
+- Choice: keep the path part, leave out scheme and host (changes the plan's wording and what was built)
+- By: user
+- Cost if wrong: edit the agent file and its eval; rescan the repos
+- Date: 2026-12-27
+
+## S4 — one entry per side, kind, name and file
+
+- Class: C1
+- Rule: rule 1 (item 2: stored data format)
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/depmap.py:202 (compares entries without the line, does not forbid several)
+- Source: assumption
+- Options: one per file; one per use
+- Choice: one per file, with the first line
+- By: user
+- Cost if wrong: edit the agent file and rescan the repos
+- Date: 2026-12-27
+
+## S4 — a repo that can't be read gives commit null
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/depmap.py (validate_facts refuses a commit that is not a hash)
+- Source: assumption
+- Options: commit null; valid but empty facts; a separate FAILED: output
+- Choice: commit null, empty lists, the reason under UNRESOLVED:
+- By: user
+- Cost if wrong: edit the agent file and S5
+- Date: 2026-12-27
+
+## S4 — parts that could not be searched go under UNRESOLVED:
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: list them; say nothing
+- Choice: list them as `- <path> — not searched: <why>`
+- By: user
+- Cost if wrong: edit one paragraph of the agent file
+- Date: 2026-12-27
+
+## S4 — internal packages are recognised by signs in the repo
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: spec: "only packages inside the organisation, not public ones" (does not say how to tell)
+- Source: assumption
+- Options: signs in the repo; a list from the user
+- Choice: signs in the repo: the same scope, group or module prefix, or a private registry or git URL
+- By: user
+- Cost if wrong: edit one bullet of the agent file
+- Date: 2026-12-27
+
+## S4 — the agent never copies a secret into its output
+
+- Class: C1
+- Rule: rule 1 (item 4: secrets)
+- Basis: convention
+- Source: assumption
+- Options: keep the rule; remove it
+- Choice: keep the rule
+- By: user
+- Cost if wrong: remove one line of the agent file
+- Date: 2026-12-27
+
+## S4 — form of the UNRESOLVED: lines
+
+- Class: C2
+- Rule: rule 3 (message wording only)
+- Basis: spec: "it goes under `UNRESOLVED:` with its file and line"
+- Source: assumption
+- Options: with kind, side and expression; only file and line; free text
+- Choice: `- <file>:<line> — <kind>, <produces | consumes>: <expression, and why>`
+- By: auto
+- Cost if wrong: edit the agent file, its eval and S5
+- Date: 2026-12-27
+
+## S4 — an endpoint whose method can't be told is unresolved
+
+- Class: C2
+- Rule: rule 2 (spec decides)
+- Basis: spec: "`endpoint`: `METHOD /path`" and "is not guessed"
+- Source: assumption
+- Options: UNRESOLVED:; ANY /path; the path without a method
+- Choice: UNRESOLVED:
+- By: auto
+- Cost if wrong: edit one sentence of the agent file
+- Date: 2026-12-27
+
+## S4 — a repo that both produces and consumes gets an entry on both sides
+
+- Class: C2
+- Rule: rule 2 (spec decides)
+- Basis: spec: "A repo *produces* it by writing or defining it and *consumes* it by reading or calling it."
+- Source: assumption
+- Options: both sides; only produces
+- Choice: both sides
+- By: auto
+- Cost if wrong: edit one bullet of the agent file
+- Date: 2026-12-27
+
+## S4 — unsure items are reported with a note, external services left out
+
+- Class: C2
+- Rule: rule 2 (spec decides)
+- Basis: spec: "It reports only what another repo could share"
+- Source: assumption
+- Options: report with a note; leave out unsure items; report external services too
+- Choice: report with a note, leave out external services
+- By: auto
+- Cost if wrong: edit two bullets of the agent file
+- Date: 2026-12-27
+
+## S4 — the fixture also has a test with a made-up topic
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: spec: "It skips tests, generated code and vendored folders"
+- Source: assumption
+- Options: add it with a grader; only the items the step names
+- Choice: add it with a grader
+- By: auto
+- Cost if wrong: delete one file and one grader
+- Date: 2026-12-27
+
+## S4 — the eval prompt gives a made-up HEAD commit
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: made-up hash; fixed commit dates in the fixture
+- Choice: made-up hash
+- By: auto
+- Cost if wrong: edit the prompt and the fixture
+- Date: 2026-12-27
+
+## S4 — the README says how to try the agent before a skill calls it
+
+- Class: C2
+- Rule: rule 3 (not visible behaviour)
+- Basis: spec: "with a short description"
+- Source: assumption
+- Options: with a prompt to try it; a description only
+- Choice: with a prompt to try it
+- By: auto
+- Cost if wrong: edit a paragraph, which S5 does anyway
+- Date: 2026-12-27
+
+## S4 — a line that only imports a constant is neither use nor definition
+
+- Class: C2
+- Rule: rule 2 (decided by the user's answer in "a name kept in a constant gives two entries: its use and its definition")
+- Basis: spec: "the one that uses it and the one that defines it"
+- Source: assumption
+- Options: skip import lines; count the import as the first use
+- Choice: skip import lines
+- By: auto
+- Cost if wrong: edit one sentence of the agent file
+- Date: 2026-12-27
+
+## S4 — the file that defines a base URL gets no entry
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: only the caller; the file with the base URL too
+- Choice: only the caller
+- By: user
+- Cost if wrong: edit the agent file and rescan the repos
+- Date: 2026-12-27
