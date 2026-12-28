@@ -1175,3 +1175,147 @@
 - By: auto
 - Cost if wrong: edit the test's data
 - Date: 2026-12-28
+
+## S6 — a repo that is not in the map gives a warning
+
+- Class: C3
+- Rule: rule 4 (visible: a message; not decided by the spec)
+- Basis: none
+- Source: concern
+- Options: warn on stderr and go on; exit 2; stay silent
+- Choice: warn on stderr that the repo is not in the map, exit 0, same stdout
+- By: user
+- Cost if wrong: remove one message and its test
+- Date: 2026-12-28
+
+## S6 — the what-can-break tests are added to the verify skill
+
+- Class: C1
+- Rule: tripwire: verify-commands
+- Basis: spec: "Add this folder's `unittest discover` command to the unit-test `Test:` line of the verify skill."
+- Source: tripwire
+- Options: approve; reject
+- Choice: approve
+- By: user
+- Cost if wrong: edit one line of the verify skill
+- Date: 2026-12-28
+
+## S6 — a map with no repos is invalid
+
+- Class: C3
+- Rule: rule 4 (visible: exit code; not decided by the spec)
+- Basis: none
+- Source: assumption
+- Options: exit 2; print an unknown age
+- Choice: exit 2
+- By: user
+- Cost if wrong: edit one check and its test
+- Date: 2026-12-28
+
+## S6 — a combined diff of a merge is refused
+
+- Class: C3
+- Rule: rule 4 (visible: accepted input; not decided by the spec)
+- Basis: none
+- Source: assumption
+- Options: refuse with exit 2; parse it
+- Choice: refuse with exit 2
+- By: user
+- Cost if wrong: add parsing for the format
+- Date: 2026-12-28
+
+## S6 — a rename changes both the old and the new path
+
+- Class: C3
+- Rule: rule 4 (visible: output; not decided by the spec)
+- Basis: none
+- Source: assumption
+- Options: both paths; old path only
+- Choice: both paths
+- By: user
+- Cost if wrong: edit one pattern and its test
+- Date: 2026-12-28
+
+## S6 — diff paths may have any one-letter prefix or none
+
+- Class: C3
+- Rule: rule 4 (visible: accepted input; not decided by the spec)
+- Basis: none
+- Source: assumption
+- Options: any one letter or none; only a/ and b/
+- Choice: any one letter or none
+- By: user
+- Cost if wrong: edit one line and its test
+- Date: 2026-12-28
+
+## S6 — UTF-16 diff files are read
+
+- Class: C3
+- Rule: rule 4 (visible: accepted input; not decided by the spec)
+- Basis: none
+- Source: assumption
+- Options: read them; UTF-8 only
+- Choice: read them
+- By: user
+- Cost if wrong: delete two lines and a test
+- Date: 2026-12-28
+
+## S6 — surfaces are printed in the order of the map
+
+- Class: C3
+- Rule: rule 4 (visible: output order; not decided by the spec)
+- Basis: none
+- Source: assumption
+- Options: order of the map; name matches first
+- Choice: order of the map
+- By: user
+- Cost if wrong: add a sort
+- Date: 2026-12-28
+
+## S6 — `impact.py` imports the private `_emit` from `depmap.py`
+
+- Class: C2
+- Rule: rule 3 (not visible: internal helper)
+- Basis: none
+- Source: assumption
+- Options: import it as it is; rename it to a public `emit`; copy it
+- Choice: import it as it is
+- By: auto
+- Cost if wrong: rename one function in three scripts
+- Date: 2026-12-28
+
+## S6 — text that is not a diff exits 2
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "Exit 0 on success and 2 on bad usage, an unreadable diff, or a missing or invalid map."
+- Source: assumption
+- Options: exit 2; print `SURFACE: none`
+- Choice: exit 2, but an empty diff is valid
+- By: auto
+- Cost if wrong: edit one check and its test
+- Date: 2026-12-28
+
+## S6 — wrong content inside the map exits 2
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "Exit 0 on success and 2 on bad usage, an unreadable diff, or a missing or invalid map."
+- Source: assumption
+- Options: exit 2; skip the bad entries
+- Choice: exit 2 with the reason on stderr
+- By: auto
+- Cost if wrong: edit one check and its test
+- Date: 2026-12-28
+
+## S6 — the unknown-repo warning is printed only when the run succeeds
+
+- Class: C3
+- Rule: rule 4 (visible: a message; not decided by the spec)
+- Basis: none
+- Source: assumption
+- Options: only on success; always
+- Choice: only on success
+- By: user
+- Cost if wrong: move one line
+- Date: 2026-12-28

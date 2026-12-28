@@ -246,12 +246,13 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
 
 ## Phase 2 — Checking a change
 
-### [ ] S6. Find the surfaces a diff touches
+### [x] S6. Find the surfaces a diff touches
 
 - Value: decides which consumers need checking.
 - Create `impact.py` with `touched_surfaces`. A surface is touched by repo `<name>` when `mentions` finds the surface's `search_text` in an added or removed diff line (reason `name`), or when the diff changes a file that the map lists for that surface in that repo (reason `file`). If both reasons apply, the reason is `name`.
 - Add the command `impact.py touched --map <folder> --name <repo> --diff <file>`. It prints one `SURFACE: <kind> <name> (<reason>)` line per surface, then `MAP AGE: <days> days`, counted from the oldest `scanned` date in the map. With no match it prints `SURFACE: none` before the age line.
 - Exit 0 on success and 2 on bad usage, an unreadable diff, or a missing or invalid map.
+- When `--name` is not in the map, it prints a warning on stderr that only names could be matched, and goes on as usual (user, 2026-12-28).
 - Add this folder's `unittest discover` command to the unit-test `Test:` line of the verify skill.
 - Depends on: S2
 - Files: create `plugins/fa-cycle/skills/what-can-break/impact.py` and `test_impact.py` beside it; modify `.claude/skills/verify/SKILL.md`
@@ -265,6 +266,13 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - a diff containing `order.updated_at` does not touch the surface `order.updated`
   - an added line that calls `/orders/${id}` touches the surface `GET /orders/{}`
   - a diff with `\r\n` line endings gives the same result as one with `\n`
+- Notes:
+  - refiner: READY 2026-12-28
+  - round 1/3: user decision, warn when the repo is not in the map
+  - concern: the tests ran only on Python 3.12, nothing here runs the promised 3.8
+  - security: ran
+  - minor: impact.py:71 git's `copy from`/`copy to` headers are not recognised, so a diff that holds only an exact copy to a path of a different length is refused with exit 2; add them to the pattern, with a case in `test_header_forms`
+  - 2026-12-28: done, 1 round, decisions: 9 asked, 3 auto
 
 ### [ ] S7. Search the other repos for the names
 
