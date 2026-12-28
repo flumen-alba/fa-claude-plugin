@@ -22,8 +22,10 @@ Refused:
   - git commit (or merge, cherry-pick, revert, am) while on main or master,
     in the folder the command runs in: the guard follows cd (in a subshell, a
     pipeline or a background job only up to its end) and git -C. After
-    "x || cd <folder>" the cd may have been skipped, so both folders count; after
-    "x && cd <folder>" or in an if or a loop it is taken to have run. A cd
+    "x || cd <folder>" and after a line "x && cd <folder>" the cd may have been
+    skipped, so both folders count, but not where the cd must have run: in
+    "x && cd <folder> && y", or after "x && cd <folder> || exit". In an if or a
+    loop a cd is taken to have run. A cd
     to something that is not an existing folder, such as a variable or "cd -",
     is ignored, and so is a network path (//host/share) in cd or git -C on Windows
   The same checks run on the inner command of bash -c / sh -c, also after
@@ -56,6 +58,7 @@ ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 GIT = re.compile(r"(^|[/\\])git(\.exe)?$")
 SHELL = re.compile(r"(^|[/\\])(ba|z)?sh(\.exe)?$")
 KEYWORDS = {"!", "then", "do", "else"}  # a command starts after them
+BODY = {"then", "do"}  # they start what runs if the condition before them succeeded
 CONDITIONS = {"if", "elif", "while", "until"}  # the same, but only as the first word
 # The start of a simple command that opens or ends a case, if group 1 or 2 matched.
 CASE = re.compile(r"[\s;&|]*(?:(?:if|then|elif|else|while|until|do|time|!|\{)\s+)*(?:(case)\s|(esac)(?!\S))")
@@ -418,8 +421,8 @@ def one_line(command):
 def segments(command):
     """Split a shell command into simple commands, as lists of words.
 
-    Each operator, parenthesis and brace between them is yielded too, as a
-    string, so that the caller can see where a subshell or a pipeline ends.
+    Each operator, parenthesis, brace, then and do between them is yielded too, as
+    a string, so that the caller can see where a subshell or a pipeline ends.
     Redirections are left out; a command that has nothing else is an empty list.
     """
     command = re.sub(f"[{MARKS}]", "", command.replace("\r\n", "\n"))
@@ -439,7 +442,7 @@ def segments(command):
                 yield current
             current = []
             redirected = False
-            yield from OPERATOR.findall(word)
+            yield from [word] if word in BODY else OPERATOR.findall(word)
         elif word[:1] == TARGET:
             redirected = True
         else:
@@ -461,6 +464,9 @@ class Group:
         self.pipeline = folders  # the folders at the start of the current pipeline
         self.list = folders  # the same for the current list: pipelines joined by && and ||
         self.skipped = ()  # after ||: the folders if the pipeline after it doesn't run
+        self.failed = ()  # after &&: the folders if a pipeline before it failed
+        self.succeeded = folders  # the folders if the last list succeeded
+        self.exited = False  # an exit or return ran in the current pipeline, or earlier in { }
         self.piped = False
         self.last = ""  # the last operator, if nothing follows it yet
 
@@ -474,14 +480,29 @@ class Group:
             self.folders = self.pipeline
         if operator in {"|", "|&"}:
             return
-        self.folders = unique(self.folders + self.skipped)
+        exited = self.exited and not self.piped and operator != "&"
+        if exited and (self.skipped or self.failed):  # what follows runs only if the exit didn't
+            self.folders = self.skipped or self.failed
+        else:
+            self.folders = unique(self.folders + self.skipped)
+        self.exited = exited and self.closer == "}" and not (self.skipped or self.failed)
         self.skipped = self.folders if operator == "||" else ()
+        self.succeeded = self.folders
+        if operator == "&&":
+            self.failed = unique(self.failed + self.folders)
+        else:
+            self.folders = unique(self.folders + self.failed)
+            self.failed = ()
         if operator == "&":
-            self.folders = self.list
+            self.folders = self.succeeded = self.list
         self.pipeline = self.folders
         self.piped = False
         if operator in {";", "&"}:
             self.list = self.folders
+
+    def enter_body(self):
+        """Start the commands after then or do: the condition before them succeeded."""
+        self.folders = self.pipeline = self.list = self.succeeded
 
 
 def close(groups, closer):
@@ -496,7 +517,8 @@ def close(groups, closer):
     elif groups[-1].closer == closer:
         inner = groups.pop()
         inner.separate(";")
-        groups[-1].folders = inner.folders
+        groups[-1].folders = groups[-1].succeeded = inner.folders
+        groups[-1].exited = inner.exited
 
 
 def native(path):
@@ -609,7 +631,10 @@ def check(command, cwd=None):
             group.separate(";")
             continue
         if isinstance(words, str) and words not in GROUPS:
-            if words in GROUPS.values():
+            if words in BODY:
+                if group.closer in {"fi", "done"}:
+                    group.enter_body()
+            elif words in GROUPS.values():
                 close(groups, words)
             else:
                 group.separate(words)
@@ -630,6 +655,7 @@ def check(command, cwd=None):
             first = words[0] if words else ""
         if isinstance(words, str):
             continue
+        group.exited = group.exited or first in {"exit", "return"}
         target = cd_target(words)
         if target is not None:
             if not is_network(target):

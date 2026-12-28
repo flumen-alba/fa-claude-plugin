@@ -357,6 +357,29 @@ class CdInPipelineOrBackground(unittest.TestCase):
         self.assertAllowed(self.on_main, f"{cd} || exit 1; git commit -m x", f"true || {cd}; {cd}; git commit -m x",
                            f"true || {{ {cd}; git commit -m x; }}", f"{cd} || true\ngit commit -m x")
 
+    def test_cd_after_a_command_that_may_fail(self):
+        cd = f"cd {self.feature}"
+        self.assertRefused(self.on_main, *(c + "git commit -m x" for c in [
+            f"make && {cd}; ", f"make && {cd}\n", f"make &&\n{cd}\n", f"a && b && {cd}; ", f"make && {{ {cd}; }}; ",
+            f"make && {cd} && ls; ", f"make && {cd} || ", f"make && {cd} || true; ", f"a | b && {cd}; ",
+            f"if a; then make && {cd}; fi; ", f"make && {cd} || exit 1 | cat; ", f"make && {cd} || (exit 1); ",
+            f"make && {cd} || if a; then exit 1; fi; ", f"make && {cd} || {{ a || exit 1; }}; "]))
+        self.assertRefused(self.on_main, f"make && {cd}; bash -c 'git commit -m x'", "{ exit 1; }; git commit -m x")
+        self.assertRefused(self.on_feature, f"make && cd {self.main}; git commit -m x", "exit 1; git push",
+                           "a || exit 1; git push", "{ exit 1; git push; }")
+        self.assertAllowed(self.on_feature, f"cd {self.main} && make && exit 1 & git commit -m x")
+
+    def test_cd_that_must_have_run(self):
+        cd = f"cd {self.feature}"
+        self.assertAllowed(self.on_main, *(c + "git commit -m x" for c in [
+            f"make && {cd} && ", f"make && {cd} && git add -A && ", f"{cd} && make; ", f"{cd} && make && cd .; ",
+            f"make && {cd} || exit 1; ", f"make && {cd} || exit 1\n", f"make && {cd} || return\n",
+            f"make && {cd} || {{ echo no; exit 1; }}; ", f"make && {cd} || {{\necho no\nexit 1\n}}\n",
+            f"make && {cd}; {cd}; "]))
+        self.assertAllowed(self.on_main, f"if make && {cd}; then git commit -m x; fi",
+                           f"while make && {cd}; do git commit -m x; done")
+        self.assertRefused(self.on_feature, f"if {{ cd {self.main}; }} then git commit -m x; fi")
+
     def test_cd_in_a_condition(self):
         self.assertRefused(self.on_feature, f"if cd {self.main}; then git commit -m x; fi",
                            f"if a; then b; elif cd {self.main}; then git commit -m x; fi")
