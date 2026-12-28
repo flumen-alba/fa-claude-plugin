@@ -2,7 +2,7 @@
 
 A Claude Code marketplace (`flumen-alba`) that contains two plugins:
 
-- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents), and the dependency-mapper agent, which finds what a repo shares with other repos.
+- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents), and `/fa-cycle:map-dependencies`, which records what your repos share with each other.
 - `fa-general`: general skills and agents unrelated to the cycle (`/fa-general:redate`, `/fa-general:sounds`), and sounds when Claude finishes or waits for you.
 
 Install either or both.
@@ -73,9 +73,9 @@ plugins/fa-cycle/templates/verify/          # template for a project's verify sk
 <!-- docs checked: fa-cycle 0.3.0 -->
 
 Blue is a skill, green is an agent (or a stage that uses one), and yellow is
-where you act or decide. The skills call the agents for you, except the one in
-the separate group "Standalone: across repos", which is not part of the cycle
-(see [Dependency map](#dependency-map-fa-cycle)). Not shown are the skills that
+where you act or decide. The skills call the agents for you. The separate group
+"Standalone: across repos" is not part of the cycle: you start it yourself (see
+[Dependency map](#dependency-map-fa-cycle)). Not shown are the skills that
 hold the cycle's rules: `plan-format`, `decision-policy`, `review-rubric` and
 `commit-conventions`.
 
@@ -136,14 +136,20 @@ flowchart TD
     DEV -.->|DECISION_NEEDED| ASK
 
     subgraph ACROSS["Standalone: across repos"]
-        MAP["dependency-mapper<br/>lists what one repo shares"]
+        MD["/fa-cycle:map-dependencies"] --> STALE{"New commits<br/>in the repo?"}
+        STALE -->|yes| MAP["dependency-mapper<br/>lists what one repo shares"]
+        MAP -->|facts| DM["depmap.py<br/>merges facts, builds the map"]
+        STALE -->|no| DM
+        DM -->|"facts refused: one retry"| MAP
+        DM --> MF[("dependency-map.json")]
     end
+    MF --> MR["👤 Review with git diff"]
 
     classDef user fill:#fff3cd,stroke:#b58900,color:#000
     classDef skill fill:#d6e9ff,stroke:#1f6feb,color:#000
     classDef agent fill:#dcf5e3,stroke:#2da44e,color:#000
-    class Goal,UR,CL,SHIP,ASK user
-    class WP,RP,REP skill
+    class Goal,UR,CL,SHIP,ASK,MR user
+    class WP,RP,REP,MD skill
     class PC,REF,EXP,DEV,REV,PR,MAP agent
 ```
 
@@ -328,21 +334,64 @@ count, so a changed `.env` is deleted without a warning.
 The dependency map records which repos share which data, so that you know where
 to look before you change something. It never says that a change is safe.
 
-The `dependency-mapper` agent does the reading. It goes through one repo and
-lists what the repo shares with others: events, HTTP and GraphQL endpoints,
-database tables, browser storage keys and cookies, URL parameters, feature flags,
-internal packages, and files or buckets. Each entry says whether the repo
-produces or consumes it, and has the file and line that proves it. A name that
-the code builds at run time is not guessed, but listed as unresolved. The agent
-only reads, and skips tests, generated code and vendored folders.
-
-No skill calls it yet. To try it, ask Claude in a session:
-
 ```
-Use the fa-cycle:dependency-mapper agent on repos/platform/repoA. Give it the repo's name, path and HEAD commit, and today's date.
+/fa-cycle:map-dependencies
+/fa-cycle:map-dependencies --map ~/maps/shop --repo billing=~/code/billing --repo web=~/code/web
 ```
 
-It replies with the facts as JSON and saves nothing.
+Without arguments it finds the repos and the map folder itself, if they follow
+the [workspace layout](#workspace-layout-fa-cycle). `--map` replaces only the map
+folder, and `--repo` replaces the whole list of repos. It scans the repos that
+have commits since their last scan; `--all` scans every repo.
+
+A repo with uncommitted changes is scanned too, but the report marks it
+`uncommitted changes`: its entries may include that work, although the facts name
+the HEAD commit. If you undo the changes instead of committing them, rescan the
+repo with `--repo <name>=<path> --all` (plus your `--map`, if you use one); the
+other repos stay in the map.
+
+Claude Code must be allowed to read every repo path: start it in the workspace
+root, or use `--add-dir <folder>`.
+
+The map folder holds:
+
+| File | Content |
+|---|---|
+| `facts/<repo>.json` | what one repo produces and consumes, and the commit that was scanned |
+| `dependency-map.json` | the facts of all repos joined: each shared name with its producers and consumers |
+
+The `dependency-mapper` agent does the reading, up to 4 repos at a time. It goes
+through one repo and lists what the repo shares with others: events, HTTP and
+GraphQL endpoints, database tables, browser storage keys and cookies, URL
+parameters, feature flags, internal packages, and files or buckets. Each entry
+says whether the repo produces or consumes it, and has the file and line that
+proves it. The agent only reads, and skips tests, generated code and vendored
+folders.
+
+The report at the end lists the repos that were scanned, unchanged or not
+scanned (with the reason), and:
+
+- `NEW:` and `NOT SEEN:`: what the scan found for the first time, and what it no
+  longer found. An entry that is not seen stays in the map, with the date in
+  `not_seen_since`.
+- `UNRESOLVED:`: names the code builds at run time, which are never guessed, and
+  parts of a repo that were not searched.
+- `SKIPPED:`: folders in the workspace that don't count as a repo.
+- `DOCUMENTED, NOT IN MAP:`: dependencies that
+  `knowledge-base/docs/INTERDEPENDENCIES.md` states and the map lacks, if you have
+  that file. It is never edited.
+
+The skill never asks a question, changes only the map folder and never commits,
+so review the change with `git diff` and commit it yourself.
+
+**Manual entries.** To record a dependency that a scan can't find, add it to
+`produces` or `consumes` in `facts/<repo>.json`, then run the skill again:
+
+```json
+{"kind": "event", "name": "audit.login", "source": "manual", "note": "name is built at run time"}
+```
+
+A rescan never removes an entry with `"source": "manual"`.
 
 ## Workspace layout (fa-cycle)
 
