@@ -1,0 +1,163 @@
+"""The dependency map: which repos share which data.
+
+A *surface* is something two repos share, identified by a kind and a name.
+A *facts* object says what one repo produces and consumes:
+
+    {"repo": "billing-mfe", "commit": "<sha>", "scanned": "YYYY-MM-DD",
+     "produces": [<entry>], "consumes": [<entry>]}
+
+An entry is {"kind", "name", "file", "line"}, plus optional "source" ("scan",
+the default, or "manual"), "note" and "not_seen_since" (YYYY-MM-DD). A manual
+entry may leave out "file" and "line". build_map joins the facts of all repos
+into one map.
+
+The map says where to look, never that something is safe.
+"""
+import datetime
+import json
+import re
+
+KINDS = ("event", "endpoint", "table", "storage-key", "url-param", "flag",
+         "package", "file", "other")
+SIDES = ("produces", "consumes")
+SOURCES = ("scan", "manual")
+
+REPO_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+# A path parameter: ${id}, {id} (also {}), [id] or [[...id]], and :id. A colon
+# right after a word or another parameter is a custom verb (/orders/{id}:cancel).
+PARAM = re.compile(r"\$?\{[^{}]*\}|\[\[[^\[\]]+\]\]|\[[^\[\]]+\]|(?<![\w}\]]):[A-Za-z_]\w*")
+
+
+def validate_facts(facts):
+    """The problems in a facts object, one message each; an empty list if it is valid."""
+    if not isinstance(facts, dict):
+        return ["facts is not an object"]
+    out = [f"missing key: {key}" for key in ("repo", "commit", "scanned") + SIDES
+           if key not in facts]
+    if "repo" in facts:
+        repo = facts["repo"]
+        if not isinstance(repo, str) or not REPO_NAME.fullmatch(repo):
+            out.append(f"bad repo name: {repo!r}")
+    if "scanned" in facts:
+        out += _date_problems("scanned", facts["scanned"])
+    for side in SIDES:
+        entries = facts.get(side, [])
+        if not isinstance(entries, list):
+            out.append(f"{side} is not a list")
+            continue
+        for i, entry in enumerate(entries):
+            out += [f"{side}[{i}]: {p}" for p in _entry_problems(entry)]
+    return out
+
+
+def _entry_problems(entry):
+    if not isinstance(entry, dict):
+        return ["entry is not an object"]
+    required = ("kind", "name")
+    if entry.get("source") != "manual":
+        required += ("file", "line")
+    out = [f"missing key: {key}" for key in required if key not in entry]
+    if "kind" in entry and entry["kind"] not in KINDS:
+        out.append(f"unknown kind: {entry['kind']!r}")
+    if "name" in entry:
+        name = entry["name"]
+        if not isinstance(name, str):
+            out.append(f"name is not a string: {name!r}")
+        elif not name.strip():
+            out.append("empty name")
+    if "file" in entry:
+        out += _file_problems(entry["file"])
+    if "line" in entry:
+        line = entry["line"]
+        # bool is an int in Python, but true is not a line number.
+        if not isinstance(line, int) or isinstance(line, bool) or line < 1:
+            out.append(f"line is not a positive integer: {line!r}")
+    if "source" in entry and entry["source"] not in SOURCES:
+        out.append(f"unknown source: {entry['source']!r}")
+    if "not_seen_since" in entry:
+        out += _date_problems("not_seen_since", entry["not_seen_since"])
+    return out
+
+
+def _date_problems(key, value):
+    # The pattern is needed too: from Python 3.11, fromisoformat also takes 20261227.
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        try:
+            datetime.date.fromisoformat(value)
+            return []
+        except ValueError:
+            pass
+    return [f"{key} is not a YYYY-MM-DD date: {value!r}"]
+
+
+def _file_problems(file):
+    """Checked as text, so that Windows and macOS give the same answer."""
+    if not isinstance(file, str) or not file.strip():
+        return [f"file is not a path: {file!r}"]
+    out = []
+    if re.match(r"[\\/]|[A-Za-z]:", file):
+        out.append(f"file is an absolute path: {file!r}")
+    if ".." in re.split(r"[\\/]", file):
+        out.append(f"file has a '..' part: {file!r}")
+    return out
+
+
+def _split_endpoint(name):
+    """(method, rest) of an endpoint name; the method is "" if it has none."""
+    match = re.match(r"\s*([^\s/]+)\s+(\S.*)", name, re.S)
+    return match.groups() if match else ("", name)
+
+
+def surface_key(kind, name):
+    """(kind, name) that is equal for two spellings of the same surface."""
+    if kind != "endpoint":
+        return kind, name
+    method, rest = _split_endpoint(name)
+    if "/" in rest:
+        rest = PARAM.sub("{}", rest)
+    return kind, f"{method.upper()} {rest}" if method else rest
+
+
+def search_text(kind, name):
+    """The text to look for in code that uses the surface."""
+    if kind != "endpoint":
+        return name
+    rest = _split_endpoint(name)[1]
+    if "/" not in rest:
+        return rest
+    # max returns the first of several equally long pieces.
+    return max(PARAM.split(rest), key=len) or rest
+
+
+def mentions(line, text):
+    """True if line has text, not as a part of a longer word."""
+    if not text:
+        return False
+    before = r"(?<!\w)" if re.match(r"\w", text[0]) else ""
+    after = r"(?!\w)" if re.match(r"\w", text[-1]) else ""
+    return re.search(before + re.escape(text) + after, line) is not None
+
+
+def _entry_order(entry):
+    # The JSON text decides ties, so the order of the input never matters.
+    return (entry["repo"], entry.get("file", ""), entry.get("line", 0),
+            json.dumps(entry, sort_keys=True))
+
+
+def build_map(all_facts, today):
+    """Join valid facts objects, one per repo, into one map."""
+    repos, surfaces = {}, {}
+    for facts in sorted(all_facts, key=lambda f: f["repo"]):
+        repo = facts["repo"]
+        repos[repo] = {"commit": facts["commit"], "scanned": facts["scanned"]}
+        for side, users in (("produces", "producers"), ("consumes", "consumers")):
+            for entry in facts[side]:
+                kind, name = key = surface_key(entry["kind"], entry["name"])
+                surface = surfaces.setdefault(
+                    key, {"kind": kind, "name": name, "producers": [], "consumers": []})
+                surface[users].append(dict(entry, repo=repo))
+    for surface in surfaces.values():
+        surface["producers"].sort(key=_entry_order)
+        surface["consumers"].sort(key=_entry_order)
+    return {"generated": today, "repos": repos,
+            "surfaces": [surfaces[key] for key in sorted(surfaces)]}
