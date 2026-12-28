@@ -2,7 +2,7 @@
 
 A Claude Code marketplace (`flumen-alba`) that contains two plugins:
 
-- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents).
+- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents), and the dependency-mapper agent, which finds what a repo shares with other repos.
 - `fa-general`: general skills and agents unrelated to the cycle (`/fa-general:redate`, `/fa-general:sounds`), and sounds when Claude finishes or waits for you.
 
 Install either or both.
@@ -73,9 +73,11 @@ plugins/fa-cycle/templates/verify/          # template for a project's verify sk
 <!-- docs checked: fa-cycle 0.3.0 -->
 
 Blue is a skill, green is an agent (or a stage that uses one), and yellow is
-where you act or decide. The skills call the agents for you. Not shown are the
-skills that hold the cycle's rules: `plan-format`, `decision-policy`,
-`review-rubric` and `commit-conventions`.
+where you act or decide. The skills call the agents for you, except the one in
+the separate group "Standalone: across repos", which is not part of the cycle
+(see [Dependency map](#dependency-map-fa-cycle)). Not shown are the skills that
+hold the cycle's rules: `plan-format`, `decision-policy`, `review-rubric` and
+`commit-conventions`.
 
 ```mermaid
 flowchart TD
@@ -133,12 +135,16 @@ flowchart TD
     REF -.->|SPLIT| ASK
     DEV -.->|DECISION_NEEDED| ASK
 
+    subgraph ACROSS["Standalone: across repos"]
+        MAP["dependency-mapper<br/>lists what one repo shares"]
+    end
+
     classDef user fill:#fff3cd,stroke:#b58900,color:#000
     classDef skill fill:#d6e9ff,stroke:#1f6feb,color:#000
     classDef agent fill:#dcf5e3,stroke:#2da44e,color:#000
     class Goal,UR,CL,SHIP,ASK user
     class WP,RP,REP skill
-    class PC,REF,EXP,DEV,REV,PR agent
+    class PC,REF,EXP,DEV,REV,PR,MAP agent
 ```
 
 ## Writing a plan (fa-cycle)
@@ -316,6 +322,27 @@ git worktree remove ../app-csv-export
 
 Git refuses while the worktree has uncommitted changes. Ignored files don't
 count, so a changed `.env` is deleted without a warning.
+
+## Dependency map (fa-cycle)
+
+The dependency map records which repos share which data, so that you know where
+to look before you change something. It never says that a change is safe.
+
+The `dependency-mapper` agent does the reading. It goes through one repo and
+lists what the repo shares with others: events, HTTP and GraphQL endpoints,
+database tables, browser storage keys and cookies, URL parameters, feature flags,
+internal packages, and files or buckets. Each entry says whether the repo
+produces or consumes it, and has the file and line that proves it. A name that
+the code builds at run time is not guessed, but listed as unresolved. The agent
+only reads, and skips tests, generated code and vendored folders.
+
+No skill calls it yet. To try it, ask Claude in a session:
+
+```
+Use the fa-cycle:dependency-mapper agent on repos/platform/repoA. Give it the repo's name, path and HEAD commit, and today's date.
+```
+
+It replies with the facts as JSON and saves nothing.
 
 ## Workspace layout (fa-cycle)
 

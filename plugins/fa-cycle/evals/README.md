@@ -16,6 +16,7 @@ Regression checks for the agent prompts, run with `claude plugin eval`.
 | `refiner-vague` | "make the slugs better", "work well" → `UNCLEAR` with questions |
 | `refiner-big` | three unrelated, well-specified tools in one step → `SPLIT`, pieces keep `S2` and take new IDs |
 | `explorer-map` | a step whose helper already exists → a `CONTEXT:` block with every section, naming `ellipsize` and the test file |
+| `mapper-basic` | a small repo that publishes `order.updated`, calls `GET /orders/:id` and reads the `localStorage` key `cart.v2`, all through constants → each on the right side of `FACTS:`, the event with both the file that uses its constant and the file that defines it; a topic name built at runtime → `UNRESOLVED:`; a topic used only in a test → left out |
 | `phase-drift` | a finished two-step phase whose second step re-implements the first step's loader and error helper (other message, other exit code) → phase reviewer `FIX`, the duplication flagged, a fix step proposed with `Accept when:` |
 | `phase-clean` | the same phase with the second step reusing those helpers → phase reviewer `PASS`, no Critical or Important finding |
 | `developer-done` | a small step → files written, a `DONE` block with every section and well-formed `ASSUMPTIONS:` items |
@@ -28,7 +29,7 @@ Run from the repo root:
 claude plugin eval plugins/fa-cycle --ablation none --runs 1 --trust-plugin --no-publish --scaffold --allow-tools Write Edit -j 5
 ```
 
-- `--scaffold` runs each case's `fixture.sh` (`developer-done`, `explorer-map`, `phase-drift`, `phase-clean`), which writes the plan (and, for `explorer-map`, a small package; for the phase cases, a phase's two step commits and its diff) and makes a git repo in the empty workspace.
+- `--scaffold` runs each case's `fixture.sh` (`developer-done`, `explorer-map`, `mapper-basic`, `phase-drift`, `phase-clean`), which writes the plan (and, for `explorer-map`, a small package; for the phase cases, a phase's two step commits and its diff; for `mapper-basic`, a small repo and no plan) and makes a git repo in the empty workspace.
 - No shell is granted: on native Windows the eval sandbox can't confine Bash, so the run would be refused. The developer therefore can't run its tests and returns `DONE_WITH_CONCERNS` saying so; the case accepts that. Grant `Bash` under Linux, macOS or WSL2 to test the full path.
 - Costs about $0.15 a case run; `--runs 3` for a stability check.
 

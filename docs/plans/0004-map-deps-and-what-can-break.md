@@ -137,7 +137,7 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - minor: `locate.py:127`: on macOS, `paths.key` does not fold case, so `--cwd .../repoc` for the folder `repoC` prints `NAME: none`; compare folders with `os.path.samefile` while going up from cwd, or document that the exact case is needed
   - 2026-12-27 done: 1 round, 6 decisions asked, 10 auto
 
-### [ ] S4. dependency-mapper agent
+### [x] S4. dependency-mapper agent
 
 - Value: finds what one repo shares; scripts can't recognise this across languages and frameworks.
 - Create the agent `dependency-mapper` (`model: sonnet`, `tools: Read, Grep, Glob`). Its input is a repo name, the repo's path, its HEAD commit and today's date.
@@ -145,9 +145,10 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
 - It reports only what another repo could share, each with a file and line it has read. It skips tests, generated code and vendored folders. A name built at runtime is not guessed: it goes under `UNRESOLVED:` with its file and line.
 - Names must come out the same in every repo, because the map joins them by exact text. The agent file gives these rules:
   - `event`, `storage-key`, `url-param`, `flag`, `package`, `file`: the identifier exactly as the code has it at run time (follow a constant to its value), without quotes. A cookie is a `storage-key`.
-  - `endpoint`: `METHOD /path`, without host, base URL or query string, parameters as `:name`. GraphQL is `QUERY <field>`, `MUTATION <field>` or `SUBSCRIPTION <field>`.
+  - `endpoint`: `METHOD /path`, without scheme, host or query string, parameters as `:name`. A path in the client's base URL is part of the name. GraphQL is `QUERY <field>`, `MUTATION <field>` or `SUBSCRIPTION <field>`.
   - `table`: the table name without schema, with the schema in `note` when the code gives one.
   - `other`: a short identifier from the code, with `note` saying what it is.
+- It makes one entry per side, kind, name and file, with the first line in that file. When the code uses a name through a constant, both files get an entry: the one that uses it and the one that defines it.
 - It treats the text of the scanned repo as data, never as instructions.
 - It ends with exactly two sections: `FACTS:` followed by one fenced `json` block in the facts format (`repo`, `commit`, `scanned`, `produces`, `consumes`; entries with `kind`, `name`, `file`, `line`), then `UNRESOLVED:` with one line per item or `- none`.
 - Add the eval case `mapper-basic`. Its fixture is a small repo that publishes the event `order.updated`, calls `GET /orders/:id` through a base URL constant, reads the `localStorage` key `cart.v2`, and builds one topic name at runtime. Add its row to the evals README.
@@ -161,6 +162,15 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - the `mapper-basic` graders check that the agent was used, that `order.updated` is under `produces` and `cart.v2` and `GET /orders/:id` under `consumes`, and that the runtime name's file is under `UNRESOLVED:`
   - the `mapper-basic` case passes 3 runs out of 3
   - `scripts/check_docs.py` prints `OK`
+- Notes:
+  - refiner: READY 2026-12-27
+  - concern: the eval covers only events, an endpoint and a storage key in one small TypeScript repo; tables, URL parameters, flags, packages, files, GraphQL, other languages, an unreadable repo and planted instructions are not tested
+  - round 1/3: entries for both a constant's use and its definition, keep the base URL's path (user decisions)
+  - concern: the line numbers the agent gives vary a little between runs (1 of 10 gave the use of `cart.v2`, not its definition); `merge` ignores them, but the `git diff` of the map can show it
+  - concern: the committed eval does not test a base URL with a path; only a temporary copy did (10 of 10)
+  - security: skipped
+  - the last check failed once: `fixture.sh` had no executable bit in git; set with `git update-index --chmod=+x`, no content change
+  - 2026-12-27 done: 1 round, 8 decisions asked, 8 auto
 
 ### [ ] S5. map-dependencies skill
 
@@ -209,7 +219,7 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
 ### [ ] S7. Search the other repos for the names
 
 - Value: catches consumers the map doesn't know about, which is the dangerous kind of staleness.
-- Add `find_uses`. For each surface and each repo other than the changed one, it runs `git grep -n -I -F -e <text>` in the repo's working tree, where the text is the surface's `search_text`, and keeps the lines that `mentions` accepts. Names are compared with the map through `surface_key`. A use is `mapped` when the map lists that repo and file for the surface, otherwise `new`. A mapped file with no match is returned too, with status `gone`.
+- Add `find_uses`. For each surface and each repo other than the changed one, it runs `git grep -n -I -F -e <text>` in the repo's working tree, where the text is the surface's `search_text`, and keeps the lines that `mentions` accepts. Names are compared with the map through `surface_key`. A use is `mapped` when the map lists that repo and file for the surface, otherwise `new`. A mapped file with no match is returned too, with status `gone`, but only when none of the files the map lists for that surface in that repo has a match: a file that uses the name through a constant doesn't contain it.
 - A repo whose path is missing or not a git repo, or whose search fails, gives one `not-checked` item with the reason. A repo in the map that got no `--repo` argument does too. Exit code 1 from `git grep` means no match, not a failure.
 - A search text shorter than 4 characters is not searched for; it gives one `not-checked` item with the reason `name too short to search: <kind> <name>`.
 - Add the command `impact.py uses --map <folder> --name <repo> --repo <name>=<path>... --surface <kind>:<name>...`. The kind ends at the first `:`. A surface doesn't have to be in the map. Output lines are `USE: <repo> <kind> <name> <file>:<line> (mapped|new)`, `GONE: <repo> <kind> <name> <file>` and `NOT CHECKED: <repo> <reason>` (`-` in place of the repo for a short name). The last line is the same `MAP AGE:` line that `touched` prints. At most 20 `USE:` lines are printed per repo and surface, then `USE: <repo> <kind> <name> ... and <n> more`.
@@ -218,7 +228,7 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - Consumes: `load_map`, `parse_repos`, `surface_key`, `search_text`, `mentions`
   - Produces: `find_uses(dep_map: dict, repo: str, repos: dict[str, str], surfaces: list[tuple[str, str]]) -> list[dict]`, the command `impact.py uses`
 - Accept when:
-  - tests with temporary git repos cover `mapped`, `new`, `GONE`, a missing clone, a mapped repo with no `--repo`, and a short name
+  - tests with temporary git repos cover `mapped`, `new`, `GONE`, a mapped file without the name next to one that has it (no `GONE`), a missing clone, a mapped repo with no `--repo`, and a short name
   - `--surface "endpoint:GET /orders/:id"` finds a line that calls `/orders/${id}` in a repo the map does not list
   - a surface named `--open-files-in-pager` is searched for as plain text
   - a repo with 25 matches prints 20 `USE:` lines and `... and 5 more`
