@@ -98,7 +98,7 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - fixes the S1 finding about control characters in `name` and `file`
   - 2026-12-27 done: 2 rounds, 12 decisions asked, 8 auto
 
-### [ ] S3. Find the workspace: map folder and repos
+### [x] S3. Find the workspace: map folder and repos
 
 - Value: nobody has to type the map folder and every repo path.
 - The layout is fixed. The workspace root is the folder that holds a marker file named `.fa-workspace`; only its presence counts, its content is ignored. Under the root, the map folder is `knowledge-base/dependency-map/` and every repo is exactly `repos/<project>/<repo>/`:
@@ -114,7 +114,7 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   ```
 
 - Create `locate.py` with `find_root`, which goes up from `cwd` to the nearest folder that holds the marker, and `locate`, which returns the map folder, the repos by name, the name of the repo that contains `cwd` (`None` when it is in no repo) and the skipped folders.
-- A repo is a folder at that exact depth that contains `.git` (a folder or a file). Its name is its folder name. Nothing deeper or higher is a repo, so the root, `knowledge-base/` or a project folder may be a git repo of its own without being listed. A folder at that depth without `.git`, or whose name does not match `[A-Za-z0-9][A-Za-z0-9._-]*`, is skipped with the reason. So is a git worktree at that depth (its `.git` is a file whose `gitdir:` path has a `worktrees` part), with the reason `worktree`: it is a second copy of a repo, not another repo.
+- A repo is a folder at that exact depth that contains `.git` (a folder or a file). Its name is its folder name. Nothing deeper or higher is a repo, so the root, `knowledge-base/` or a project folder may be a git repo of its own without being listed. A folder at that depth without `.git`, or whose name does not match `[A-Za-z0-9][A-Za-z0-9._-]*`, is skipped with the reason. So is a git worktree at that depth (its `.git` is a file whose `gitdir:` path ends in `worktrees/<name>`), with the reason `worktree`: it is a second copy of a repo, not another repo.
 - The map folder doesn't have to exist yet; `locate.py` creates nothing.
 - The command `locate.py [--cwd <folder>]` prints `MAP: <path>`, one `REPO: <name>=<path>` line per repo sorted by name, `NAME: <repo>` or `NAME: none`, and one `SKIPPED: <path> <reason>` line per skipped folder. Paths are absolute, with `/`.
 - Exit 0 on success. Exit 2 with one `WORKSPACE:` line when there is no marker (the line names `.fa-workspace`, `--map` and `--repo`), when `repos/` is missing, or when two repos have the same name (the line gives both paths).
@@ -128,6 +128,14 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - a test where `product-A/` is itself a git repo still lists `repoC` and not `product-A`
   - tests cover no marker, no `repos/`, a duplicate name and a skipped folder
   - a real git worktree made at `repos/platform/repoA-PROJ-123` is skipped with the reason `worktree`
+- Notes:
+  - refiner: READY 2026-12-27
+  - concern: two `test_locate.py` tests are skipped on Windows and have not run yet (start folder through a symlink, line break in a folder name); run the suite on macOS or Linux before release
+  - round 1/3: skip unreadable folders, tighten the worktree rule (user decisions)
+  - concern: a separate git dir placed directly in a folder called `worktrees` (`gitdir: /worktrees/app`) still counts as a worktree and is skipped; checking for the `commondir` file in the git dir would tell them apart
+  - security: ran
+  - minor: `locate.py:127`: on macOS, `paths.key` does not fold case, so `--cwd .../repoc` for the folder `repoC` prints `NAME: none`; compare folders with `os.path.samefile` while going up from cwd, or document that the exact case is needed
+  - 2026-12-27 done: 1 round, 6 decisions asked, 10 auto
 
 ### [ ] S4. dependency-mapper agent
 
