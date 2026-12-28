@@ -70,7 +70,7 @@ plugins/fa-cycle/templates/verify/          # template for a project's verify sk
 
 ## The cycle at a glance (fa-cycle)
 
-<!-- docs checked: fa-cycle 0.2.9 -->
+<!-- docs checked: fa-cycle 0.3.0 -->
 
 Blue is a skill, green is an agent (or a stage that uses one), and yellow is
 where you act or decide. The skills call the agents for you. Not shown are the
@@ -370,6 +370,7 @@ Unit tests: run `python3 -m unittest discover -s <folder>` (`python` on a
 Windows python.org install) for each of
 `plugins/fa-cycle/hooks`, `plugins/fa-cycle/skills/run-plan`,
 `plugins/fa-cycle/skills/write-plan`, `plugins/fa-cycle/skills/run-report`,
+`plugins/fa-cycle/skills/map-dependencies`,
 `plugins/fa-cycle/evals/reviewer-sqli`, `plugins/fa-general/skills/redate` and
 `plugins/fa-general/skills/sounds`, or run this repo's `/verify`.
 

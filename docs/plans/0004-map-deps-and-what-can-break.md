@@ -1,7 +1,7 @@
 # 0004 — map-dependencies and what-can-break
 
 - Date: 2026-12-24
-- Status: Not started
+- Status: In progress
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify/SKILL.md
 - Branch: `feat/what-can-break`
@@ -34,7 +34,7 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
 
 ## Phase 1 — The dependency map
 
-### [ ] S1. Map format: validate and join
+### [x] S1. Map format: validate and join
 
 - Value: everything else reads or writes this format.
 - Create `depmap.py`. A *facts* object describes one repo:
@@ -59,6 +59,14 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - there is a test for each problem `validate_facts` names, including the repo name `../x`
   - tests cover each `search_text` and `mentions` example in this step
   - the same facts in a different order give an identical map
+- Notes:
+  - refiner: READY 2026-12-27
+  - concern: `GET /:id` has only `/` as its search text, so nearly every diff line with a slash touches such a surface in S6 (S7 does not search for texts under 4 characters)
+  - round 1/3: validate_facts must also check dates and source (user decision)
+  - security: ran
+  - minor: `depmap.py:62` (and `file`, line 93): `name` and `file` may contain newlines or other control characters, so a scanned name could forge a line in the output of S2, S6 and S7; refuse control characters in `validate_facts`, with a test (security)
+  - minor: `depmap.py:107`: `_split_endpoint` keeps trailing whitespace, so `GET /orders ` does not join with `GET /orders` and its search text misses most uses; strip the name before matching, with a test
+  - 2026-12-27 done: 1 round, 10 decisions asked, 8 auto
 
 ### [ ] S2. Rescans that lose nothing, and a command line
 
