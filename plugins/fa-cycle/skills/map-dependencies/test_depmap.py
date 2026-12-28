@@ -73,18 +73,44 @@ class ValidateFacts(unittest.TestCase):
                 self.check_entry(entry(line=line), f"line is not a positive integer: {line!r}")
 
     def test_absolute_file(self):
-        for file in ("/etc/passwd", "C:\\x\\a.ts", "c:/x/a.ts", "\\\\host\\share\\a.ts"):
+        for file in ("/etc/passwd", "c:/x/a.ts", "//host/share/a.ts", "/"):
             with self.subTest(file=file):
                 self.check_entry(entry(file=file), f"file is an absolute path: {file!r}")
+        self.check_entry(entry(file="/src//a.ts"), "file is an absolute path: '/src//a.ts'",
+                         "file has an empty part: '/src//a.ts'")
+        for file in ("C:\\x\\a.ts", "\\\\host\\share\\a.ts"):
+            with self.subTest(file=file):
+                self.check_entry(entry(file=file), f"file is an absolute path: {file!r}",
+                                 f"file has a backslash instead of '/': {file!r}")
 
     def test_file_with_parent_part(self):
-        for file in ("../a.ts", "src/../../a.ts", "src\\..\\a.ts", "src/.."):
+        for file in ("../a.ts", "src/../../a.ts", "src/.."):
             with self.subTest(file=file):
                 self.check_entry(entry(file=file), f"file has a '..' part: {file!r}")
+        file = "src\\..\\a.ts"
+        self.check_entry(entry(file=file), f"file has a '..' part: {file!r}",
+                         f"file has a backslash instead of '/': {file!r}")
+
+    def test_file_not_in_the_one_form(self):
+        for source in ("scan", "manual"):
+            for file in ("./src/a.ts", "src/./a.ts", "src/."):
+                with self.subTest(source=source, file=file):
+                    self.check_entry(entry(source=source, file=file),
+                                     f"file has a '.' part: {file!r}")
+            for file in ("src//a.ts", "src/a.ts/", "src///a.ts"):
+                with self.subTest(source=source, file=file):
+                    self.check_entry(entry(source=source, file=file),
+                                     f"file has an empty part: {file!r}")
+            with self.subTest(source=source, file="src\\a.ts"):
+                self.check_entry(entry(source=source, file="src\\a.ts"),
+                                 "file has a backslash instead of '/': 'src\\\\a.ts'")
 
     def test_dots_inside_a_file_name_are_fine(self):
-        self.assertEqual(depmap.validate_facts(facts(produces=[entry(file="src/[...slug]/a..b.ts")])),
-                         [])
+        for source in ("scan", "manual"):
+            for file in ("src/a.ts", ".github/x.yml", "src/[...slug]/a..b.ts"):
+                with self.subTest(source=source, file=file):
+                    good = entry(source=source, file=file)
+                    self.assertEqual(depmap.validate_facts(facts(produces=[good])), [])
 
     def test_file_not_a_path(self):
         for file in ("", None):
@@ -412,6 +438,14 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(self.merge(facts("web", [entry(kind="q", line=0)]), code=1), [
             "FACTS: produces[0]: unknown kind: 'q'",
             "FACTS: produces[0]: line is not a positive integer: 0"])
+        self.assertEqual(self.read("facts", "web.json"), before)
+        self.assertEqual(os.listdir(self.path("facts")), ["web.json"])
+
+    def test_backslash_path_is_refused_and_writes_nothing(self):
+        self.merge(facts("web", [entry()]))
+        before = self.read("facts", "web.json")
+        self.assertEqual(self.merge(facts("web", [entry(file="src\\a.ts")]), code=1),
+                         ["FACTS: produces[0]: file has a backslash instead of '/': 'src\\\\a.ts'"])
         self.assertEqual(self.read("facts", "web.json"), before)
         self.assertEqual(os.listdir(self.path("facts")), ["web.json"])
 

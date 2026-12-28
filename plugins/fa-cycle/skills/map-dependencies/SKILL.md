@@ -145,6 +145,7 @@ For a dependency that a scan can't find, a person adds an entry to `facts/<repo>
 ```
 
 - `kind`, `name` and `"source": "manual"` are needed; `file`, `line` and `note` are optional. `kind` is one of `event`, `endpoint`, `table`, `storage-key`, `url-param`, `flag`, `package`, `file` and `other`.
+- Write `file` relative to the repo, with `/`, and without `.`, `..` or empty parts, as in `src/audit.ts`.
 - Write the name exactly as in the other repo's facts: the map joins entries by kind and name. An endpoint is `METHOD /path`, with parameters as `:name`.
 - `"source": "manual"` is what keeps the entry: a rescan never removes or marks it.
 - The file exists once the repo has been scanned. Run this skill again afterwards; it rebuilds the map even if no repo changed.

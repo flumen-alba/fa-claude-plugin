@@ -128,8 +128,17 @@ def _file_problems(file):
     out = []
     if re.match(r"[\\/]|[A-Za-z]:", file):
         out.append(f"file is an absolute path: {file!r}")
-    if ".." in re.split(r"[\\/]", file):
+    parts = re.split(r"[\\/]", file)
+    if ".." in parts:
         out.append(f"file has a '..' part: {file!r}")
+    # One form per path: another spelling is a new entry on a rescan, and never matches git's paths.
+    if "." in parts:
+        out.append(f"file has a '.' part: {file!r}")
+    # Not for leading separators: those make the path absolute, which is reported above.
+    if re.search(r"[^\\/][\\/]([\\/]|\Z)", file):
+        out.append(f"file has an empty part: {file!r}")
+    if "\\" in file:
+        out.append(f"file has a backslash instead of '/': {file!r}")
     if CONTROL.search(file):
         out.append(f"file has a control character: {file!r}")
     return out
