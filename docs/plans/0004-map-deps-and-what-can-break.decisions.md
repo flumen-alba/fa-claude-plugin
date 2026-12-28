@@ -1127,3 +1127,51 @@
 - By: auto
 - Cost if wrong: move one sentence
 - Date: 2026-12-28
+
+## S13 — the test runs `locate.py` in the workspace root, without `--cwd`
+
+- Class: C2
+- Rule: rule 3 (not visible: test only)
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/SKILL.md:31
+- Source: assumption
+- Options: current folder is the root; pass `--cwd`; start inside a repo
+- Choice: current folder is the root, as in the skill
+- By: auto
+- Cost if wrong: edit one line of the test
+- Date: 2026-12-28
+
+## S13 — the test also checks the `MERGED:` lines
+
+- Class: C2
+- Rule: rule 3 (not visible: test only)
+- Basis: none
+- Source: assumption
+- Options: check the line; check only the exit code
+- Choice: check the line
+- By: auto
+- Cost if wrong: delete one assertion
+- Date: 2026-12-28
+
+## S13 — the facts are piped to `merge` directly
+
+- Class: C2
+- Rule: rule 3 (not visible: test only)
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/test_depmap.py:371
+- Source: assumption
+- Options: pipe directly; through a `.facts.tmp` file as in the skill
+- Choice: pipe directly
+- By: auto
+- Cost if wrong: edit one helper of the test
+- Date: 2026-12-28
+
+## S13 — the shared surface in the test is the event `order.updated`
+
+- Class: C2
+- Rule: rule 3 (not visible: test only)
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/test_depmap.py:21
+- Source: assumption
+- Options: an event produced by one repo and consumed by the other; another kind or side
+- Choice: the event
+- By: auto
+- Cost if wrong: edit the test's data
+- Date: 2026-12-28

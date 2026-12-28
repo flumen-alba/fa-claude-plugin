@@ -226,7 +226,7 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - security: ran
   - 2026-12-28: done, 1 round, decisions: asked 2, auto 6
 
-### [ ] S13. Test locate.py and depmap.py together
+### [x] S13. Test locate.py and depmap.py together
 
 - Value: phase 1 review: [Important] no test passes the output of `locate.py` to `depmap.py`, so a change of format on one side breaks the skill unnoticed.
 - Add one test that runs the real commands in sequence, the way the skill does.
@@ -240,6 +240,9 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - the folder's `unittest discover` command runs the test
 - Notes:
   - from phase 1 review 2026-12-27
+  - refiner: READY 2026-12-28
+  - security: ran
+  - 2026-12-28: done, 0 rounds, decisions: asked 0, auto 4
 
 ## Phase 2 — Checking a change
 
