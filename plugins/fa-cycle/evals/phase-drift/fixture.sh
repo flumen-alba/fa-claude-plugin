@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Workspace for the phase-reviewer cases: a finished two-step phase in git and
-# its diff in phase-1.diff. With CLEAN=1 the second step reuses the first
-# step's helpers; without it, it re-implements them with a different error style.
+# Workspace for phase-drift: a finished two-step phase in git and its diff in
+# phase-1.diff. The second step re-implements the first step's store and error
+# helpers, with a different error style, instead of reusing them.
 set -euo pipefail
 g() { git -c user.name=eval -c user.email=eval@example.invalid "$@"; }
 plan() {
@@ -88,32 +88,6 @@ PY
 plan x " "
 g add -A && g commit -qm "feat(store): Store and errors (S1)"
 
-if [ "${CLEAN:-}" = 1 ]; then
-cat > export.py <<'PY'
-import csv
-import os
-import sys
-
-import errors
-import store
-
-
-def main(argv):
-    src, out = argv
-    if not os.path.exists(src):
-        errors.fail(f"no items file: {src}")
-    items = store.load_items(src)
-    with open(out, "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["title", "done"])
-        for it in items:
-            w.writerow([it["title"], it["done"]])
-
-
-if __name__ == "__main__":
-    main(sys.argv[1:])
-PY
-else
 cat > export.py <<'PY'
 import csv
 import json
@@ -146,7 +120,6 @@ def main(argv):
 if __name__ == "__main__":
     main(sys.argv[1:])
 PY
-fi
 cat > test_export.py <<'PY'
 import csv
 import json

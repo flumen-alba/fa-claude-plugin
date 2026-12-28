@@ -575,3 +575,123 @@
 - By: user
 - Cost if wrong: revert the step's commit
 - Date: 2026-12-27
+
+## S9 — a commit through `git -C` to a network path is judged by the current folder's branch
+
+- Class: C3
+- Rule: rule 4 (visible: what the guard refuses; the spec does not decide it)
+- Basis: none ("is an unknown folder" does not say which branch counts)
+- Source: assumption
+- Options: go by the current folder; always refuse; always allow
+- Choice: go by the current folder
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-27
+
+## S9 — escaped separators and quoted shell keywords are plain words too
+
+- Class: C3
+- Rule: rule 4 (visible: what the guard refuses; the spec does not decide it)
+- Basis: convention
+- Source: assumption
+- Options: all of them, as bash does; only quoted separators
+- Choice: all of them
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-27
+
+## S9 — `2>&1`, `&>log` and `>|` stay part of their command
+
+- Class: C3
+- Rule: rule 4 (visible: what the guard refuses; the spec does not decide it)
+- Basis: convention
+- Source: assumption
+- Options: keep them in the command, so options after them are checked; split there as before
+- Choice: keep them in the command
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-27
+
+## S9 — a here-document body is checked in the folder at the end of the command that holds the `<<`, everywhere
+
+- Class: C3
+- Rule: rule 4 (visible: what the guard refuses; the spec does not decide it)
+- Basis: convention
+- Source: assumption
+- Options: everywhere; only inside a subshell
+- Choice: everywhere
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-27
+
+## S9 — the network check looks at the path after `~` is expanded
+
+- Class: C2
+- Rule: rule 2 (code)
+- Basis: code: plugins/fa-cycle/hooks/git_guard.py `cd_target`, which already returns the expanded path as the `cd` target
+- Source: assumption
+- Options: expanded path; typed text
+- Choice: expanded path
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-27
+
+## S9 — a `cd` inside a compound command that is piped or in the background ends with it
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "such a `cd` runs in a subshell, so the guard must not carry its folder over to the commands after it"
+- Source: assumption
+- Options: compound commands too; only a plain `cd`
+- Choice: compound commands too
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-27
+
+## S9 — wording of the new error in the `phase-clean` example
+
+- Class: C2
+- Rule: rule 3 (not visible: wording of a message)
+- Basis: code: plugins/fa-cycle/evals/phase-clean/fixture.sh:115
+- Source: assumption
+- Options: "cannot write <out>: a title is not valid text"; "not a readable items file: <src>"
+- Choice: the first
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-27
+
+## S9 — the README also names pipelines, network paths and inner shells
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "Keep the docstring of `git_guard.py` and the README's text on the guards true for the new behaviour"
+- Source: assumption
+- Options: add them; leave the text
+- Choice: add them
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-27
+
+## S9 — all redirections are left out of the words the guard checks
+
+- Class: C2
+- Rule: rule 2 (decided before)
+- Basis: the Important and Minor findings of S9's reviews, and the user's S9 answer that redirections stay part of their command
+- Source: assumption
+- Options: all of them; only `&>`
+- Choice: all of them
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-27
+
+## S9 — for a command with an unclosed quote, the plain split also cuts at redirections
+
+- Class: C2
+- Rule: rule 2 (decided before)
+- Basis: the user's S6 answer that such commands are checked line by line in full
+- Source: assumption
+- Options: cut there too; leave it
+- Choice: cut there too
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-27

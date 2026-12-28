@@ -350,7 +350,10 @@ main..HEAD --plan <plan file>`.
   `fa-cycle` subagents anywhere, Bash calls that push, force or throw away work,
   or commit on `main`/`master`, are refused (`hooks/git_guard.py`). The guard
   follows `cd` and `git -C`, so a commit in another clone that is on `main` is
-  refused too, and one in a clone on a feature branch is not. Other sessions
+  refused too, and one in a clone on a feature branch is not. As in the shell, a
+  `cd` in a subshell, a pipeline or a background job ends with it. On Windows,
+  network paths (`//host/share`) are not followed. A command inside another
+  shell, such as `sudo bash -lc '...'`, is checked too. Other sessions
   and other subagents are not affected; `git push` works as usual there. The
   guard stays on in a run-plan session until it ends or is `/clear`ed.
 - **Test gate.** When `fa-cycle:developer` reports DONE, the project's verify

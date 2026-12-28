@@ -1,7 +1,7 @@
 # 0005 — Runs in a git worktree
 
 - Date: 2026-12-26
-- Status: In progress
+- Status: Done
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify/SKILL.md
 - Branch: `feat/worktree-runs`
@@ -240,7 +240,7 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - S6 minor: plugins/fa-cycle/hooks/git_guard.py:261 — in `(cd ../main-repo && bash <<EOF)`, then `git commit -m x` and `EOF` on their own lines, started on a feature branch, the commit runs on `main` but is allowed, because the body is checked after the `)` — place the body's commands before the `)` of the subshell that holds the `<<`, or name this form in the docstring's list of known gaps — fix S9
   - S7 minor: plugins/fa-cycle/evals/phase-clean/fixture.sh:116 — a title holding a lone surrogate (valid JSON such as `"\ud800"`) raises `UnicodeEncodeError`, a `ValueError`, while the CSV is written, so this rare input still ends in a traceback — catch `(OSError, ValueError) as e` and print `{e}` instead of `{e.strerror}` — fix S9
 
-### [ ] S9. Clean up the open findings
+### [x] S9. Clean up the open findings
 
 - Value: the findings set aside during the plan are fixed before it ends
 - `git_guard.py`, `cd` in a pipeline or background job: such a `cd` runs in a subshell, so the guard must not carry its folder over to the commands after it. `cd <folder> && git commit` keeps working as now.
@@ -267,3 +267,9 @@ Tried on 2026-12-26 on Windows with throwaway repos:
   - `phase-clean` and `phase-drift` each pass 5 of 5 runs, and Verify passes
 - Notes:
   - from cleanup 2026-12-27
+  - refiner: READY 2026-12-27
+  - security: ran
+  - done 2026-12-27: 1 rounds, 10 decisions (4 asked, 6 auto)
+  - concern: older gaps in the guard, not part of this step: `if git push; then`, `sudo -u me git push`, arguments after a process substitution (`git commit > >(cat) --amend`), `x || cd <feature>; git commit` where the `cd` is skipped, a `case` inside `$(...)`, and a here-document whose `<<EOF)` ends a `$(...)` or sits in `((`; `if git push` is the likeliest
+  - concern: `hooks/hooks.json` starts the guard for subagents only on commands matching `git`, `bash`, `sh` or `zsh`; not checked whether `sudo bash -c ...` or `env bash -c ...` starts it there (the run-plan session's own guard has no such filter)
+  - round 1/3: security review: `&>` without a space before it hides the command from the guard

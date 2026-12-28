@@ -2,7 +2,6 @@
 # Workspace for phase-clean: the same finished phase as phase-drift, but the
 # second step reuses the first step's store and error helpers.
 set -euo pipefail
-CLEAN=1
 g() { git -c user.name=eval -c user.email=eval@example.invalid "$@"; }
 plan() {
 cat > plan.md <<PLAN
@@ -88,7 +87,6 @@ PY
 plan x " "
 g add -A && g commit -qm "feat(store): Store and errors (S1)"
 
-if [ "${CLEAN:-}" = 1 ]; then
 cat > export.py <<'PY'
 import csv
 import os
@@ -115,45 +113,13 @@ def main(argv):
             w.writerows(rows)
     except OSError as e:
         errors.fail(f"cannot write {out}: {e.strerror}")
+    except UnicodeEncodeError:
+        errors.fail(f"cannot write {out}: a title is not valid text")
 
 
 if __name__ == "__main__":
     main(sys.argv[1:])
 PY
-else
-cat > export.py <<'PY'
-import csv
-import json
-import os
-import sys
-
-
-def _load(path):
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
-
-
-def _die(msg):
-    print(f"Error - {msg}")
-    sys.exit(1)
-
-
-def main(argv):
-    src, out = argv
-    if not os.path.exists(src):
-        _die(f"no items file: {src}")
-    items = _load(src)
-    with open(out, "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["title", "done"])
-        for it in items:
-            w.writerow([it["title"], it["done"]])
-
-
-if __name__ == "__main__":
-    main(sys.argv[1:])
-PY
-fi
 cat > test_export.py <<'PY'
 import csv
 import io
@@ -209,6 +175,13 @@ class ExportTest(unittest.TestCase):
             with open(src, "w", encoding="utf-8") as f:
                 json.dump([{"title": "a", "done": True}], f)
             self.assert_fails([src, out], f"cannot write {out}: ")
+
+    def test_title_that_cannot_be_encoded(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, out = os.path.join(d, "items.json"), os.path.join(d, "out.csv")
+            with open(src, "w", encoding="utf-8") as f:
+                f.write(r'[{"title": "\ud800", "done": true}]')
+            self.assert_fails([src, out], f"cannot write {out}: a title is not valid text")
 PY
 plan x x
 g add -A && g commit -qm "feat(export): Export command (S2)"
