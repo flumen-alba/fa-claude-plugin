@@ -317,6 +317,51 @@ git worktree remove ../app-csv-export
 Git refuses while the worktree has uncommitted changes. Ignored files don't
 count, so a changed `.env` is deleted without a warning.
 
+## Workspace layout (fa-cycle)
+
+The dependency map covers many repos, so it needs to know where they are.
+`skills/map-dependencies/locate.py` finds them when they are laid out like this:
+
+```
+<root>/
+  .fa-workspace
+  knowledge-base/
+    docs/  plans/  incidents/  dependency-map/
+  repos/
+    platform/repoA/  platform/repoB/
+    product-A/repoC/
+```
+
+- **The marker.** `.fa-workspace` marks the root. Only its presence counts, so an
+  empty file is enough. In Git Bash, macOS or Linux, run this in the root:
+
+  ```sh
+  touch .fa-workspace
+  ```
+
+- **Repos** are always at `repos/<project>/<repo>/`, and a folder there counts
+  only if it contains `.git`. Repo names must be unique across projects (upper
+  and lower case count as the same), start with a letter or digit, and have only
+  letters, digits, `.`, `_` and `-`. Other folders at that depth are skipped with
+  the reason, and so are git worktrees, which are second copies of a repo, and
+  folders that can't be read.
+- **The map folder** is `knowledge-base/dependency-map/`. It doesn't have to
+  exist yet.
+
+Make `knowledge-base/` a git repo of its own that stays on your machine, so that
+you can review changes to the map with `git diff`:
+
+```sh
+cd knowledge-base
+git init
+```
+
+Don't add a remote: the map is for you and is not shared.
+
+To see what is found, run
+`python3 plugins/fa-cycle/skills/map-dependencies/locate.py --cwd <folder>` from
+a clone of this repo. Without `--cwd` it starts from the current folder.
+
 ## Commits (fa-cycle)
 
 Each finished step is one commit, in the `fa-cycle:commit-conventions` format:

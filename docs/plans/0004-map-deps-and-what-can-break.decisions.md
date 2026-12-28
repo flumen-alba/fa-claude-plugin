@@ -455,3 +455,195 @@
 - By: auto
 - Cost if wrong: edit one handler and its test
 - Date: 2026-12-27
+
+## S3 — repo names that differ only in case are duplicates
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: duplicates on every OS; only exact matches
+- Choice: duplicates on every OS
+- By: user
+- Cost if wrong: edit one comparison, its test and the README
+- Date: 2026-12-27
+
+## S3 — an unreadable project folder or .git file is skipped
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: skip it with a reason; stop with exit 2
+- Choice: skip it with the reason `unreadable` (changes what was built)
+- By: user
+- Cost if wrong: edit the error handling and its tests
+- Date: 2026-12-27
+
+## S3 — a --cwd that is not an existing folder is a usage error
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: convention
+- Source: assumption
+- Options: usage error, exit 2; search up from it anyway
+- Choice: usage error, exit 2
+- By: user
+- Cost if wrong: edit one check and its test
+- Date: 2026-12-27
+
+## S3 — symlinks in the start folder are resolved first
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: code: plugins/fa-cycle/skills/run-plan/paths.py:11 (compares paths, does not decide what is printed)
+- Source: assumption
+- Options: the real path; the path as typed
+- Choice: the real path
+- By: user
+- Cost if wrong: edit one call and its test
+- Date: 2026-12-27
+
+## S3 — only a gitdir path ending in worktrees/<name> is a worktree
+
+- Class: C3
+- Rule: rule 4 (the spec may be wrong)
+- Basis: spec: "its `.git` is a file whose `gitdir:` path has a `worktrees` part" (changed by this decision)
+- Source: concern
+- Options: tighten it; keep the plan's rule
+- Choice: tighten it (changes the plan's wording and what was built)
+- By: user
+- Cost if wrong: edit one condition and its test
+- Date: 2026-12-27
+
+## S3 — NAME: none stays, although a repo could be called none
+
+- Class: C3
+- Rule: rule 4 (the spec may be wrong)
+- Basis: spec: "`NAME: <repo>` or `NAME: none`"
+- Source: concern
+- Options: leave it; skip a repo called none; print an empty NAME:
+- Choice: leave it
+- By: user
+- Cost if wrong: edit one line of output, and S5 and S10
+- Date: 2026-12-27
+
+## S3 — wording and order of the skip reasons
+
+- Class: C2
+- Rule: rule 3 (message wording only)
+- Basis: spec: "is skipped with the reason"
+- Source: assumption
+- Options: short reasons, the name checked first; sentences; .git checked first
+- Choice: `bad repo name`, `no .git`, `worktree`, the name checked first
+- By: auto
+- Cost if wrong: edit the texts and their tests
+- Date: 2026-12-27
+
+## S3 — the .git folder of a project that is a git repo gets a SKIPPED line
+
+- Class: C2
+- Rule: rule 2 (spec decides)
+- Basis: spec: "A folder at that depth [...] whose name does not match [...] is skipped with the reason"
+- Source: assumption
+- Options: report it; ignore it silently
+- Choice: report it
+- By: auto
+- Cost if wrong: edit one condition and its test
+- Date: 2026-12-27
+
+## S3 — plain files at project or repo depth are ignored
+
+- Class: C2
+- Rule: rule 2 (spec decides)
+- Basis: spec: "one `SKIPPED: <path> <reason>` line per skipped folder"
+- Source: assumption
+- Options: ignore them; report them
+- Choice: ignore them
+- By: auto
+- Cost if wrong: edit one filter and its test
+- Date: 2026-12-27
+
+## S3 — the marker must be a file
+
+- Class: C2
+- Rule: rule 2 (spec decides)
+- Basis: spec: "the folder that holds a marker file named `.fa-workspace`"
+- Source: assumption
+- Options: a file; a file or a folder
+- Choice: a file
+- By: auto
+- Cost if wrong: edit one check and its test
+- Date: 2026-12-27
+
+## S3 — WORKSPACE: lines go to stdout
+
+- Class: C2
+- Rule: rule 2 (code decides)
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/depmap.py:437 (FACTS: lines go to stdout)
+- Source: assumption
+- Options: stdout; stderr
+- Choice: stdout
+- By: auto
+- Cost if wrong: edit one line and its tests
+- Date: 2026-12-27
+
+## S3 — locate raises WorkspaceError, a ValueError
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/depmap.py:250
+- Source: assumption
+- Options: raise; return an error value
+- Choice: raise
+- By: auto
+- Cost if wrong: edit one function and its command
+- Date: 2026-12-27
+
+## S3 — locate returns paths with /, find_root a native path
+
+- Class: C2
+- Rule: rule 3 (not visible: no later step calls these functions)
+- Basis: none
+- Source: assumption
+- Options: convert in locate; convert only when printing
+- Choice: convert in locate
+- By: auto
+- Cost if wrong: edit two lines and their tests
+- Date: 2026-12-27
+
+## S3 — place of the README section, and a line on running locate.py
+
+- Class: C2
+- Rule: rule 3 (not visible behaviour)
+- Basis: spec: "Add a README section "Workspace layout (fa-cycle)""
+- Source: assumption
+- Options: before Commits, with the command; elsewhere; without the command
+- Choice: before Commits, with the command
+- By: auto
+- Cost if wrong: move or cut the text
+- Date: 2026-12-27
+
+## S3 — a closed repo folder is unreadable, not without .git
+
+- Class: C2
+- Rule: rule 2 (decided by the user's answer in "an unreadable project folder or .git file is skipped")
+- Basis: spec: "skip it with the reason `unreadable`" (that decision)
+- Source: assumption
+- Options: report it as unreadable; report it as no .git
+- Choice: report it as unreadable
+- By: auto
+- Cost if wrong: edit one condition and its test
+- Date: 2026-12-27
+
+## S3 — an entry whose type can't be determined is treated as a folder
+
+- Class: C2
+- Rule: rule 2 (decided by the user's answer in "an unreadable project folder or .git file is skipped")
+- Basis: spec: "skip it with the reason `unreadable`" (that decision)
+- Source: assumption
+- Options: show it as skipped; ignore it silently
+- Choice: show it as skipped
+- By: auto
+- Cost if wrong: edit one condition and its test
+- Date: 2026-12-27
