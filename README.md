@@ -73,9 +73,11 @@ plugins/fa-cycle/templates/verify/          # template for a project's verify sk
 <!-- docs checked: fa-cycle 0.3.0 -->
 
 Blue is a skill, green is an agent (or a stage that uses one), and yellow is
-where you act or decide. The skills call the agents for you. The separate group
+where you act or decide. The skills call the agents for you, except
+`impact-analyst`, which no skill calls yet. The separate group
 "Standalone: across repos" is not part of the cycle: you start it yourself (see
-[Dependency map](#dependency-map-fa-cycle)). Not shown are the skills that
+[Dependency map](#dependency-map-fa-cycle) and
+[Impact on another repo](#impact-on-another-repo-fa-cycle)). Not shown are the skills that
 hold the cycle's rules: `plan-format`, `decision-policy`, `review-rubric` and
 `commit-conventions`.
 
@@ -142,6 +144,8 @@ flowchart TD
         STALE -->|no| DM
         DM -->|"facts refused: one retry"| MAP
         DM --> MF[("dependency-map.json")]
+        MF --> IMP["impact.py<br/>finds where other repos use a shared name"]
+        IMP -->|"USE and GONE lines"| IA["impact-analyst<br/>checks one change against one other repo"]
     end
     MF --> MR["👤 Review with git diff"]
 
@@ -150,7 +154,7 @@ flowchart TD
     classDef agent fill:#dcf5e3,stroke:#2da44e,color:#000
     class Goal,UR,CL,SHIP,ASK,MR user
     class WP,RP,REP,MD skill
-    class PC,REF,EXP,DEV,REV,PR,MAP agent
+    class PC,REF,EXP,DEV,REV,PR,MAP,IA agent
 ```
 
 ## Writing a plan (fa-cycle)
@@ -392,6 +396,30 @@ so review the change with `git diff` and commit it yourself.
 ```
 
 A rescan never removes an entry with `"source": "manual"`.
+
+## Impact on another repo (fa-cycle)
+
+The `impact-analyst` agent (Opus, read-only) checks whether one change breaks one
+other repo that shares data with it, in either direction. It looks for wrong
+assumptions about the data, which compile and pass each repo's own tests: a new
+enum value, a field that becomes null, another unit or time zone, old records
+without the new shape, or old and new versions running at the same time.
+
+No skill calls it yet, so ask Claude to use it. It needs the change (a diff file,
+or a goal when nothing is built yet), the name and path of both repos, and the
+`USE:` and `GONE:` lines for the other repo from
+`plugins/fa-cycle/skills/what-can-break/impact.py uses`, which searches the other
+repos for the shared names.
+
+For each shared name it reports one of:
+
+- `BREAKS`: a line in each repo that conflict, what goes wrong, and a fix or
+  rollout order. For a goal, the changed repo's line is `planned`.
+- `SAFE`: the line in the other repo that copes with the change.
+- `NOT CHECKED`: what is missing to decide. It never means safe.
+
+`DATA CHECKS:` lists read-only queries to run before the deploy and signals to
+watch after it.
 
 ## Workspace layout (fa-cycle)
 

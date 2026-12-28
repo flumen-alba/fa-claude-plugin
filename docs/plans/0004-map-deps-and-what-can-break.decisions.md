@@ -1499,3 +1499,123 @@
 - By: auto
 - Cost if wrong: edit one line and its test
 - Date: 2026-12-28
+
+## S8 — line number in the changed repo is the one after the change
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: the line after the change, or before it for a removed line; always the line before the change
+- Choice: the line after the change
+- By: user
+- Cost if wrong: edit one agent prompt
+- Date: 2026-12-28
+
+## S8 — SAFE only when every use was checked and copes
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: SAFE only if all uses cope, plus one line per conflict; one line per use
+- Choice: SAFE only if all uses cope
+- By: user
+- Cost if wrong: edit one agent prompt
+- Date: 2026-12-28
+
+## S8 — problems from before the change are left out
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: leave them out; report them as BREAKS
+- Choice: leave them out
+- By: user
+- Cost if wrong: edit one agent prompt
+- Date: 2026-12-28
+
+## S8 — DATA CHECKS items start with before: or after:
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: add the prefix; free text
+- Choice: add the prefix
+- By: user
+- Cost if wrong: edit one agent prompt
+- Date: 2026-12-28
+
+## S8 — a README section explains the agent until the skill exists
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: keep the section and merge it in S10; no section until S10
+- Choice: keep the section and merge it in S10
+- By: user
+- Cost if wrong: delete one README section
+- Date: 2026-12-28
+
+## S8 — the repo field is always the other repo
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "`- BREAKS / <repo> / <kind> <name> / <file>:<line> in <changed repo> / <file>:<line> in <repo>`" (with / for the separators)
+- Source: assumption
+- Options: always the other repo; the repo that fails
+- Choice: always the other repo
+- By: auto
+- Cost if wrong: edit one agent prompt
+- Date: 2026-12-28
+
+## S8 — a GONE line without a proving line is NOT CHECKED
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "Anything else is `NOT CHECKED` with what is missing."
+- Source: assumption
+- Options: NOT CHECKED; SAFE; ignore it
+- Choice: NOT CHECKED
+- By: auto
+- Cost if wrong: edit one agent prompt
+- Date: 2026-12-28
+
+## S8 — impact-safe runs the fixture script of impact-breaks
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "Add two eval cases that share a fixture script"
+- Source: assumption
+- Options: one script calls the other; two full copies
+- Choice: one script calls the other
+- By: auto
+- Cost if wrong: edit two fixture scripts
+- Date: 2026-12-28
+
+## S8 — the diagram shows impact.py before the agent
+
+- Class: C2
+- Rule: rule 3 (not visible: how the README draws it)
+- Basis: none
+- Source: assumption
+- Options: show impact.py and the agent; show only the agent
+- Choice: show impact.py and the agent
+- By: auto
+- Cost if wrong: edit a few diagram lines
+- Date: 2026-12-28
+
+## S8 — text of the default branch in the impact-safe fixture
+
+- Class: C2
+- Rule: rule 3 (not visible: test data)
+- Basis: none
+- Source: assumption
+- Options: a neutral text; the raw status; "Unknown"
+- Choice: a neutral text
+- By: auto
+- Cost if wrong: edit one fixture line
+- Date: 2026-12-28
