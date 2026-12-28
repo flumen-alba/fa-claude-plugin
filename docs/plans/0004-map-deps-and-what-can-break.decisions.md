@@ -1319,3 +1319,183 @@
 - By: user
 - Cost if wrong: move one line
 - Date: 2026-12-28
+
+## S7 — a sparse checkout gives a NOT CHECKED line
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: concern
+- Options: add a NOT CHECKED line and no GONE lines; leave as is
+- Choice: add a NOT CHECKED line and no GONE lines
+- By: user
+- Cost if wrong: edit one check and its test
+- Date: 2026-12-28
+
+## S7 — new uses are printed before mapped ones
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: concern
+- Options: new ones first; file order
+- Choice: new ones first
+- By: user
+- Cost if wrong: edit one sort and its test
+- Date: 2026-12-28
+
+## S7 — a partly unreadable repo keeps its matches
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: keep the matches and add NOT CHECKED; drop the matches
+- Choice: keep the matches and add NOT CHECKED
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-28
+
+## S7 — a failed search does not stop the repo's other searches
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: search the rest and report the first reason; stop at that repo
+- Choice: search the rest and report the first reason
+- By: user
+- Cost if wrong: edit one loop and its test
+- Date: 2026-12-28
+
+## S7 — a bad --surface value exits 2
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: exit 2; a NOT CHECKED line
+- Choice: exit 2
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-28
+
+## S7 — two spellings of a surface are printed once, as first given
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: first spelling given; the map's spelling
+- Choice: first spelling given
+- By: user
+- Cost if wrong: edit one line and its test
+- Date: 2026-12-28
+
+## S7 — output is ordered by repo
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: by repo in --repo order; NOT CHECKED lines first
+- Choice: by repo in --repo order
+- By: user
+- Cost if wrong: edit one function and its tests
+- Date: 2026-12-28
+
+## S7 — untracked files are not searched
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "it runs `git grep -n -I -F -e <text>` in the repo's working tree"
+- Source: concern
+- Options: tracked files only; add --untracked
+- Choice: tracked files only, as the command in the step does
+- By: auto
+- Cost if wrong: add one git option and a test
+- Date: 2026-12-28
+
+## S7 — a subfolder of a repo, or a repo without commits, is NOT CHECKED
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/depmap.py:386
+- Source: assumption
+- Options: NOT CHECKED; search it anyway
+- Choice: NOT CHECKED, the same test of a repo as the map's
+- By: auto
+- Cost if wrong: edit one check and its test
+- Date: 2026-12-28
+
+## S7 — fields of the find_uses items
+
+- Class: C2
+- Rule: rule 3 (not visible: internal data, the output lines are fixed by the step)
+- Basis: none
+- Source: assumption
+- Options: one list with a status per item and None as the repo of a short name; "-" as the repo
+- Choice: one list with a status per item
+- By: auto
+- Cost if wrong: edit one script and its tests
+- Date: 2026-12-28
+
+## S7 — wording of the NOT CHECKED reasons
+
+- Class: C2
+- Rule: rule 3 (message wording)
+- Basis: none
+- Source: assumption
+- Options: the wording as built; other wording
+- Choice: the wording as built
+- By: auto
+- Cost if wrong: edit strings and their tests
+- Date: 2026-12-28
+
+## S7 — extra git grep options so user settings don't change the output
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: convention
+- Source: assumption
+- Options: add -z and the --no- options; only the options in the step
+- Choice: add -z and the --no- options
+- By: auto
+- Cost if wrong: edit one line
+- Date: 2026-12-28
+
+## S7 — only the printed output puts new uses first
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: sort when printing; sort in find_uses too
+- Choice: sort when printing
+- By: auto
+- Cost if wrong: move one line
+- Date: 2026-12-28
+
+## S7 — a failed sparse-checkout check keeps the matches
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "the matches found are kept, the repo gets a `not-checked` item, and there is no `gone` item for that search"
+- Source: assumption
+- Options: keep the matches and add NOT CHECKED; skip the repo
+- Choice: keep the matches and add NOT CHECKED
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-28
+
+## S7 — two problems in one repo share one NOT CHECKED line
+
+- Class: C2
+- Rule: rule 3 (message wording)
+- Basis: none
+- Source: assumption
+- Options: both reasons joined with "; "; only the first reason
+- Choice: both reasons joined
+- By: auto
+- Cost if wrong: edit one line and its test
+- Date: 2026-12-28

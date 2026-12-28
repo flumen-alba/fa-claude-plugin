@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -136,6 +137,200 @@ class TouchedSurfaces(unittest.TestCase):
                 impact.touched_surfaces(dep_map(surface()), "api", text)
 
 
+def make_repo(path, files):
+    """A git repo with files, {path: text or bytes}, staged but not committed."""
+    def git(*args):
+        subprocess.run(["git", "-C", path, *args], check=True, capture_output=True)
+    os.makedirs(path)
+    git("init", "-q")
+    for key, value in (("user.name", "t"), ("user.email", "t@example.invalid"),
+                       ("commit.gpgsign", "false"), ("core.autocrlf", "false")):
+        git("config", key, value)
+    git("commit", "-q", "--allow-empty", "-m", "x")
+    for name, text in files.items():
+        file = os.path.join(path, *name.split("/"))
+        os.makedirs(os.path.dirname(file), exist_ok=True)
+        with open(file, "wb") as f:
+            f.write(text if isinstance(text, bytes) else text.encode("utf-8"))
+    git("add", "-A")
+    return path
+
+
+def sparse_repo(path):
+    """A git repo with order.updated in in/b.ts and in out/a.ts, which is not on disk."""
+    make_repo(path, {"in/b.ts": "order.updated", "out/a.ts": "order.updated"})
+    for args in (["commit", "-q", "-m", "files"], ["sparse-checkout", "set", "in"]):
+        subprocess.run(["git", "-C", path, *args], check=True, capture_output=True)
+    assert not os.path.exists(os.path.join(path, "out", "a.ts"))
+    return path
+
+
+class FindUses(unittest.TestCase):
+    NAME = ("event", "order.updated")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="fa-impact-")
+        self.addCleanup(tmp.cleanup)
+        self.dir = os.path.realpath(tmp.name)
+
+    def repo(self, files, name="web"):
+        return make_repo(os.path.join(self.dir, name), files)
+
+    def find(self, joined, *surfaces, **repos):
+        """The items as tuples, without the kind and name; the changed repo is api."""
+        items = impact.find_uses(joined, "api", repos, list(surfaces or [self.NAME]))
+        return [tuple(item[k] for k in ("status", "repo", "file", "line", "reason") if k in item)
+                for item in items]
+
+    def test_items(self):
+        web = self.repo({"src/a.ts": "x\non('order.updated')\n", "src/b.ts": "order.updated"})
+        joined = dep_map(surface(consumers=[("web", "src/a.ts")]))
+        self.assertEqual(impact.find_uses(joined, "api", {"web": web}, [self.NAME]), [
+            {"status": "mapped", "repo": "web", "kind": "event", "name": "order.updated",
+             "file": "src/a.ts", "line": 2},
+            {"status": "new", "repo": "web", "kind": "event", "name": "order.updated",
+             "file": "src/b.ts", "line": 1}])
+
+    def test_repo_and_surface_that_are_not_in_the_map(self):
+        web = self.repo({"a.ts": "order.updated"})
+        self.assertEqual(self.find(dep_map(), web=web), [("new", "web", "a.ts", 1)])
+
+    def test_file_listed_for_another_repo_or_surface_is_new(self):
+        web = self.repo({"a.ts": "order.updated"})
+        joined = dep_map(surface(consumers=[("app", "a.ts")]),
+                         surface(name="order.deleted", consumers=[("web", "a.ts")]))
+        self.assertEqual(self.find(joined, web=web), [("new", "web", "a.ts", 1)])
+
+    def test_producer_is_mapped_too(self):
+        web = self.repo({"a.ts": "order.updated"})
+        self.assertEqual(self.find(dep_map(surface(producers=[("web", "a.ts")])), web=web),
+                         [("mapped", "web", "a.ts", 1)])
+
+    def test_longer_name_is_not_a_use(self):
+        web = self.repo({"a.ts": "order.updated_at reorder.updated orderXupdated"})
+        self.assertEqual(self.find(dep_map(), web=web), [])
+
+    def test_gone(self):
+        web = self.repo({"a.ts": "x", "other.ts": "order.updated"})
+        joined = dep_map(surface(producers=[("web", "deleted.ts")],
+                                 consumers=[("web", "a.ts"), ("web", "a.ts")]))
+        self.assertEqual(self.find(joined, web=web), [
+            ("new", "web", "other.ts", 1), ("gone", "web", "a.ts"), ("gone", "web", "deleted.ts")])
+
+    def test_mapped_file_without_the_name_next_to_one_that_has_it(self):
+        web = self.repo({"names.ts": "order.updated", "user.ts": "on(ORDER_UPDATED)"})
+        joined = dep_map(surface(consumers=[("web", "names.ts"), ("web", "user.ts")]))
+        self.assertEqual(self.find(joined, web=web), [("mapped", "web", "names.ts", 1)])
+
+    def test_manual_entry_without_file(self):
+        joined = dep_map(surface(consumers=[("web", "a.ts")]))
+        del joined["surfaces"][0]["consumers"][0]["file"]
+        self.assertEqual(self.find(joined, web=self.repo({})), [])
+
+    def test_changed_repo_is_not_searched(self):
+        joined = dep_map(surface(producers=[("api", "a.ts")]))
+        self.assertEqual(self.find(joined, api=self.repo({"a.ts": "order.updated"})), [])
+
+    def test_spellings_of_an_endpoint(self):
+        web = self.repo({"a.ts": "get(`/orders/${id}`)", "b.ts": "get(`/orders/${id}`)"})
+        joined = dep_map(surface("endpoint", "GET /orders/{}", consumers=[("web", "a.ts")]))
+        found = [("mapped", "web", "a.ts", 1), ("new", "web", "b.ts", 1)]
+        self.assertEqual(self.find(joined, ("endpoint", "GET /orders/:id"),
+                                   ("endpoint", "get /orders/{orderId}"), web=web), found)
+
+    def test_repo_that_can_not_be_searched(self):
+        plain = os.path.join(self.dir, "plain")
+        os.mkdir(plain)
+        inner = os.path.join(self.repo({"sub/a.ts": "order.updated"}), "sub")
+        joined = dep_map(surface(consumers=[("web", "a.ts")]))
+        for path, reason in ((os.path.join(self.dir, "missing"), "no such folder: "),
+                             (plain, "not the root of a git repo with commits: "),
+                             (inner, "not the root of a git repo with commits: ")):
+            with self.subTest(path=path):
+                self.assertEqual(self.find(joined, self.NAME, ("flag", "other"), web=path),
+                                 [("not-checked", "web", reason + path)])
+
+    def test_failed_search(self):
+        web = self.repo({"a.ts": "order.updated"})
+        with open(os.path.join(web, ".git", "index"), "wb") as f:
+            f.write(b"broken")
+        items = self.find(dep_map(surface(consumers=[("web", "a.ts")])), self.NAME,
+                          ("flag", "other"), web=web)
+        self.assertEqual([item[:2] for item in items], [("not-checked", "web")])
+        self.assertIn("git grep failed: ", items[0][2])
+
+    def test_file_that_git_could_not_read(self):
+        files = subprocess.CompletedProcess([], 0, b"H a.ts\0H b.ts\0", b"")
+        done = subprocess.CompletedProcess([], 0, b"b.ts\0" + b"3\0order.updated\n",
+                                           b"error: 'a.ts': Permission denied\n")
+        joined = dep_map(surface(consumers=[("web", "a.ts")]))
+        with mock.patch.object(impact, "_head", return_value="abc123"), \
+                mock.patch.object(impact.subprocess, "run", side_effect=[files, done]):
+            items = self.find(joined, web=self.dir)
+        self.assertEqual(items, [
+            ("new", "web", "b.ts", 3),
+            ("not-checked", "web", "git grep could not search everything: "
+                                   "error: 'a.ts': Permission denied")])
+
+    def test_sparse_checkout(self):
+        web = sparse_repo(os.path.join(self.dir, "web"))
+        joined = dep_map(surface(consumers=[("web", "out/a.ts")]),
+                         surface("flag", "beta", consumers=[("web", "in/b.ts")]))
+        self.assertEqual(self.find(joined, self.NAME, ("flag", "beta"), web=web), [
+            ("new", "web", "in/b.ts", 1),
+            ("not-checked", "web", "some tracked files are not on disk (sparse checkout)")])
+
+    def test_failed_check_for_a_sparse_checkout(self):
+        grep = subprocess.CompletedProcess([], 1, b"", b"")
+        joined = dep_map(surface(consumers=[("web", "a.ts")]))
+        for code, error, reason in ((128, b"fatal: x\n", "fatal: x"), (1, b"", "exit code 1"),
+                                    (0, b"error: x\n", "error: x")):
+            files = subprocess.CompletedProcess([], code, b"", error)
+            with self.subTest(code=code), \
+                    mock.patch.object(impact, "_head", return_value="abc123"), \
+                    mock.patch.object(impact.subprocess, "run", side_effect=[files, grep]):
+                self.assertEqual(self.find(joined, web=self.dir),
+                                 [("not-checked", "web", f"git ls-files failed: {reason}")])
+
+    def test_git_that_can_not_be_run(self):
+        with mock.patch.object(impact, "_head", side_effect=FileNotFoundError("git")):
+            self.assertEqual(self.find(dep_map(), web=self.dir),
+                             [("not-checked", "web", "git could not be run: git")])
+
+    def test_mapped_repo_without_a_path(self):
+        joined = dep_map(api="2026-12-20", web="2026-12-20", app="2026-12-20")
+        self.assertEqual(self.find(joined, app=self.repo({})), [
+            ("not-checked", "web", "in the map, but no --repo was given for it")])
+
+    def test_short_name(self):
+        web = self.repo({"a.ts": "abc abcd /a/"})
+        self.assertEqual(
+            self.find(dep_map(), ("flag", "abc"), ("flag", "abc"), ("endpoint", "GET /a/{}"),
+                      ("flag", "abcd"), web=web),
+            [("not-checked", None, "name too short to search: flag abc"),
+             ("not-checked", None, "name too short to search: endpoint GET /a/{}"),
+             ("new", "web", "a.ts", 1)])
+
+    def test_name_that_looks_like_an_option(self):
+        web = self.repo({"a.sh": "git grep --open-files-in-pager x"})
+        self.assertEqual(self.find(dep_map(), ("other", "--open-files-in-pager"), web=web),
+                         [("new", "web", "a.sh", 1)])
+
+    def test_name_is_not_a_pattern(self):
+        web = self.repo({"a.ts": "flag.*\\d[x]", "b.ts": "flagged1x"})
+        self.assertEqual(self.find(dep_map(), ("flag", "flag.*\\d[x]"), web=web),
+                         [("new", "web", "a.ts", 1)])
+
+    def test_unusual_files_and_git_settings(self):
+        web = self.repo({"src/caf\u00e9 x.ts": "caf\u00e9.updated\r\n", "b.ts": b"\xe9 caf\xc3\xa9.updated"})
+        for key, value in (("color.ui", "always"), ("grep.column", "true"),
+                           ("grep.patternType", "perl")):
+            subprocess.run(["git", "-C", web, "config", key, value], check=True)
+        joined = dep_map(surface(name="caf\u00e9.updated", consumers=[("web", "src/caf\u00e9 x.ts")]))
+        self.assertEqual(self.find(joined, ("event", "caf\u00e9.updated"), web=web),
+                         [("new", "web", "b.ts", 1), ("mapped", "web", "src/caf\u00e9 x.ts", 1)])
+
+
 class CommandLine(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="fa-impact-")
@@ -243,6 +438,67 @@ class CommandLine(unittest.TestCase):
             with self.subTest(bad=bad):
                 self.store(bad)
                 self.touched(code=2)
+
+    def uses(self, *surfaces, code=0, repos=()):
+        return self.run_script("uses", "--map", self.dir, "--name", "api", "--repo",
+                               *(repos or [f"web={self.dir}"]), "--surface", *surfaces, code=code)
+
+    def test_uses(self):
+        old = datetime.date.today() - datetime.timedelta(5)
+        self.store(dep_map(
+            surface(consumers=[("web", "a b.ts")]), surface("flag", "beta", consumers=[("web", "b.ts")]),
+            api=str(old), web=str(old), app=str(old)))
+        web = make_repo(os.path.join(self.dir, "web = 1"), {
+            "a b.ts": "order.updated\n", "c.ts": "\nget(`/orders/${id}`)\n",
+            "d.sh": "--open-files-in-pager"})
+        self.assertEqual(
+            self.uses("event:order.updated", "flag:beta", "flag:x:y", "endpoint:GET /orders/:id",
+                      "other:--open-files-in-pager", repos=[f"web={web}", "lib=missing"]),
+            ["NOT CHECKED: - name too short to search: flag x:y",
+             "USE: web event order.updated a b.ts:1 (mapped)",
+             "GONE: web flag beta b.ts",
+             "USE: web endpoint GET /orders/:id c.ts:2 (new)",
+             "USE: web other --open-files-in-pager d.sh:1 (new)",
+             "NOT CHECKED: lib no such folder: missing",
+             "NOT CHECKED: app in the map, but no --repo was given for it",
+             "MAP AGE: 5 days"])
+
+    def test_many_uses(self):
+        web = make_repo(os.path.join(self.dir, "web"), {
+            "a.ts": "order.updated\n" * 25, "b.ts": "beta\n" * 20})
+        lines = self.uses("event:order.updated", "flag:beta", repos=[f"web={web}"])
+        self.assertEqual(lines[:-1], [
+            *(f"USE: web event order.updated a.ts:{n} (new)" for n in range(1, 21)),
+            "USE: web event order.updated ... and 5 more",
+            *(f"USE: web flag beta b.ts:{n} (new)" for n in range(1, 21))])
+
+    def test_new_uses_come_before_mapped_ones(self):
+        self.store(dep_map(surface(consumers=[("web", "a.ts")])))
+        web = make_repo(os.path.join(self.dir, "web"), {
+            "a.ts": "order.updated\n" * 21, "b.ts": "order.updated\n", "c.ts": "order.updated\n"})
+        self.assertEqual(self.uses("event:order.updated", repos=[f"web={web}"])[:-1], [
+            "USE: web event order.updated b.ts:1 (new)",
+            "USE: web event order.updated c.ts:1 (new)",
+            *(f"USE: web event order.updated a.ts:{n} (mapped)" for n in range(1, 19)),
+            "USE: web event order.updated ... and 3 more"])
+
+    def test_uses_in_a_sparse_checkout(self):
+        self.store(dep_map(surface(consumers=[("web", "out/a.ts")])))
+        web = sparse_repo(os.path.join(self.dir, "web"))
+        self.assertEqual(self.uses("event:order.updated", "flag:beta", repos=[f"web={web}"])[:-1], [
+            "USE: web event order.updated in/b.ts:1 (new)",
+            "NOT CHECKED: web some tracked files are not on disk (sparse checkout)"])
+
+    def test_uses_bad_usage(self):
+        for bad in ("order.updated", "evnt:order.updated", "event:", "event: ", "event:order\nupdated"):
+            with self.subTest(bad=bad):
+                self.uses(bad, code=2)
+        self.uses("event:order.updated", repos=["../x=y"], code=2)
+        self.run_script("uses", "--map", self.dir, "--name", "api", "--repo", "web=x", code=2)
+
+    def test_uses_with_an_invalid_map(self):
+        self.store(dep_map(api="soon"))
+        self.uses("event:order.updated", code=2)
 
 
 if __name__ == "__main__":

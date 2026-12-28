@@ -6,6 +6,9 @@ never that something is safe.
 Usage:
     impact.py touched --map <folder> --name <repo> --diff <file>
                                  list the surfaces that a diff of repo <repo> touches
+    impact.py uses --map <folder> --name <repo> --repo <name>=<path>...
+                   --surface <kind>:<name>...
+                                 search the other repos for the names of the surfaces
 
 <file> is the output of git diff, or another unified diff. touched prints:
     SURFACE: <kind> <name> (<reason>)    one line per surface, or "SURFACE: none"
@@ -15,21 +18,46 @@ The reason is "name" if a changed line has the surface's name, or "file" if only
 a file that the map lists for the surface in this repo changed. A repo that is not
 in the map can match only by name; a warning on stderr says so.
 
+uses searches the tracked files in the working tree of each --repo, except the
+changed repo <repo>. A surface doesn't have to be in the map. It prints:
+    USE: <repo> <kind> <name> <file>:<line> (mapped|new)
+                                 "new" if the map does not list that file for the surface;
+                                 for each repo and surface, new ones come first
+    USE: <repo> <kind> <name> ... and <n> more
+                                 after 20 lines for one repo and surface
+    GONE: <repo> <kind> <name> <file>
+                                 the map lists the file, but no listed file has the name
+    NOT CHECKED: <repo> <reason>
+                                 "-" as the repo if a name is too short to search for
+    MAP AGE: <days> days
+
+NOT CHECKED means unknown, never safe. The repo can have USE lines too, if only
+a part of it was searched. That is so in a sparse checkout, where some tracked
+files are not on disk; such a repo gets no GONE lines.
+
 Exit code: 0 on success, 2 on bad usage, an unreadable diff, or a missing or
-invalid map.
+invalid map. A repo that can't be searched is not an error.
 """
 import argparse
 import codecs
 import datetime
+import itertools
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "map-dependencies"))
-from depmap import CONTROL, _emit, load_map, mentions, search_text  # noqa: E402
+from depmap import (CONTROL, KINDS, _emit, _head, load_map, mentions,  # noqa: E402
+                    parse_repos, search_text, surface_key)
 
 HUNK = re.compile(r"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
+# <file> NUL <line> NUL <text>, as git grep -z prints it; a file name can have a line break.
+MATCH = re.compile(rb"([^\0]+)\0(\d+)\0([^\n]*)\n?")
+
+MIN_SEARCH = 4  # characters; a shorter text matches nearly everywhere
+MAX_USES = 20  # lines printed per repo and surface
 
 
 def _paths(shown):
@@ -96,6 +124,114 @@ def touched_surfaces(dep_map, repo, diff_text):
     return out
 
 
+def _unsearched(path):
+    """Why git grep would silently skip tracked files in the git repo at path, or None.
+
+    Raises OSError if git can't be started.
+    """
+    done = subprocess.run(["git", "-C", path, "ls-files", "-t", "-z"], capture_output=True)
+    error = done.stderr.decode("utf-8", "replace").strip()
+    if done.returncode or error:
+        return f"git ls-files failed: {error or f'exit code {done.returncode}'}"
+    # S marks a file that git leaves out of the working tree, and git grep skips it.
+    if any(entry.startswith(b"S ") for entry in done.stdout.split(b"\0")):
+        return "some tracked files are not on disk (sparse checkout)"
+    return None
+
+
+def _grep(path, text):
+    """([(file, line)], problem) for the lines in the git repo at path that mention text.
+
+    problem is None if everything was searched. Raises OSError or ValueError if
+    git can't be started.
+    """
+    # The --no- options undo user settings that would change the output.
+    done = subprocess.run(["git", "-C", path, "grep", "-n", "-I", "-F", "-z", "--no-color",
+                           "--no-column", "--no-recurse-submodules", "-e", text],
+                          capture_output=True)
+    error = done.stderr.decode("utf-8", "replace").strip()
+    if done.returncode not in (0, 1):  # 1 is no match
+        return [], f"git grep failed: {error or f'exit code {done.returncode}'}"
+    found = [(file.decode("utf-8", "replace"), int(line))
+             for file, line, content in MATCH.findall(done.stdout)
+             if mentions(content.decode("utf-8", "replace"), text)]
+    # For a file that it can't read, git prints an error but still exits with 0 or 1.
+    return found, f"git grep could not search everything: {error}" if error else None
+
+
+def _mapped_files(dep_map):
+    """{(surface key, repo): the files that the map lists for them}"""
+    out = {}
+    for surface in dep_map["surfaces"]:
+        key = surface_key(surface["kind"], surface["name"])
+        for entry in surface["producers"] + surface["consumers"]:
+            if entry.get("file"):
+                out.setdefault((key, entry["repo"]), set()).add(entry["file"])
+    return out
+
+
+def _search_repo(repo, path, searches, mapped):
+    """The items of find_uses for one repo; searches is [(kind, name)]."""
+    if not os.path.isdir(path):
+        return [_not_checked(repo, f"no such folder: {path}")]
+    try:
+        if _head(path) is None:
+            return [_not_checked(repo, f"not the root of a git repo with commits: {path}")]
+        unsearched = _unsearched(path)
+    except OSError as e:
+        return [_not_checked(repo, f"git could not be run: {e}")]
+    out, problem = [], None
+    for kind, name in searches:
+        try:
+            found, failure = _grep(path, search_text(kind, name))
+        except (OSError, ValueError) as e:
+            found, failure = [], f"git could not be run: {e}"
+        problem = problem or failure
+        files = mapped.get((surface_key(kind, name), repo), set())
+        out += [{"status": "mapped" if file in files else "new", "repo": repo, "kind": kind,
+                 "name": name, "file": file, "line": line} for file, line in found]
+        # The name may be in a part that was not searched.
+        if not unsearched and not failure and files.isdisjoint(file for file, _ in found):
+            out += [{"status": "gone", "repo": repo, "kind": kind, "name": name, "file": file}
+                    for file in sorted(files)]
+    if unsearched or problem:
+        out.append(_not_checked(repo, "; ".join(filter(None, (unsearched, problem)))))
+    return out
+
+
+def _not_checked(repo, reason):
+    return {"status": "not-checked", "repo": repo, "reason": reason}
+
+
+def find_uses(dep_map, repo, repos, surfaces):
+    """Where the repos other than repo use the surfaces, a list of (kind, name).
+
+    repos is {name: path}. Each item has a "status":
+        "mapped" or "new"    {"status", "repo", "kind", "name", "file", "line"}
+        "gone"               the same without "line"
+        "not-checked"        {"status", "repo", "reason"}; repo is None for a short name
+
+    A repo that was searched only in part has uses and a "not-checked" item. If that is
+    because some tracked files are not on disk, it has no "gone" items.
+    """
+    out, searches = [], {}
+    for kind, name in surfaces:
+        if len(search_text(kind, name)) >= MIN_SEARCH:
+            # Two spellings of one surface are searched once.
+            searches.setdefault(surface_key(kind, name), (kind, name))
+        else:
+            item = _not_checked(None, f"name too short to search: {kind} {name}")
+            if item not in out:
+                out.append(item)
+    mapped = _mapped_files(dep_map)
+    for other, path in repos.items():
+        if other != repo:
+            out += _search_repo(other, path, list(searches.values()), mapped)
+    out += [_not_checked(other, "in the map, but no --repo was given for it")
+            for other in dep_map["repos"] if other != repo and other not in repos]
+    return out
+
+
 def _oldest_scan(dep_map):
     """The oldest scan date; ValueError if the map has none or its content is wrong."""
     # load_map checks only the outer shape.
@@ -121,9 +257,15 @@ def _read_diff(path):
     return data.decode("utf-16" if utf16 else "utf-8-sig", "replace")
 
 
-def _touched(map_dir, repo, diff_path):
+def _load(map_dir):
+    """(the map, its MAP AGE line)"""
     dep_map = load_map(map_dir)
     age = datetime.date.today() - _oldest_scan(dep_map)
+    return dep_map, f"MAP AGE: {age.days} days"
+
+
+def _touched(map_dir, repo, diff_path):
+    dep_map, age_line = _load(map_dir)
     try:
         surfaces = touched_surfaces(dep_map, repo, _read_diff(diff_path))
     except ValueError as e:
@@ -136,7 +278,46 @@ def _touched(map_dir, repo, diff_path):
         _emit(f"SURFACE: {s['kind']} {s['name']} ({s['reason']})")
     if not surfaces:
         _emit("SURFACE: none")
-    _emit(f"MAP AGE: {age.days} days")
+    _emit(age_line)
+
+
+def _parse_surfaces(values):
+    """[(kind, name)] from "<kind>:<name>" values; ValueError if one is wrong."""
+    out = []
+    for value in values:
+        kind, _, name = value.partition(":")
+        # A mistyped kind would never match the map, and an endpoint would be searched as plain text.
+        if kind not in KINDS:
+            raise ValueError(f"unknown kind in {value!r}, expected <kind>:<name>")
+        # Git takes each line of a text as a text of its own, so a line break would match nothing.
+        if not name.strip() or CONTROL.search(name):
+            raise ValueError(f"bad name in {value!r}, expected <kind>:<name>")
+        out.append((kind, name))
+    return out
+
+
+def _uses(map_dir, repo, repo_values, surface_values):
+    repos, surfaces = parse_repos(repo_values), _parse_surfaces(surface_values)
+    dep_map, age_line = _load(map_dir)
+    items = find_uses(dep_map, repo, repos, surfaces)
+    # The items of one repo and surface are next to each other.
+    for (other, kind, name), group in itertools.groupby(
+            items, key=lambda i: (i["repo"], i.get("kind"), i.get("name"))):
+        lines = []
+        # New uses first, so that the limit cuts off those that the map knows.
+        for item in sorted(group, key=lambda i: i["status"] == "mapped"):
+            if item["status"] == "not-checked":
+                _emit(f"NOT CHECKED: {other or '-'} {item['reason']}")
+            elif item["status"] == "gone":
+                _emit(f"GONE: {other} {kind} {name} {item['file']}")
+            else:
+                lines.append(f"USE: {other} {kind} {name} {item['file']}:{item['line']} "
+                             f"({item['status']})")
+        for line in lines[:MAX_USES]:
+            _emit(line)
+        if len(lines) > MAX_USES:
+            _emit(f"USE: {other} {kind} {name} ... and {len(lines) - MAX_USES} more")
+    _emit(age_line)
 
 
 def main(argv):
@@ -146,9 +327,19 @@ def main(argv):
     touched.add_argument("--map", required=True, metavar="<folder>")
     touched.add_argument("--name", required=True, metavar="<repo>")
     touched.add_argument("--diff", required=True, metavar="<file>")
+    uses = commands.add_parser("uses", allow_abbrev=False)
+    uses.add_argument("--map", required=True, metavar="<folder>")
+    uses.add_argument("--name", required=True, metavar="<repo>")
+    uses.add_argument("--repo", required=True, nargs="+", action="extend",
+                      metavar="<name>=<path>")
+    uses.add_argument("--surface", required=True, nargs="+", action="extend",
+                      metavar="<kind>:<name>")
     args = ap.parse_args(argv)  # exits with 2 on bad usage
     try:
-        _touched(args.map, args.name, args.diff)
+        if args.command == "uses":
+            _uses(args.map, args.name, args.repo, args.surface)
+        else:
+            _touched(args.map, args.name, args.diff)
     except (OSError, ValueError) as e:
         print(f"impact.py: {e}", file=sys.stderr)
         return 2
