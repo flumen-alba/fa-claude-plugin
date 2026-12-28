@@ -172,15 +172,15 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - the last check failed once: `fixture.sh` had no executable bit in git; set with `git update-index --chmod=+x`, no content change
   - 2026-12-27 done: 1 round, 8 decisions asked, 8 auto
 
-### [ ] S5. map-dependencies skill
+### [x] S5. map-dependencies skill
 
 - Value: one command that creates or refreshes the map.
 - Create the skill, called as `/fa-cycle:map-dependencies [--map <folder>] [--repo <name>=<path>...] [--all]`. When `--map` or `--repo` is missing it runs `locate.py` first; a given `--map` replaces only the map folder, and any `--repo` replaces the whole list of repos. If `locate.py` fails and a value is still missing, it stops and shows the `WORKSPACE:` line. It does this in order:
   1. Runs `depmap.py stale`. It scans the `STALE` repos, or every repo that isn't `MISSING` when `--all` is given.
   2. Calls `fa-cycle:dependency-mapper` once per repo to scan, at most 4 at a time.
-  3. Pipes each `FACTS:` block to `depmap.py merge`. If it is refused, asks the same agent once to correct it, giving it the `FACTS:` problem lines; if it is refused again, that repo counts as failed.
+  3. Pipes each `FACTS:` block to `depmap.py merge`. If it is refused, asks the same agent once to correct it, giving it the `FACTS:` problem lines; if it is refused again, that repo counts as failed. A repo the agent could not read (`commit` is `null`), or one whose stored facts file is the problem, fails without a retry.
   4. Runs `depmap.py build`.
-  5. Reports `SCANNED:`, `UNCHANGED:`, `NOT SCANNED:` (missing or failed, with the reason), the `NEW:` and `NOT SEEN:` lines that `merge` printed, `UNRESOLVED:` names that a person could add as `manual` entries, and `SKIPPED:` folders from `locate.py`. If `knowledge-base/docs/INTERDEPENDENCIES.md` exists in the workspace, it also lists as `DOCUMENTED, NOT IN MAP:` each dependency that file states and the map lacks. It never edits that file.
+  5. Reports `SCANNED:` (marking each repo that had uncommitted changes when it was scanned), `UNCHANGED:`, `NOT SCANNED:` (missing or failed, with the reason), the `NEW:` and `NOT SEEN:` lines that `merge` printed, `UNRESOLVED:` names that a person could add as `manual` entries, and `SKIPPED:` folders from `locate.py`. If `knowledge-base/docs/INTERDEPENDENCIES.md` exists in the workspace, it also lists as `DOCUMENTED, NOT IN MAP:` each dependency that file states and the map lacks. It never edits that file.
 - It never asks the user a question, so a scheduled run can't get stuck. It changes only the map folder and never commits, so the user reviews the change with `git diff`.
 - The skill explains how to add a `manual` entry to `facts/<repo>.json`. It also says that Claude Code must be allowed to read every repo path: start it in the workspace root or use `--add-dir`.
 - Depends on: S2, S3, S4
@@ -193,6 +193,15 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - every `depmap.py` command in the skill file has the arguments that `depmap.py` accepts
   - the README section shows the command without arguments and with `--map` and two `--repo` arguments, and names the files in the map folder
   - `scripts/check_docs.py` prints `OK`
+- Notes:
+  - refiner: READY 2026-12-27
+  - concern: the skill has not been run end to end with real agents; nothing tests that a session keeps the order, the limit of 4 at a time or the single retry
+  - concern: one invalid file in `facts/` makes `build` refuse the whole map, so a weekly run gives no new `dependency-map.json` until a person fixes that file
+  - round 1/3: mark repos with uncommitted changes in the report (user decision)
+  - security: skipped
+  - minor: `SKILL.md:51` with `--all`, a `FRESH` repo can be listed under both `UNCHANGED:` and `SCANNED:`; say that it goes only under `SCANNED:` or `NOT SCANNED:`
+  - minor: `SKILL.md:137` and `README.md:385` point only to `git diff`, which doesn't show new facts files; add that they show in `git status`, or in `git diff` after `git add -N .`
+  - 2026-12-27: done, 1 round, decisions: asked 9, auto 6
 
 ## Phase 2 — Checking a change
 

@@ -839,3 +839,183 @@
 - By: user
 - Cost if wrong: edit the agent file and rescan the repos
 - Date: 2026-12-27
+
+## S5 — the facts JSON goes to merge through a temporary file in the map folder
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: temp file in the map folder; shell heredoc; temp file elsewhere
+- Choice: temp file in the map folder, `<repo>.facts.tmp`, deleted at the end
+- By: user
+- Cost if wrong: edit one paragraph of the skill file
+- Date: 2026-12-27
+
+## S5 — a repo the agent could not read fails without a retry
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: fail at once; retry once
+- Choice: fail at once
+- By: user
+- Cost if wrong: edit one paragraph of the skill file
+- Date: 2026-12-27
+
+## S5 — a reply for the wrong repo or commit, or without facts, counts as refused
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: treat as refused and retry once; fail at once; merge without the check
+- Choice: treat as refused and retry once
+- By: user
+- Cost if wrong: edit one paragraph of the skill file
+- Date: 2026-12-27
+
+## S5 — a merge refused because of the stored file is not retried
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: fail without a retry; retry anyway
+- Choice: fail without a retry
+- By: user
+- Cost if wrong: edit one paragraph of the skill file
+- Date: 2026-12-27
+
+## S5 — an invalid stored facts file doesn't stop the other repos
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: go on with the others; stop the whole run
+- Choice: go on with the others; the skill never repairs the file
+- By: user
+- Cost if wrong: edit one paragraph of the skill file
+- Date: 2026-12-27
+
+## S5 — no repos, an unknown argument or a usage error stops the run
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: stop with a message; go on where possible
+- Choice: stop with a message
+- By: user
+- Cost if wrong: edit one paragraph of the skill file
+- Date: 2026-12-27
+
+## S5 — INTERDEPENDENCIES.md is looked for next to a given map folder
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: `../docs/` from the map folder; skip the comparison; run `locate.py` anyway
+- Choice: `../docs/` from the map folder when `locate.py` did not run
+- By: user
+- Cost if wrong: edit one paragraph of the skill file
+- Date: 2026-12-27
+
+## S5 — when a documented dependency counts as in the map
+
+- Class: C3
+- Rule: rule 4 (visible, not decided)
+- Basis: none
+- Source: assumption
+- Options: same repos and direction, plus the name if given; surface name only
+- Choice: same repos and direction, plus the name if given
+- By: user
+- Cost if wrong: edit one paragraph of the skill file
+- Date: 2026-12-27
+
+## S5 — a repo with uncommitted changes is scanned and marked in the report
+
+- Class: C3
+- Rule: rule 4 (a concern that the spec may be wrong; always asked)
+- Basis: none
+- Source: concern
+- Options: scan and say so in the report; leave as it is; don't scan such repos
+- Choice: scan and mark it `uncommitted changes` under `SCANNED:`
+- By: user
+- Cost if wrong: edit two paragraphs of the skill file
+- Date: 2026-12-27
+
+## S5 — a new agent does the retry when the first can't be resumed
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: code: plugins/fa-cycle/skills/run-plan/SKILL.md:75
+- Source: assumption
+- Options: new agent with the problem lines; count the repo as failed
+- Choice: new agent with the problem lines
+- By: auto
+- Cost if wrong: edit one sentence of the skill file
+- Date: 2026-12-27
+
+## S5 — build runs even if nothing was scanned
+
+- Class: C2
+- Rule: rule 2 (spec decides)
+- Basis: spec: "Runs `depmap.py build`"
+- Source: assumption
+- Options: always; only after a merge
+- Choice: always
+- By: auto
+- Cost if wrong: edit one sentence of the skill file
+- Date: 2026-12-27
+
+## S5 — extra lines in the report
+
+- Class: C2
+- Rule: rule 3 (message wording only)
+- Basis: code: plugins/fa-cycle/agents/dependency-mapper.md:53
+- Source: assumption
+- Options: add `MAP:`, `MAP FOLDER:`, `- none` and unsearched parts under `UNRESOLVED:`; only the headings the step names
+- Choice: add them
+- By: auto
+- Cost if wrong: edit the report template
+- Date: 2026-12-27
+
+## S5 — how much of the skill the diagram shows
+
+- Class: C2
+- Rule: rule 3 (documentation only)
+- Basis: none
+- Source: assumption
+- Options: the skill, the choice of repos, the script, the retry, the map and the user's review; only a skill node and the agent
+- Choice: show the whole path
+- By: auto
+- Cost if wrong: edit the README diagram
+- Date: 2026-12-27
+
+## S5 — git status runs without optional locks
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: spec: "It changes only the map folder"
+- Source: assumption
+- Options: `git --no-optional-locks status`; plain `git status`
+- Choice: `--no-optional-locks`, so the scanned repo's index is not refreshed
+- By: auto
+- Cost if wrong: edit one command of the skill file
+- Date: 2026-12-27
+
+## S5 — untracked files count as uncommitted changes
+
+- Class: C2
+- Rule: rule 2 (decided by the user's answer in "a repo with uncommitted changes is scanned and marked in the report", which named `git status --porcelain`)
+- Basis: convention
+- Source: assumption
+- Options: count untracked files; tracked files only
+- Choice: count untracked files, not ignored ones
+- By: auto
+- Cost if wrong: add one option to the command in the skill file
+- Date: 2026-12-27
