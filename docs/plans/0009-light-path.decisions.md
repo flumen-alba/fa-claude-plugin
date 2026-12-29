@@ -143,3 +143,75 @@
 - By: auto
 - Cost if wrong: edit one function and its test
 - Date: 2026-12-29
+
+## S2 — wording of the `Size:` problems
+
+- Class: C2
+- Rule: rule 3 (message wording)
+- Basis: code: plugins/fa-cycle/skills/write-plan/plan_check.py:130
+- Source: assumption
+- Options: one line per reason with a prefix; the bare reason; all reasons on one line
+- Choice: one line per reason with a prefix
+- By: auto
+- Cost if wrong: edit the texts and their tests
+- Date: 2026-12-29
+
+## S2 — a wrong `Size:` value is reported whatever the marker
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "report a `Size:` value other than `light`, and each `start_reasons` result for a marked step whose marker is `[ ]`"
+- Source: assumption
+- Options: always; only on `[ ]` steps
+- Choice: always
+- By: auto
+- Cost if wrong: edit one condition and its test
+- Date: 2026-12-29
+
+## S2 — write-plan removes the mark, never the path, when a path rules it out
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "a script decides who gets and who loses the light path, never the orchestrator's judgement"
+- Source: assumption
+- Options: remove the mark; say nothing; ask the user
+- Choice: remove the mark
+- By: auto
+- Cost if wrong: edit one or two sentences in write-plan
+- Date: 2026-12-29
+
+## S2 — write-plan leaves the mark out when in doubt and lists every changed file
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "propose the mark only for"; code: plugins/fa-cycle/skills/run-plan/light.py:14
+- Source: assumption
+- Options: say both; state only the two qualifying cases
+- Choice: say both
+- By: auto
+- Cost if wrong: edit one or two sentences in write-plan
+- Date: 2026-12-29
+
+## S2 — form of the `LIGHT:` report line
+
+- Class: C2
+- Rule: rule 3 (message wording)
+- Basis: code: plugins/fa-cycle/skills/write-plan/SKILL.md:69
+- Source: assumption
+- Options: IDs with the reason, or none; IDs only; no line when empty
+- Choice: IDs with the reason, or none
+- By: auto
+- Cost if wrong: edit one or two sentences in write-plan
+- Date: 2026-12-29
+
+## S2 — plan-format's self-check sentence mentions the mark
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: mention it; leave the sentence as it was
+- Choice: mention it
+- By: auto
+- Cost if wrong: edit one sentence
+- Date: 2026-12-29

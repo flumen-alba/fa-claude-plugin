@@ -40,7 +40,8 @@ Steps, in phases if there are more than about 6:
 - **Size.** A step is the smallest piece with its own test cycle that a fresh reviewer can gate: usually one function, module, endpoint or command plus its tests, a few files at most. Unrelated deliverables are separate steps. Aim for 3–12 steps; if you need more, the goal is two plans.
 - **Order.** Each step builds on finished ones. Start with the smallest thing that runs end to end; leave docs and polish for last. Write `Depends on:` only when the dependency is not simply the step above (`none` for independent steps).
 - **Self-contained.** The developer sees only the header and its own step. Each step says what to build in concrete terms: names, paths, inputs and outputs, error behaviour. No "see above", no "as discussed".
-- **Bullets**, in plan-format order: `Value:` (one line), the work bullets, `Depends on:` if needed, `Files:` (create, modify and test paths), `Interfaces:` with `Consumes:` and `Produces:` giving exact names and signatures whenever another step uses them, `Run:` and `Expected:` when one command shows the step works, and `Accept when:`.
+- **Bullets**, in plan-format order: `Value:` (one line), `Size: light` if the step qualifies (next rule), the work bullets, `Depends on:` if needed, `Files:` (create, modify and test paths), `Interfaces:` with `Consumes:` and `Produces:` giving exact names and signatures whenever another step uses them, `Run:` and `Expected:` when one command shows the step works, and `Accept when:`.
+- **Light mark.** Add `- Size: light` only to a docs-only step, or to a change of one behaviour in at most two files plus tests that adds no name under `Produces:`. Its `Files:` must list every file it changes, tests included. When in doubt, leave the mark out: the step then gets the full path.
 - **Accept when** criteria are checkable by a test or by reading the diff: an input and its output, a named error, a file that exists with named content. Never "works well", "is robust", "handles edge cases", "clean", `TBD`: name the cases instead.
 - **Names agree.** A name in a later step's `Consumes:` is spelled exactly as in the earlier step's `Produces:`, and the later step depends on it.
 
@@ -48,7 +49,7 @@ Write the file.
 
 ## 4. Check by script
 
-Run `python3 "<this skill's base directory>/plan_check.py" <plan file> --root <repo root>`. If `python3` is not found (a python.org install on Windows has only `python`), run the same command with `python`. Fix every `PLAN:` problem and run it again until it prints `0 problems`.
+Run `python3 "<this skill's base directory>/plan_check.py" <plan file> --root <repo root>`. If `python3` is not found (a python.org install on Windows has only `python`), run the same command with `python`. Fix every `PLAN:` problem (if a step can't be light because of a path it lists, remove the mark, never the path) and run it again until it prints `0 problems`.
 
 ## 5. Check with the refiner
 
@@ -67,6 +68,7 @@ Reply with:
 PLAN: <path> — <n> steps, <n> phases
 REFINER: first pass <n>/<n> READY; final <n>/<n> READY
 CHANGED: <S<n> — split into S<a>–S<b> | clarified: <what>>, one line each, or none
+LIGHT: <S<n> — why it qualifies>, one line each, or none (tell me which marks to remove)
 ASKED: <question → answer>, one line each, or none
 ASSUMED: <choice made without asking>, one line each, or none
 OPEN: <S<n> — refiner's remaining reason>, or none

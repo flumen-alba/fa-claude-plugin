@@ -47,7 +47,7 @@ Left out: parts 3–5 of the roadmap, and any change to models, reviewers or the
   - security: ran
   - 2026-12-29: done, 1 round, decisions: asked 1, auto 11
 
-### [ ] S2. The `Size: light` mark in plans
+### [x] S2. The `Size: light` mark in plans
 
 - `plan-format`: add the optional bullet `Size: light` after `Value:`, with its meaning and its need for `Files:`.
 - `plan_check.py`: report a `Size:` value other than `light`, and each `start_reasons` result for a marked step whose marker is `[ ]`.
@@ -56,6 +56,10 @@ Left out: parts 3–5 of the roadmap, and any change to models, reviewers or the
 - Interfaces:
   - Consumes: `start_reasons`
 - Accept when: tests show a problem for `Size: small`, for a light step without `Files:` and for a light step that lists `package.json`, and none for a light step that lists only `README.md`.
+- Notes:
+  - refiner: READY 2026-12-29
+  - security: skipped
+  - 2026-12-29: done, 0 rounds, decisions: asked 0, auto 6
 
 ### [ ] S3. `run-plan` follows the light path
 

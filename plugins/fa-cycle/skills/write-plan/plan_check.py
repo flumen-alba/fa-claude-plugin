@@ -5,11 +5,15 @@ Usage: python3 plan_check.py <plan file> [--root <repo root>]
 Prints one `PLAN: <problem>` line per problem, then `PLAN: <n> steps, <n> problems`.
 Exit 0 when there are no problems, 1 when there are, 2 on bad usage or an unreadable file.
 It checks shape only (header keys, step headings, required bullets, IDs, interface
-names, vague words); whether a step is clear and small is the plan-refiner's job.
+names, vague words, the `Size: light` mark); whether a step is clear and small is the plan-refiner's job.
 """
 import os
 import re
 import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "run-plan"))
+from light import start_reasons  # noqa: E402
 
 STEP = re.compile(r"^### \[(.)\] (S\d+)\.\s*(.*)$")
 STEP_LOOSE = re.compile(r"^###\s+\[.*?\]\s*S\d+")
@@ -125,6 +129,12 @@ def check(text, root="."):
         if s["id"] is None:
             continue
         b = bullets(s["body"])
+        if "Size" in b:
+            size = b["Size"][0].strip()
+            if size != "light":
+                problems.append(f"{s['id']}: `Size: {size}` is not `Size: light`, the only value")
+            elif s["marker"] == " ":
+                problems += [f"{s['id']}: can't be `Size: light`: {r}" for r in start_reasons(text, s["id"])]
         acc = b.get("Accept when")
         if not acc:
             problems.append(f"{s['id']}: no `Accept when:` line")
