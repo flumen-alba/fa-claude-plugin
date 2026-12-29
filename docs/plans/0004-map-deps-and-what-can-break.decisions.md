@@ -2039,3 +2039,75 @@
 - By: auto
 - Cost if wrong: edit one condition
 - Date: 2026-12-28
+
+## S15 — the new test file is named `test_impact_pipeline.py`
+
+- Class: C3
+- Rule: rule 4 (the step's `Files:` and `Accept when:` lines contradict each other)
+- Basis: none
+- Source: concern
+- Options: name it `test_impact_pipeline.py`; keep `test_pipeline.py` and change how `impact.py` sets `sys.path`; keep `test_pipeline.py` and rename the test in `map-dependencies`
+- Choice: name it `test_impact_pipeline.py`
+- By: user
+- Cost if wrong: rename one test file
+- Date: 2026-12-29
+
+## S15 — the test imports `make_repo` from `test_impact.py`
+
+- Class: C2
+- Rule: rule 3 (not visible: test code only)
+- Basis: code: plugins/fa-cycle/skills/what-can-break/test_impact.py:147
+- Source: assumption
+- Options: import it; a helper of its own
+- Choice: import it
+- By: auto
+- Cost if wrong: copy one helper
+- Date: 2026-12-29
+
+## S15 — the diff is made in range mode, between two commits with `--merge-base`
+
+- Class: C2
+- Rule: rule 3 (not visible: test code only)
+- Basis: code: plugins/fa-cycle/skills/what-can-break/SKILL.md:72
+- Source: assumption
+- Options: range mode; current-branch mode with a copy of the index
+- Choice: range mode
+- By: auto
+- Cost if wrong: edit one test
+- Date: 2026-12-29
+
+## S15 — the event is touched by name and the endpoint only by file
+
+- Class: C2
+- Rule: rule 3 (not visible: test code only)
+- Basis: none
+- Source: assumption
+- Options: one by name and one by file; both by name
+- Choice: one by name and one by file
+- By: auto
+- Cost if wrong: edit one test
+- Date: 2026-12-29
+
+## S15 — the two repos write the path parameter differently, `:id` and `${id}`
+
+- Class: C2
+- Rule: rule 3 (not visible: test code only)
+- Basis: none
+- Source: assumption
+- Options: different forms; the same form in both
+- Choice: different forms
+- By: auto
+- Cost if wrong: edit one test
+- Date: 2026-12-29
+
+## S15 — the sample block has one `BREAKS` and one `SAFE` line
+
+- Class: C2
+- Rule: rule 3 (not visible: test code only)
+- Basis: code: plugins/fa-cycle/agents/impact-analyst.md:52
+- Source: assumption
+- Options: one of each; a single verdict; also `NOT CHECKED`
+- Choice: one of each
+- By: auto
+- Cost if wrong: edit one test
+- Date: 2026-12-29
