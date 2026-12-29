@@ -21,7 +21,7 @@ DEPMAP = os.path.join(HERE, "..", "map-dependencies", "depmap.py")
 
 EVENTS = "export const publish = (order) =>\n  emit('order.updated', { id: order.id, total: order.total });\n"
 ROUTES = "app.get('/orders/:id', (req, res) => {\n  res.json({ total: 1 });\n});\n"
-CLIENT = ("on('order.updated', (e) => show(e.total));\n"
+CLIENT = ("on('order.updated', (e) => show(e.id));\n"
           "export const load = (id) => get(`/orders/${id}`);\n")
 
 

@@ -122,7 +122,7 @@ Read that file completely. It has these lines:
 
 - `USE: <repo> <kind> <name> <file>:<line> (mapped|new)`, or `... and <n> more` in place of the file: the repo has the name.
 - `GONE: <repo> <kind> <name> <file>`: the map lists the file, but the name is no longer there.
-- `NOT CHECKED: <repo> <reason>`: the repo, or a part of it, was not searched. It can have `USE:` lines too.
+- `NOT CHECKED: <repo> <reason>`: the repo, or a part of it, was not searched; it can have `USE:` lines too. Or the map lists the repo for a surface without a file, and the search did not find the name.
 - `MAP AGE: <days> days`.
 
 ## 3. Check each repo
@@ -186,4 +186,10 @@ Claude Code must be allowed to read every repo path, or the agents fail. Start i
 
 ```
 claude --add-dir <folder with the repos>
+```
+
+In a git worktree, `<work>` is inside the main clone's git folder, so the agents must be allowed to read that too. Start Claude Code in the worktree with:
+
+```
+claude --add-dir <folder with the repos> --add-dir "$(git rev-parse --absolute-git-dir)"
 ```

@@ -13,6 +13,7 @@ sys.path.insert(0, HERE)
 import impact  # noqa: E402
 
 SCRIPT = os.path.join(HERE, "impact.py")
+SKIPPED_FILES = "some tracked files are marked skip-worktree, as in a sparse checkout"
 
 
 def surface(kind="event", name="order.updated", producers=(), consumers=()):
@@ -125,6 +126,10 @@ class TouchedSurfaces(unittest.TestCase):
                 git + "deleted file mode 100644\nindex e69de29..0000000\n",
                 "diff --git a/src/bus.ts b/n.ts\nrename from src/bus.ts\nrename to n.ts\n",
                 "diff --git a/n.ts b/src/bus.ts\nrename from n.ts\nrename to src/bus.ts\n",
+                "diff --git a/src/bus.ts b/n.ts\nsimilarity index 100%\n"
+                "copy from src/bus.ts\ncopy to n.ts\n",
+                "diff --git a/n.ts b/src/bus.ts\nsimilarity index 100%\n"
+                "copy from n.ts\ncopy to src/bus.ts\n",
                 "diff --git src/bus.ts src/bus.ts\nold mode 100644\n",
                 "--- src/bus.ts\t2026-12-27 10:00\n+++ src/bus.ts\t2026-12-28 10:00\n@@ -1 +1 @@\n-a\n+b\n"):
             with self.subTest(text=text):
@@ -262,7 +267,7 @@ class FindUses(unittest.TestCase):
         self.assertEqual(self.find(joined, ("flag", "other"), web=web), [
             ("not-checked", "web", "the map lists it for flag other without a file, "
                                    "and the name was not found"),
-            ("not-checked", "web", "some tracked files are not on disk (sparse checkout)")])
+            ("not-checked", "web", SKIPPED_FILES)])
 
     def test_changed_repo_is_not_searched(self):
         joined = dep_map(surface(producers=[("api", "a.ts")]))
@@ -296,6 +301,15 @@ class FindUses(unittest.TestCase):
         self.assertEqual([item[:2] for item in items], [("not-checked", "web")])
         self.assertIn("git grep failed: ", items[0][2])
 
+    def test_failed_search_for_an_entry_without_file(self):
+        web = self.repo({"a.ts": "order.updated"})
+        with open(os.path.join(web, ".git", "index"), "wb") as f:
+            f.write(b"broken")
+        listed, failed = self.find(dep_map(without_file(surface(consumers=[("web", "")]))), web=web)
+        self.assertEqual(listed, ("not-checked", "web", "the map lists it for event order.updated "
+                                  "without a file, and the search did not complete"))
+        self.assertIn("git grep failed: ", failed[2])
+
     def test_file_that_git_could_not_read(self):
         files = subprocess.CompletedProcess([], 0, b"H a.ts\0H b.ts\0", b"")
         done = subprocess.CompletedProcess([], 0, b"b.ts\0" + b"3\0order.updated\n",
@@ -315,7 +329,26 @@ class FindUses(unittest.TestCase):
                          surface("flag", "beta", consumers=[("web", "in/b.ts")]))
         self.assertEqual(self.find(joined, self.NAME, ("flag", "beta"), web=web), [
             ("new", "web", "in/b.ts", 1),
-            ("not-checked", "web", "some tracked files are not on disk (sparse checkout)")])
+            ("not-checked", "web", SKIPPED_FILES)])
+
+    def test_file_marked_skip_worktree_by_hand(self):
+        web = self.repo({"a.ts": "order.updated"})
+        subprocess.run(["git", "-C", web, "update-index", "--skip-worktree", "a.ts"], check=True)
+        self.assertTrue(os.path.exists(os.path.join(web, "a.ts")))
+        self.assertEqual(self.find(dep_map(surface(consumers=[("web", "a.ts")])), web=web),
+                         [("not-checked", "web", SKIPPED_FILES)])
+
+    def test_submodule(self):
+        web = self.repo({"a.ts": "order.updated"})
+        subprocess.run(["git", "-C", web, "update-index", "--add", "--cacheinfo",
+                        f"160000,{'1' * 40},lib"], check=True)
+        reason = "the files in its git submodules were not searched"
+        joined = dep_map(surface(consumers=[("web", "lib/b.ts")]))
+        self.assertEqual(self.find(joined, web=web),
+                         [("new", "web", "a.ts", 1), ("not-checked", "web", reason)])
+        subprocess.run(["git", "-C", web, "update-index", "--skip-worktree", "a.ts"], check=True)
+        self.assertEqual(self.find(joined, web=web),
+                         [("not-checked", "web", f"{SKIPPED_FILES}; {reason}")])
 
     def test_failed_check_for_a_sparse_checkout(self):
         grep = subprocess.CompletedProcess([], 1, b"", b"")
@@ -437,6 +470,15 @@ class ParseImpact(unittest.TestCase):
     def test_result_outside_a_block(self):
         self.check(BREAKS, "IMPACT:", UNKNOWN, "DATA CHECKS:", SAFE,
                    breaks=[BREAKS], not_checked=[UNKNOWN], safe=[SAFE])
+
+    def test_unreadable_result_outside_a_block(self):
+        short = BREAKS.rpartition(" | ")[0]
+        for line in (short, short[2:], "- SAFE: web copes", "- NOT CHECKED"):
+            unreadable = f"- NOT CHECKED | - | - | unreadable result: {line}"
+            with self.subTest(line=line):
+                self.check(line, "IMPACT:", SAFE, safe=[SAFE], not_checked=[unreadable])
+                self.check("IMPACT:", SAFE, "DATA CHECKS:", line, "- after: a",
+                           safe=[SAFE], not_checked=[unreadable], data_checks=["after: a"])
 
     def test_identical_lines(self):
         block = ["IMPACT:", BREAKS, SAFE, UNKNOWN, "- odd", "DATA CHECKS:", "- after: a",
@@ -611,7 +653,7 @@ class CommandLine(unittest.TestCase):
         web = sparse_repo(os.path.join(self.dir, "web"))
         self.assertEqual(self.uses("event:order.updated", "flag:beta", repos=[f"web={web}"])[:-1], [
             "USE: web event order.updated in/b.ts:1 (new)",
-            "NOT CHECKED: web some tracked files are not on disk (sparse checkout)"])
+            f"NOT CHECKED: web {SKIPPED_FILES}"])
 
     def test_uses_bad_usage(self):
         for bad in ("order.updated", "evnt:order.updated", "event:", "event: ", "event:order\nupdated"):

@@ -41,6 +41,7 @@ SIDES = ("produces", "consumes")
 SOURCES = ("scan", "manual")
 
 MAP_FILE = "dependency-map.json"
+TOO_DEEP = "JSON is nested too deeply"
 
 REPO_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 # Full or abbreviated; 4 is git's shortest abbreviation.
@@ -146,7 +147,8 @@ def _file_problems(file):
 
 def _split_endpoint(name):
     """(method, rest) of an endpoint name; the method is "" if it has none."""
-    match = re.match(r"\s*([^\s/]+)\s+(\S.*)", name, re.S)
+    name = name.strip()
+    match = re.match(r"([^\s/]+)\s+(\S.*)", name, re.S)
     return match.groups() if match else ("", name)
 
 
@@ -279,7 +281,10 @@ def _parse_facts(data):
         facts = _parse_json(data)
     except ValueError as e:
         raise InvalidFacts([str(e)]) from None
-    problems = validate_facts(facts)
+    try:
+        problems = validate_facts(facts)
+    except RecursionError:  # a message shows the bad value, and that can be too deep too
+        problems = [TOO_DEEP]
     if problems:
         raise InvalidFacts(problems)
     return facts
@@ -334,7 +339,8 @@ def _write_json(path, value):
         raise
 
 
-def _emit(line):
+def emit(line):
+    """Print one line as UTF-8."""
     # validate_facts refuses these characters in names, but paths and error text
     # are printed too, and a line break in one must not forge a line.
     sys.stdout.buffer.write((CONTROL.sub(" ", line) + "\n").encode("utf-8", "replace"))
@@ -357,10 +363,19 @@ def _merge(map_dir):
         added += [(side, e) for e in new[side] if _identity(e) not in known]
         lost += [(side, e) for e in _missing(old, new, side) if "not_seen_since" not in e]
     found = sum(len(new[side]) for side in SIDES)
-    _emit(f"MERGED: {repo} — {found} found, {len(added)} new, {len(lost)} not seen")
+    emit(f"MERGED: {repo} — {found} found, {len(added)} new, {len(lost)} not seen")
     for label, entries in (("NEW", added), ("NOT SEEN", lost)):
         for side, e in entries:
-            _emit(f"{label}: {repo} {side} {e['kind']} {e['name']} {e.get('file', '-')}")
+            emit(f"{label}: {repo} {side} {e['kind']} {e['name']} {e.get('file', '-')}")
+
+
+def _too_deep(facts):
+    """True if a map with only these facts is nested too deeply to be written."""
+    try:
+        json.dumps(build_map([facts], ""), indent=2)
+    except RecursionError:
+        return True
+    return False
 
 
 def _build(map_dir):
@@ -376,16 +391,35 @@ def _build(map_dir):
             problems += e.problems
     if problems:
         raise InvalidFacts(problems)
-    joined = build_map(all_facts, datetime.date.today().isoformat())
-    _write_json(os.path.join(map_dir, MAP_FILE), joined)
+    try:
+        joined = build_map(all_facts, datetime.date.today().isoformat())
+        _write_json(os.path.join(map_dir, MAP_FILE), joined)
+    except RecursionError:
+        problems = [f"facts/{f['repo']}.json: {TOO_DEEP}" for f in all_facts if _too_deep(f)]
+        raise InvalidFacts(problems or [TOO_DEEP]) from None
     shared = sum(len({e["repo"] for e in s["producers"] + s["consumers"]}) > 1
                  for s in joined["surfaces"])
-    _emit(f"MAP: {len(joined['repos'])} repos, {len(joined['surfaces'])} surfaces, {shared} shared")
+    emit(f"MAP: {len(joined['repos'])} repos, {len(joined['surfaces'])} surfaces, {shared} shared")
+
+
+def find_git():
+    """The path of git; FileNotFoundError if it is not on PATH.
+
+    Started by its bare name, a git.exe in the current folder would run first on
+    Windows. So a PATH entry that depends on the current folder doesn't count.
+    """
+    name = "git.exe" if os.name == "nt" else "git"
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        folder = folder.strip('"') if os.name == "nt" else folder
+        path = os.path.join(folder, name)
+        if os.path.isabs(folder) and os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    raise FileNotFoundError("git was not found on PATH")
 
 
 def _head(path):
     """The HEAD commit of the git repo whose root is path, or None if it is not one."""
-    done = subprocess.run(["git", "-C", path, "rev-parse", "--is-inside-work-tree",
+    done = subprocess.run([find_git(), "-C", path, "rev-parse", "--is-inside-work-tree",
                            "--show-prefix", "HEAD"],
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     lines = done.stdout.splitlines()
@@ -417,7 +451,7 @@ def _stale(map_dir, repos):
     if problems:
         raise InvalidFacts(problems)
     for line in lines:
-        _emit(line)
+        emit(line)
 
 
 def main(argv):
@@ -443,12 +477,12 @@ def main(argv):
             _build(args.map)
     except InvalidFacts as e:
         for problem in e.problems:
-            _emit(f"FACTS: {problem}")
+            emit(f"FACTS: {problem}")
         return 1
     except RecursionError:
         # Writing with an indent allows less nesting than reading does. The JSON
         # text is made before the file is opened, so nothing was written.
-        _emit("FACTS: JSON is nested too deeply")
+        emit(f"FACTS: {TOO_DEEP}")
         return 1
     except OSError as e:
         print(f"depmap.py: {e}", file=sys.stderr)

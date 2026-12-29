@@ -2,10 +2,12 @@
 import datetime
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -178,6 +180,13 @@ class SurfaceKey(unittest.TestCase):
                      "GET /orders/${order.id}", "GET /orders/{}"):
             with self.subTest(name=name):
                 self.assertEqual(depmap.surface_key("endpoint", name), ("endpoint", "GET /orders/{}"))
+
+    def test_whitespace_around_the_name(self):
+        for name in ("GET /orders ", " GET  /orders\u00a0", "GET /orders"):
+            with self.subTest(name=name):
+                self.assertEqual(depmap.surface_key("endpoint", name), ("endpoint", "GET /orders"))
+                self.assertEqual(depmap.search_text("endpoint", name), "/orders")
+        self.assertEqual(depmap.surface_key("endpoint", " /orders ")[1], "/orders")
 
     def test_several_parameters(self):
         self.assertEqual(depmap.surface_key("endpoint", "GET /:tenant/flights/:from-:to/${x}")[1],
@@ -518,6 +527,27 @@ class CommandLine(unittest.TestCase):
             "FACTS: facts/web.json: repo is 'other', not the name of the file"])
         self.assertFalse(os.path.exists(self.path("dependency-map.json")))
 
+    def test_build_names_the_facts_file_that_is_nested_too_deeply(self):
+        self.store("api.json", facts("api", [entry()]))
+        refused = 0
+        for field in ("note", "kind"):
+            new = json.dumps(facts("web", [entry(**{field: "DEEP"})]))
+            # How much nesting is too much depends on the Python version.
+            for depth in (900, 990, 2000, 5000, 200000):
+                with self.subTest(field=field, depth=depth):
+                    self.store("web.json",
+                               new.replace('"DEEP"', "[" * depth + "]" * depth).encode())
+                    done = subprocess.run([sys.executable, SCRIPT, "build", "--map", self.map],
+                                          capture_output=True)
+                    self.assertEqual(done.stderr, b"")
+                    lines = done.stdout.splitlines()
+                    self.assertEqual(len(lines), 1)
+                    if done.returncode:
+                        refused += b"nested too deeply" in lines[0]
+                        self.assertTrue(lines[0].startswith(b"FACTS: facts/web.json: "),
+                                        lines[0][:200])
+        self.assertGreater(refused, 0)
+
     def test_build_without_a_facts_folder(self):
         self.assertEqual(self.run_script("build", "--map", self.map, code=2), [])
         self.assertIn(b"no facts folder", self.stderr)
@@ -580,6 +610,30 @@ class CommandLine(unittest.TestCase):
             f"MISSING: absent {absent}",
             f"MISSING: plain {self.map}",
             f"MISSING: in {inside}"])
+
+    def test_git_in_the_current_folder_is_not_run(self):
+        web, _ = self.make_repo("web")
+        here = os.path.join(self.dir, "here")
+        os.mkdir(here)
+        if os.name == "nt":  # any program that is not git
+            shutil.copy(os.path.join(os.environ["SystemRoot"], "System32", "where.exe"),
+                        os.path.join(here, "git.exe"))
+        else:
+            with open(os.path.join(here, "git"), "w", encoding="utf-8") as f:
+                f.write("#!/bin/sh\nexit 1\n")
+            os.chmod(os.path.join(here, "git"), 0o755)
+        env = dict(os.environ, PATH=os.pathsep.join([".", "", os.environ["PATH"]]))
+        done = subprocess.run([sys.executable, SCRIPT, "stale", "--map", self.map,
+                               "--repo", f"web={web}"], cwd=here, env=env, capture_output=True)
+        self.assertEqual((done.stdout.decode().splitlines(), done.stderr),
+                         (["STALE: web never scanned"], b""))
+
+    def test_find_git(self):
+        self.assertTrue(os.path.isabs(depmap.find_git()))
+        for path in ("", ".", self.dir):
+            with self.subTest(path=path), mock.patch.dict(os.environ, PATH=path), \
+                    self.assertRaises(FileNotFoundError):
+                depmap.find_git()
 
     def test_stale_with_a_repo_without_commits(self):
         path = os.path.join(self.dir, "empty")
