@@ -414,12 +414,12 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - minor: `impact.py:217` if `git grep` fails for the surface, the item still says "the name was not found", though the search did not complete; word the reason differently when `failure` is set (for example "and the search failed"), and add a test with a broken index and an entry without a file
   - 2026-12-28: done, 0 rounds, decisions: asked 0, auto 7
 
-### [ ] S15. Test locate.py, depmap.py and impact.py together
+### [x] S15. Test locate.py, depmap.py and impact.py together
 
 - Value: phase 2 review: [Important] `test_impact.py:26` no test runs `locate.py`, `depmap.py` and `impact.py` together, so a change of format on one side breaks the skill unnoticed.
 - Add one test that runs the real commands in sequence, the way the `what-can-break` skill does.
 - Depends on: none
-- Files: create `plugins/fa-cycle/skills/what-can-break/test_pipeline.py`
+- Files: create `plugins/fa-cycle/skills/what-can-break/test_impact_pipeline.py` (not `test_pipeline.py`: `map-dependencies` has a test file of that name, and `impact.py` puts that folder first on `sys.path`)
 - Accept when:
   - the test builds a temporary workspace whose path contains a space, with a changed repo and one consumer repo as real git repos
   - it stores facts for both with `depmap.py merge` and `build`, sharing one event and one endpoint with a path parameter
@@ -429,6 +429,11 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - the folder's `unittest discover` command runs the test
 - Notes:
   - from phase 2 review 2026-12-28
+  - refiner: READY 2026-12-28
+  - security: ran
+  - concern: `impact.py:66` puts the `map-dependencies` folder first on `sys.path`, so any later test or module in `what-can-break` with the same name as one in `map-dependencies` fails to import
+  - minor: `test_impact_pipeline.py:133` the sample block marks the event `SAFE` because it "reads no renamed field", but `CLIENT` (line 24) reads `e.total`, which the test renames to `amount`; make the handler read only `e.id`, or change the verdict and the `RESULT:` line
+  - 2026-12-29: done, 0 rounds, decisions: asked 1, auto 5
 
 ## Phase 3 — Weekly refresh
 
