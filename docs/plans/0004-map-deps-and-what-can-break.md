@@ -395,7 +395,7 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - minor: `README.md:5` the `fa-cycle` bullet chains two ", and ..., which ..." parts and is hard to read; split the sentence
   - 2026-12-28: done, 0 rounds, decisions: asked 8, auto 7
 
-### [ ] S14. Report mapped repos whose manual entry has no file
+### [x] S14. Report mapped repos whose manual entry has no file
 
 - Value: phase 2 review: [Important] `impact.py:184` a repo that the map lists only through a manual entry without a `file` (a name built at run time) gets no `USE:`, `GONE:` or `NOT CHECKED:` line when the name is not found as text, so the report omits a known consumer.
 - In `find_uses`, give such a repo a `not-checked` item that names the surface, and change `test_manual_entry_without_file`, which expects nothing today.
@@ -408,6 +408,11 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - entries with a `file` still give the same `USE:` and `GONE:` lines, and the module docstring describes the new case
 - Notes:
   - from phase 2 review 2026-12-28
+  - refiner: READY 2026-12-28
+  - concern: `what-can-break/SKILL.md:125` still says that `NOT CHECKED: <repo> <reason>` means the repo, or a part of it, was not searched; that is now incomplete, because a repo the map lists without a file was searched and the name was not found
+  - security: ran
+  - minor: `impact.py:217` if `git grep` fails for the surface, the item still says "the name was not found", though the search did not complete; word the reason differently when `failure` is set (for example "and the search failed"), and add a test with a broken index and an entry without a file
+  - 2026-12-28: done, 0 rounds, decisions: asked 0, auto 7
 
 ### [ ] S15. Test locate.py, depmap.py and impact.py together
 

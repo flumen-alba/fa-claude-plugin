@@ -35,7 +35,9 @@ changed repo <repo>. A surface doesn't have to be in the map. It prints:
 
 NOT CHECKED means unknown, never safe. The repo can have USE lines too, if only
 a part of it was searched. That is so in a sparse checkout, where some tracked
-files are not on disk; such a repo gets no GONE lines.
+files are not on disk; such a repo gets no GONE lines. A repo that was searched
+also gets a NOT CHECKED line for each surface that the map lists for it in an entry
+without a file, such as a name built at run time, if the name was not found there.
 
 report reads the IMPACT: and DATA CHECKS: blocks of one or more impact-analyst
 agents, and the NOT CHECKED: lines of uses. It writes a Markdown report to <file>,
@@ -176,13 +178,15 @@ def _grep(path, text):
 
 
 def _mapped_files(dep_map):
-    """{(surface key, repo): the files that the map lists for them}"""
+    """{(surface key, repo): the files that the map lists for them}
+
+    None is one of the files if an entry has no file.
+    """
     out = {}
     for surface in dep_map["surfaces"]:
         key = surface_key(surface["kind"], surface["name"])
         for entry in surface["producers"] + surface["consumers"]:
-            if entry.get("file"):
-                out.setdefault((key, entry["repo"]), set()).add(entry["file"])
+            out.setdefault((key, entry["repo"]), set()).add(entry.get("file") or None)
     return out
 
 
@@ -209,7 +213,10 @@ def _search_repo(repo, path, searches, mapped):
         # The name may be in a part that was not searched.
         if not unsearched and not failure and files.isdisjoint(file for file, _ in found):
             out += [{"status": "gone", "repo": repo, "kind": kind, "name": name, "file": file}
-                    for file in sorted(files)]
+                    for file in sorted(files - {None})]
+        if None in files and not found:
+            out.append(_not_checked(repo, f"the map lists it for {kind} {name} without a file, "
+                                          "and the name was not found"))
     if unsearched or problem:
         out.append(_not_checked(repo, "; ".join(filter(None, (unsearched, problem)))))
     return out
@@ -228,7 +235,9 @@ def find_uses(dep_map, repo, repos, surfaces):
         "not-checked"        {"status", "repo", "reason"}; repo is None for a short name
 
     A repo that was searched only in part has uses and a "not-checked" item. If that is
-    because some tracked files are not on disk, it has no "gone" items.
+    because some tracked files are not on disk, it has no "gone" items. A searched repo
+    also has a "not-checked" item for each surface that the map lists for it without a
+    file, if the search found no use of it.
     """
     out, searches = [], {}
     for kind, name in surfaces:
