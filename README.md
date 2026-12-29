@@ -70,7 +70,7 @@ plugins/fa-cycle/templates/verify/          # template for a project's verify sk
 
 ## The cycle at a glance (fa-cycle)
 
-<!-- docs checked: fa-cycle 0.3.0 -->
+<!-- docs checked: fa-cycle 0.4.0 -->
 
 Blue is a skill, green is an agent (or a stage that uses one), and yellow is
 where you act or decide. The skills call the agents for you. The separate group

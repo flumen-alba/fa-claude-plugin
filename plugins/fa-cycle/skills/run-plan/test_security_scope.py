@@ -158,5 +158,55 @@ class SecurityScope(unittest.TestCase):
         self.assertIn("SECURITY: ... and 10 more", out)
 
 
+class UnusualNames(unittest.TestCase):
+    NAMES = ("src/\u00e9\u4e2d.py", "my notes/a.py", "my notes/\u00e9 b.py")
+
+    def run_utf8(self, repo, *args):
+        p = subprocess.run([sys.executable, SCRIPT, "plan.md", *args], cwd=repo, capture_output=True,
+                           env=dict(os.environ, PYTHONIOENCODING="ascii"))
+        return p.returncode, p.stdout.decode("utf-8").splitlines()
+
+    def test_new_and_modified_files(self):
+        d = make_repo()
+        for name in self.NAMES:
+            with self.subTest(name=name):
+                write(d, name, "import subprocess\n")
+                self.assertEqual(self.run_utf8(d), (1, [f"SECURITY: sink: {name}:1 import subprocess"]))
+                sh(d, "git", "add", "-N", ".")  # as run-plan does before a full review
+                self.assertEqual(self.run_utf8(d), (1, [f"SECURITY: sink: {name}:1 import subprocess"]))
+                write(d, name, "x = 1\n")
+                sh(d, "git", "add", "-A")
+                sh(d, "git", "commit", "-qm", "add")
+                write(d, name, "x = 1\neval(x)\n")
+                self.assertEqual(self.run_utf8(d), (1, [f"SECURITY: sink: {name}:2 eval(x)"]))
+                sh(d, "git", "commit", "-qam", "modify")
+
+    def test_between_two_trees(self):
+        d = make_repo()
+        for name in self.NAMES:
+            with self.subTest(name=name):
+                old = snapshot(d)
+                write(d, name, "import subprocess\n")
+                new = snapshot(d)
+                self.assertEqual(self.run_utf8(d, old, new),
+                                 (1, [f"SECURITY: sink: {name}:1 import subprocess"]))
+                write(d, name, "import subprocess\neval(x)\n")
+                self.assertEqual(self.run_utf8(d, new, snapshot(d)), (1, [f"SECURITY: sink: {name}:2 eval(x)"]))
+
+    def test_path_rules_and_doc_files(self):
+        d = make_repo()
+        write(d, "my notes/auth.py", "x = 1\n")
+        write(d, "docs/gu\u00eda.md", "call eval(x)\n")  # sinks don't count in docs
+        sh(d, "git", "add", "-N", ".")
+        self.assertEqual(self.run_utf8(d), (1, ["SECURITY: auth-code: my notes/auth.py"]))
+
+    def test_diff_name(self):
+        for text, name in (("b/a.py", "b/a.py"), ("b/a b.py\t", "b/a b.py"), ("/dev/null", "/dev/null"),
+                           ('"b/\\303\\251 x.py"', "b/\u00e9 x.py"), ('"b/a\\"\\\\\\t.py"', 'b/a"\\\t.py'),
+                           ('"b/\u00e9\\".py"', 'b/\u00e9".py')):
+            with self.subTest(text=text):
+                self.assertEqual(security_scope.diff_name(text), name)
+
+
 if __name__ == "__main__":
     unittest.main()

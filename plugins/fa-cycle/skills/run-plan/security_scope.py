@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
 from phase import side_files  # noqa: E402
 from shared import git  # noqa: E402
-from tripwires import MANIFESTS, MANIFEST_GLOBS  # noqa: E402
+from tripwires import MANIFESTS, MANIFEST_GLOBS, changed_files, git_names  # noqa: E402
 
 MAX_HITS = 20
 MAX_FILE = 1_000_000
@@ -83,12 +83,29 @@ SINK_RULES = [
 DOC_EXT = (".md", ".txt", ".rst", ".adoc")
 
 
+ESCAPES = {b"a": b"\a", b"b": b"\b", b"t": b"\t", b"n": b"\n", b"v": b"\v", b"f": b"\f", b"r": b"\r"}
+
+
+def diff_name(text):
+    """The file name in the text after `+++ `: git quotes names with non-ASCII or special
+    characters, and ends a name that has a space with a tab."""
+    if not text.startswith('"'):
+        return text[:-1] if text.endswith("\t") else text
+
+    def char(m):
+        c = m.group(1)
+        return bytes([int(c, 8)]) if len(c) == 3 else ESCAPES.get(c, c)
+
+    raw = text.rstrip("\t")[1:-1].encode("utf-8")
+    return re.sub(rb"\\([0-7]{3}|.)", char, raw).decode("utf-8", errors="replace")
+
+
 def added_lines(diff_text):
     """Yield (path, line_no, text) for each added line of a -U0 unified diff."""
     path, line = None, 0
     for raw in diff_text.splitlines():
         if raw.startswith("+++ "):
-            target = raw[4:].strip()
+            target = diff_name(raw[4:])
             path = None if target == "/dev/null" else target[2:] if target.startswith("b/") else target
         elif raw.startswith("@@"):
             m = re.search(r"\+(\d+)", raw)
@@ -98,23 +115,24 @@ def added_lines(diff_text):
             line += 1
 
 
-def collect(old=None, new=None):
-    """Return (changed paths, added lines) for the step, or for old..new."""
+def collect(old=None, new=None, renames=True):
+    """Return (changed paths, added lines) for the step, or for old..new.
+
+    renames=False also lists the old name of each file the step renamed.
+    """
     if old:
-        files = git("diff", "--name-only", old, new).split()
+        files = git_names("diff", "--name-only", old, new)
         lines = list(added_lines(git("diff", "-U0", "--no-color", old, new)))
         return sorted(f.replace("\\", "/") for f in files), lines
-    files = set(git("diff", "--name-only", "HEAD").split())
     lines = list(added_lines(git("diff", "-U0", "--no-color", "HEAD")))
     seen = {p for p, _, _ in lines}
-    for path in git("ls-files", "--others", "--exclude-standard").splitlines():
-        files.add(path)
+    for path in git_names("ls-files", "--others", "--exclude-standard"):
         if path in seen or not os.path.isfile(path) or os.path.getsize(path) > MAX_FILE:
             continue
         with open(path, encoding="utf-8", errors="replace") as f:
             for no, text in enumerate(f, 1):
                 lines.append((path, no, text.rstrip("\n")))
-    return sorted(f.replace("\\", "/") for f in files), lines
+    return changed_files(renames), lines
 
 
 def security_globs(plan_text):
@@ -128,7 +146,20 @@ def glob_match(path, pattern):
     return fnmatch.fnmatch(path, pattern.replace("**/", "*").replace("/**", "/*"))
 
 
-def scan(plan_path, old=None, new=None):
+def path_rule(path, extra):
+    """The name of the first path rule that flags path, or None. extra: the plan's `Security paths:` globs."""
+    name = path.rsplit("/", 1)[-1]
+    if name in MANIFESTS or any(fnmatch.fnmatch(name, g) for g in MANIFEST_GLOBS):
+        return "dependency"
+    if any(glob_match(path, g) for g in extra):
+        return "security-path"
+    for rule, rx in PATH_RULES:
+        if rx.search(path):
+            return rule
+    return None
+
+
+def scan(plan_path, old=None, new=None, renames=True):
     with open(plan_path, encoding="utf-8") as f:
         extra = security_globs(f.read())
     own = {paths.rel(p) for p in side_files(plan_path)}
@@ -136,22 +167,14 @@ def scan(plan_path, old=None, new=None):
     def ignored(path):
         return path in own
 
-    files, lines = collect(old, new)
+    files, lines = collect(old, new, renames)
     hits = []
     for path in files:
         if ignored(path):
             continue
-        name = path.rsplit("/", 1)[-1]
-        if name in MANIFESTS or any(fnmatch.fnmatch(name, g) for g in MANIFEST_GLOBS):
-            hits.append(("dependency", path, ""))
-            continue
-        if any(glob_match(path, g) for g in extra):
-            hits.append(("security-path", path, ""))
-            continue
-        for rule, rx in PATH_RULES:
-            if rx.search(path):
-                hits.append((rule, path, ""))
-                break
+        rule = path_rule(path, extra)
+        if rule:
+            hits.append((rule, path, ""))
     for path, no, text in lines:
         path = path.replace("\\", "/")
         if ignored(path):
@@ -180,4 +203,5 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # a Windows code page can't print every file name
     main()
