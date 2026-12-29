@@ -1,7 +1,7 @@
 # 0009 — Light path for docs and small steps
 
 - Date: 2026-12-29
-- Status: In progress
+- Status: Done
 - Source: `docs/plans/0007-META-plan.md`, part 2
 - Verify: from .claude/skills/verify
 - Branch: `feat/light-path`
@@ -79,7 +79,7 @@ Left out: parts 3–5 of the roadmap, and any change to models, reviewers or the
   - security: skipped
   - 2026-12-29: done, 0 rounds, decisions: asked 1, auto 5
 
-### [ ] S4. README and diagram, built on the light path
+### [x] S4. README and diagram, built on the light path
 
 - Value: documents the feature and is its first real test, comparable to S11 of plan 0004.
 - Size: light
@@ -87,6 +87,12 @@ Left out: parts 3–5 of the roadmap, and any change to models, reviewers or the
 - Diagram: add the light route from "What is next?" to the developer, and the return to the refiner when a diff is flagged. Do the full docs check from `CLAUDE.md`.
 - Files: modify `README.md`
 - Accept when: the section states those four things, the diagram has both arrows, and `scripts/check_docs.py` prints `OK`.
+- Notes:
+  - light: on 2026-12-29
+  - concern: the changed Mermaid diagram was not rendered; look at it on GitHub once the branch is pushed
+  - security: skipped
+  - minor: README.md:189 — the edited paragraph was not re-wrapped, so this line runs to about 130 characters while the text around it wraps near 80; break the line after "test command."
+  - 2026-12-29: done, 0 rounds, decisions: asked 0, auto 7
 
 ## After the run
 

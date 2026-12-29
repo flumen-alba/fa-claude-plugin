@@ -287,3 +287,87 @@
 - By: auto
 - Cost if wrong: edit one word in run-plan
 - Date: 2026-12-29
+
+## S4 — the diagram also has an arrow from the refiner to the reviewer
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/skills/run-plan/SKILL.md:92
+- Source: assumption
+- Options: add the arrow; only the two arrows the step names
+- Choice: add the arrow
+- By: auto
+- Cost if wrong: edit one line of the diagram
+- Date: 2026-12-29
+
+## S4 — the refiner's arrow labels say when they apply
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/skills/run-plan/SKILL.md:92
+- Source: assumption
+- Options: relabel; leave the labels and explain it in the prose
+- Choice: relabel
+- By: auto
+- Cost if wrong: edit two labels of the diagram
+- Date: 2026-12-29
+
+## S4 — the verify node names `light.py`
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/skills/run-plan/SKILL.md:92
+- Source: assumption
+- Options: name it in the node; a separate node; no mention
+- Choice: name it in the node
+- By: auto
+- Cost if wrong: edit one label of the diagram
+- Date: 2026-12-29
+
+## S4 — the fix round 3 exit has no arrow
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "the diagram has both arrows"
+- Source: assumption
+- Options: prose only; add an arrow
+- Choice: prose only
+- By: auto
+- Cost if wrong: add one line to the diagram
+- Date: 2026-12-29
+
+## S4 — the section follows "Step briefs and the explorer"
+
+- Class: C2
+- Rule: rule 3 (not visible: layout of the docs, no behaviour)
+- Basis: none
+- Source: assumption
+- Options: there; after "Writing a plan"; near "Security review"
+- Choice: after "Step briefs and the explorer"
+- By: auto
+- Cost if wrong: move one section
+- Date: 2026-12-29
+
+## S4 — two existing README sections mention the light path
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "Do the full docs check from `CLAUDE.md`."
+- Source: assumption
+- Options: update them; leave them
+- Choice: update them
+- By: auto
+- Cost if wrong: edit two sentences
+- Date: 2026-12-29
+
+## S4 — the section says a user may add the mark by hand
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/skills/plan-format/SKILL.md:51
+- Source: assumption
+- Options: say it; name only `write-plan`
+- Choice: say it
+- By: auto
+- Cost if wrong: edit one sentence
+- Date: 2026-12-29
