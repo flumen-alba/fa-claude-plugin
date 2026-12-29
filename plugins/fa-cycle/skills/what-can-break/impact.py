@@ -34,10 +34,11 @@ changed repo <repo>. A surface doesn't have to be in the map. It prints:
     MAP AGE: <days> days
 
 NOT CHECKED means unknown, never safe. The repo can have USE lines too, if only
-a part of it was searched. That is so in a sparse checkout, where some tracked
-files are not on disk; such a repo gets no GONE lines. A repo that was searched
-also gets a NOT CHECKED line for each surface that the map lists for it in an entry
-without a file, such as a name built at run time, if the name was not found there.
+a part of it was searched. That is so if it has git submodules, or files marked
+skip-worktree, as in a sparse checkout: git grep skips both. Such a repo gets no
+GONE lines. A repo that was searched also gets a NOT CHECKED line for each surface
+that the map lists for it in an entry without a file, such as a name built at run
+time, if the name was not found there.
 
 report reads the IMPACT: and DATA CHECKS: blocks of one or more impact-analyst
 agents, and the NOT CHECKED: lines of uses. It writes a Markdown report to <file>,
@@ -46,8 +47,9 @@ creating its folder if needed, and prints it too:
     ## Breaks, ## Not checked, ## Safe, ## Data checks
                                  one "- " line per item, "- none" if there are none
 
-A result that it can't read is listed under "Not checked", never dropped. Empty
-stdin means that no other repo was found using the surfaces.
+A result that it can't read is listed under "Not checked", never dropped: any line
+in an IMPACT: block, and elsewhere a line that starts with a verdict. Empty stdin
+means that no other repo was found using the surfaces.
 
 Exit code: 0 on success, 2 on bad usage, an unreadable diff, a missing or invalid
 map, a report that can't be written, or text on stdin without any result. A repo
@@ -64,8 +66,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "map-dependencies"))
-from depmap import (CONTROL, KINDS, _emit, _head, load_map, mentions,  # noqa: E402
-                    parse_repos, search_text, surface_key)
+from depmap import (CONTROL, KINDS, _head, emit, find_git, load_map,  # noqa: E402
+                    mentions, parse_repos, search_text, surface_key)
 
 HUNK = re.compile(r"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
 # <file> NUL <line> NUL <text>, as git grep -z prints it; a file name can have a line break.
@@ -76,6 +78,8 @@ MAX_USES = 20  # lines printed per repo and surface
 
 # {verdict: (key in the result of parse_impact, number of fields with the verdict)}
 VERDICTS = {"BREAKS": ("breaks", 7), "NOT CHECKED": ("not_checked", 4), "SAFE": ("safe", 5)}
+# A line that is meant as a result, also if it is not in a known form.
+RESULT = re.compile(r"- (?:{0})\b|(?:{0})\s*\|".format("|".join(VERDICTS)))
 
 
 def _paths(shown):
@@ -114,7 +118,7 @@ def _parse_diff(diff_text):
                 files |= _paths(names[:half]) | _paths(names[half + 1:])
         elif line.startswith(("diff --cc ", "diff --combined ")):
             raise ValueError("a combined diff of a merge is not supported")
-        elif header := re.match(r"(?:---|\+\+\+|rename from|rename to) (.+)", line):
+        elif header := re.match(r"(?:---|\+\+\+|rename from|rename to|copy from|copy to) (.+)", line):
             files |= _paths(header[1])
     if diff_text.strip() and not files:
         raise ValueError("not a unified diff")
@@ -147,14 +151,19 @@ def _unsearched(path):
 
     Raises OSError if git can't be started.
     """
-    done = subprocess.run(["git", "-C", path, "ls-files", "-t", "-z"], capture_output=True)
+    done = subprocess.run([find_git(), "-C", path, "ls-files", "-t", "-s", "-z"],
+                          capture_output=True)
     error = done.stderr.decode("utf-8", "replace").strip()
     if done.returncode or error:
         return f"git ls-files failed: {error or f'exit code {done.returncode}'}"
-    # S marks a file that git leaves out of the working tree, and git grep skips it.
-    if any(entry.startswith(b"S ") for entry in done.stdout.split(b"\0")):
-        return "some tracked files are not on disk (sparse checkout)"
-    return None
+    # An entry is "<tag> <mode> <hash> <stage>\t<file>".
+    entries, reasons = done.stdout.split(b"\0"), []
+    # A sparse checkout sets this mark, but a user can too, on a file that is on disk.
+    if any(entry.startswith(b"S ") for entry in entries):
+        reasons.append("some tracked files are marked skip-worktree, as in a sparse checkout")
+    if any(entry[2:].startswith(b"160000 ") for entry in entries):
+        reasons.append("the files in its git submodules were not searched")
+    return "; ".join(reasons) or None
 
 
 def _grep(path, text):
@@ -164,8 +173,8 @@ def _grep(path, text):
     git can't be started.
     """
     # The --no- options undo user settings that would change the output.
-    done = subprocess.run(["git", "-C", path, "grep", "-n", "-I", "-F", "-z", "--no-color",
-                           "--no-column", "--no-recurse-submodules", "-e", text],
+    done = subprocess.run([find_git(), "-C", path, "grep", "-n", "-I", "-F", "-z",
+                           "--no-color", "--no-column", "--no-recurse-submodules", "-e", text],
                           capture_output=True)
     error = done.stderr.decode("utf-8", "replace").strip()
     if done.returncode not in (0, 1):  # 1 is no match
@@ -215,8 +224,9 @@ def _search_repo(repo, path, searches, mapped):
             out += [{"status": "gone", "repo": repo, "kind": kind, "name": name, "file": file}
                     for file in sorted(files - {None})]
         if None in files and not found:
+            result = "the search did not complete" if failure else "the name was not found"
             out.append(_not_checked(repo, f"the map lists it for {kind} {name} without a file, "
-                                          "and the name was not found"))
+                                          f"and {result}"))
     if unsearched or problem:
         out.append(_not_checked(repo, "; ".join(filter(None, (unsearched, problem)))))
     return out
@@ -235,7 +245,7 @@ def find_uses(dep_map, repo, repos, surfaces):
         "not-checked"        {"status", "repo", "reason"}; repo is None for a short name
 
     A repo that was searched only in part has uses and a "not-checked" item. If that is
-    because some tracked files are not on disk, it has no "gone" items. A searched repo
+    because git grep skips some of its files, it has no "gone" items. A searched repo
     also has a "not-checked" item for each surface that the map lists for it without a
     file, if the search found no use of it.
     """
@@ -309,7 +319,7 @@ def parse_impact(text):
 
     block, seen = None, False
     empty = False  # the current IMPACT: block has no line yet
-    # Not splitlines: it also splits at characters that _emit replaces.
+    # Not splitlines: it also splits at characters that emit replaces.
     for line in [*text.split("\n"), "DATA CHECKS:"]:  # the last one ends an open block
         line = CONTROL.sub(" ", line).strip()
         if line in ("IMPACT:", "DATA CHECKS:"):
@@ -329,7 +339,7 @@ def parse_impact(text):
         elif parsed := _parse_item(line):  # also outside a block, so that no break is lost
             add(*parsed)
             empty = False
-        elif block == "IMPACT:":
+        elif block == "IMPACT:" or RESULT.match(line):
             not_checked("-", f"unreadable result: {line}")
             empty = False
         elif block and line.startswith("- ") and line != "- none":
@@ -368,10 +378,10 @@ def _touched(map_dir, repo, diff_path):
         print(f"impact.py: warning: repo {shown} is not in the map, so only names could be matched",
               file=sys.stderr)
     for s in surfaces:
-        _emit(f"SURFACE: {s['kind']} {s['name']} ({s['reason']})")
+        emit(f"SURFACE: {s['kind']} {s['name']} ({s['reason']})")
     if not surfaces:
-        _emit("SURFACE: none")
-    _emit(age_line)
+        emit("SURFACE: none")
+    emit(age_line)
 
 
 def _parse_surfaces(values):
@@ -400,17 +410,17 @@ def _uses(map_dir, repo, repo_values, surface_values):
         # New uses first, so that the limit cuts off those that the map knows.
         for item in sorted(group, key=lambda i: i["status"] == "mapped"):
             if item["status"] == "not-checked":
-                _emit(f"NOT CHECKED: {other or '-'} {item['reason']}")
+                emit(f"NOT CHECKED: {other or '-'} {item['reason']}")
             elif item["status"] == "gone":
-                _emit(f"GONE: {other} {kind} {name} {item['file']}")
+                emit(f"GONE: {other} {kind} {name} {item['file']}")
             else:
                 lines.append(f"USE: {other} {kind} {name} {item['file']}:{item['line']} "
                              f"({item['status']})")
         for line in lines[:MAX_USES]:
-            _emit(line)
+            emit(line)
         if len(lines) > MAX_USES:
-            _emit(f"USE: {other} {kind} {name} ... and {len(lines) - MAX_USES} more")
-    _emit(age_line)
+            emit(f"USE: {other} {kind} {name} ... and {len(lines) - MAX_USES} more")
+    emit(age_line)
 
 
 def _report(out_path):
@@ -430,7 +440,7 @@ def _report(out_path):
     with open(out_path, "wb") as f:
         f.write(("\n".join(lines) + "\n").encode("utf-8", "replace"))
     for line in lines:
-        _emit(line)
+        emit(line)
 
 
 def main(argv):

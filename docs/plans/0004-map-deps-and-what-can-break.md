@@ -1,7 +1,7 @@
 # 0004 — map-dependencies and what-can-break
 
 - Date: 2026-12-24
-- Status: In progress
+- Status: Done
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify/SKILL.md
 - Branch: `feat/what-can-break`
@@ -530,7 +530,7 @@ Concerns from the run that were not fixed in this plan (user, 2026-12-29).
   - S15 minor: `test_impact_pipeline.py:133` the sample block marks the event `SAFE` because it "reads no renamed field", but `CLIENT` (line 24) reads `e.total`, which the test renames to `amount`; make the handler read only `e.id`, or change the verdict and the `RESULT:` line — fix S16
   - S11 minor: `README.md:432` step 1 covers the sidebar entry being called "Routines", but not that the button is then "New routine" instead of "New task"; write "then **New task** (or **New routine**)" — fix S16
 
-### [ ] S16. Clean up the open findings
+### [x] S16. Clean up the open findings
 
 - Value: the findings set aside during the plan are fixed before it ends
 - Phase 1 minor: `locate.py:133` `_emit` is a copy of `_emit` in `depmap.py:328`; make it public there and import it, before S6 adds a third copy
@@ -558,3 +558,10 @@ Concerns from the run that were not fixed in this plan (user, 2026-12-29).
 - Accept when: each listed finding is fixed or shown to be already fixed, and Verify passes
 - Notes:
   - from cleanup 2026-12-29
+  - refiner: READY 2026-12-29
+  - security: ran
+  - minor: `impact.py:82` the docstring (lines 50-52) says that outside an `IMPACT:` block any line that starts with a verdict is listed as unreadable, but `RESULT` needs a leading `- ` or a `|` after the verdict, so `BREAKS: web ...` is still dropped; narrow the docstring, or also match `<verdict>:` with a test
+  - concern: the macOS fix for the case of `--cwd` ran only on Windows, in a test that imitates macOS, not on a real Mac
+  - concern: no test or eval checks that the analyst names the repo in each data check, so an agent that leaves it out would go unnoticed
+  - 2026-12-29: done, 0 rounds, decisions: asked 3, auto 9
+

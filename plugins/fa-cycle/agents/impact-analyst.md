@@ -53,12 +53,12 @@ IMPACT:
 - SAFE | <repo> | <kind> <name> | <file>:<line> | <why>
 - NOT CHECKED | <repo> | <kind> <name> | <reason>
 DATA CHECKS:
-- <a read-only query to run before the deploy, or a signal to watch after it>
+- <before|after>: <repo>: <a read-only query to run before the deploy, or a signal to watch after it>
 ```
 
 - `<repo>` is the other repo, also when the changed repo is the one that would fail.
 - `<file>` is relative to its repo, with `/`. `<line>` is one line number, in the changed repo as it is after the change. For a line the change removes, give its number before the change.
 - In goal mode, write `planned` in place of `<file>:<line> in <changed repo>`.
 - Keep each item on one line, without `|` inside a field.
-- `DATA CHECKS:` is for what the code can't show: whether stored records already have a value the change doesn't expect, or an error rate or queue to watch. Start each item with `before:` or `after:`. A query only reads. Write `- none` when there is nothing to check.
+- `DATA CHECKS:` is for what the code can't show: whether stored records already have a value the change doesn't expect, or an error rate or queue to watch. Start each item with `before:` or `after:`, then the name of the repo whose database or signal it is (here also the changed repo): the items of several agents end up in one list. A query only reads. Write `- none` when there is nothing to check.
 - Never copy a secret (a key, a token, a password) into the output.

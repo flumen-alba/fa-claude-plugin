@@ -2,7 +2,7 @@
 
 A Claude Code marketplace (`flumen-alba`) that contains two plugins:
 
-- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents), and `/fa-cycle:map-dependencies`, which records what your repos share with each other, and `/fa-cycle:what-can-break`, which checks what one change can break in the others.
+- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents). Two more skills work across repos: `/fa-cycle:map-dependencies` records what your repos share with each other, and `/fa-cycle:what-can-break` checks what one change can break in the others.
 - `fa-general`: general skills and agents unrelated to the cycle (`/fa-general:redate`, `/fa-general:sounds`), and sounds when Claude finishes or waits for you.
 
 Install either or both.
@@ -390,7 +390,8 @@ scanned (with the reason), and:
   that file. It is never edited.
 
 The skill never asks a question, changes only the map folder and never commits,
-so review the change with `git diff` and commit it yourself.
+so review the change and commit it yourself. `git diff` leaves out new facts files:
+those show in `git status`, or in `git diff` after `git add -N .`.
 
 **Manual entries.** To record a dependency that a scan can't find, add it to
 `produces` or `consumes` in `facts/<repo>.json`, then run the skill again:
@@ -430,8 +431,8 @@ schedule on its detail page.
 **Or create it by hand:**
 
 1. In the Code tab, click **Scheduled** in the sidebar (it may be under **More**,
-   or be called **Routines**), then **New task**. If a menu opens, choose
-   **Set up manually** or **Local**.
+   or be called **Routines**), then **New task** (or **New routine**). If a menu
+   opens, choose **Set up manually** or **Local**.
 2. Enter a name, such as `weekly-map-refresh`, and this prompt as the
    instructions:
 
@@ -462,8 +463,9 @@ most prompts.
   for the most recently missed time in the last seven days.
 - Repos are scanned as they are checked out. The task doesn't pull, so pull them
   first.
-- The map is left uncommitted: review the change with `git diff` in the map
-  folder and commit it yourself.
+- The map is left uncommitted: review the change in the map folder and commit it
+  yourself. `git diff` leaves out new facts files: those show in `git status`, or in
+  `git diff` after `git add -N .`.
 - `/loop` is not a replacement: it needs an open session and expires after 30
   days.
 
@@ -497,7 +499,8 @@ repos and the changed repo's name through the
 | `--out <file>` | the report file; by default `fa-cycle/impact-report.md` in the git folder |
 
 Claude Code must be allowed to read the other repos: use
-`--add-dir <folder with the repos>`.
+`--add-dir <folder with the repos>`. In a git worktree, also add
+`--add-dir "$(git rev-parse --absolute-git-dir)"`, where the diff is written.
 
 How it works:
 
@@ -520,10 +523,10 @@ How it works:
 | `NOT CHECKED` | unknown, with the reason, such as a missing clone, a failed agent or code that can't be read; it never means safe |
 
 The report also lists data checks: read-only queries to run before the deploy, and
-signals to watch after it. With it you see the map's age and the uses that the map
-does not have yet, as suggested additions. For a goal, each break also gets
-compatibility steps and a rollout order. The skill changes no code and does not
-edit the map.
+signals to watch after it, each with the name of its repo. With it you see the
+map's age and the uses that the map does not have yet, as suggested additions.
+For a goal, each break also gets compatibility steps and a rollout order. The
+skill changes no code and does not edit the map.
 
 **What it does not find.** A report without breaks, or "no shared surface found",
 does not prove that a change is safe. It can't see:

@@ -139,6 +139,24 @@ class Locate(Workspace):
         self.assertEqual(sorted(repos), ["repoA", "repoB", "repoC", "separate", "sub", "sub-win"])
         self.assertEqual(skipped, [(self.shown("repos", "platform", "tree"), "worktree")])
 
+    def test_git_dir_directly_in_a_folder_called_worktrees(self):
+        self.git_file("app", self.folder("worktrees", "app"))
+        self.git_file("near", "../../../worktrees/app")
+        self.folder("worktrees", "tree")
+        self.write("worktrees", "tree", "commondir", text="../..\n")
+        self.git_file("tree", "../../../worktrees/tree")
+        _, repos, _, skipped = locate.locate(self.root)
+        self.assertEqual(sorted(repos), ["app", "near", "repoA", "repoB", "repoC"])
+        self.assertEqual(skipped, [(self.shown("repos", "platform", "tree"), "worktree")])
+
+    def test_cwd_in_other_case(self):
+        cwd = self.path("repos", "PRODUCT-a", "repoc")
+        if not os.path.isdir(cwd):
+            self.skipTest("the file system is case-sensitive")
+        # As on macOS, where these two leave the case as it is; on Windows they don't.
+        with mock.patch.multiple(locate.os.path, realpath=os.path.abspath, normcase=str):
+            self.assertEqual(locate.locate(cwd)[2], "repoC")
+
     def test_unreadable_project_folder(self):
         with refuse(os, "scandir", self.path("repos", "platform")):
             _, repos, _, skipped = locate.locate(self.root)

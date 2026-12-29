@@ -32,9 +32,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, "..", "run-plan"))
-from depmap import CONTROL, REPO_NAME  # noqa: E402
-import paths  # noqa: E402
+from depmap import REPO_NAME, emit  # noqa: E402
 
 MARKER = ".fa-workspace"
 UNREADABLE = "unreadable"
@@ -82,11 +80,29 @@ def _skip_reason(path):
         return "no .git"
     except OSError:
         return UNREADABLE
-    # Git keeps a worktree's data in <git dir>/worktrees/<name>. A submodule has a
-    # .git file too, and a folder higher up may happen to be called worktrees.
-    if key == "gitdir" and re.search(r"[\\/]worktrees[\\/]+[^\\/]+[\\/]*$", git_dir.strip()):
+    if key == "gitdir" and _is_worktree(os.path.join(path, git_dir.strip())):
         return "worktree"
     return None
+
+
+def _is_worktree(git_dir):
+    """True if git_dir, from a .git file, is that of a worktree; a submodule has such a file too."""
+    if os.path.isdir(git_dir):
+        # Only a worktree's git dir has this file, which points to the main one.
+        return os.path.isfile(os.path.join(git_dir, "commondir"))
+    # The main clone was moved or deleted. Git keeps a worktree's data in
+    # <git dir>/worktrees/<name>; a folder higher up may happen to be called worktrees.
+    return re.search(r"[\\/]worktrees[\\/]+[^\\/]+[\\/]*$", git_dir) is not None
+
+
+def _and_above(folder):
+    """The real path of folder, and every folder above it."""
+    folder = os.path.realpath(folder)
+    out = [folder]
+    while os.path.dirname(folder) != folder:
+        folder = os.path.dirname(folder)
+        out.append(folder)
+    return out
 
 
 def _slashes(path):
@@ -104,7 +120,7 @@ def locate(cwd):
     if not os.path.isdir(top):
         raise WorkspaceError(f"no repos/ folder in {_slashes(root)}")
     repos, skipped, seen, current = {}, [], {}, None
-    inside = os.path.join(paths.key(cwd), "")
+    above = [os.stat(folder) for folder in _and_above(cwd)]
     for project in _folders(top):
         try:
             names = _folders(os.path.join(top, project))
@@ -124,16 +140,12 @@ def locate(cwd):
             if other != shown:
                 raise WorkspaceError(f"two repos have the same name: {other} and {shown}")
             repos[name] = shown
-            if inside.startswith(os.path.join(paths.key(path), "")):
+            # Not compared as text: on macOS, realpath keeps the case that was typed.
+            here = os.stat(path)
+            if any(os.path.samestat(here, folder) for folder in above):
                 current = name
     map_dir = os.path.join(root, "knowledge-base", "dependency-map")
     return _slashes(map_dir), dict(sorted(repos.items())), current, skipped
-
-
-def _emit(line):
-    # A line break in a folder name must not forge a line.
-    sys.stdout.buffer.write((CONTROL.sub(" ", line) + "\n").encode("utf-8", "replace"))
-    sys.stdout.buffer.flush()
 
 
 def main(argv):
@@ -145,17 +157,17 @@ def main(argv):
     try:
         map_dir, repos, name, skipped = locate(args.cwd)
     except WorkspaceError as e:
-        _emit(f"WORKSPACE: {e}")
+        emit(f"WORKSPACE: {e}")
         return 2
     except OSError as e:
         print(f"locate.py: {e}", file=sys.stderr)
         return 2
-    _emit(f"MAP: {map_dir}")
+    emit(f"MAP: {map_dir}")
     for repo, path in repos.items():
-        _emit(f"REPO: {repo}={path}")
-    _emit(f"NAME: {name or 'none'}")
+        emit(f"REPO: {repo}={path}")
+    emit(f"NAME: {name or 'none'}")
     for path, reason in skipped:
-        _emit(f"SKIPPED: {path} {reason}")
+        emit(f"SKIPPED: {path} {reason}")
     return 0
 
 

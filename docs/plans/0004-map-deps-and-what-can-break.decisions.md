@@ -2231,3 +2231,147 @@
 - By: user
 - Cost if wrong: extend the fix in a later plan
 - Date: 2026-12-29
+
+## S16 — a repo with submodules gets a `NOT CHECKED` line and no `GONE` lines
+
+- Class: C3
+- Rule: rule 4 (visible: output of `impact.py uses`)
+- Basis: code: plugins/fa-cycle/skills/what-can-break/impact.py:221 (doesn't rule out the alternatives)
+- Source: assumption
+- Options: no `GONE` lines; hide `GONE` only inside submodules; only document the limit
+- Choice: no `GONE` lines
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-29
+
+## S16 — `find_git()` accepts an absolute PATH entry, also if it is the current folder
+
+- Class: C1
+- Rule: rule 1 (security behaviour)
+- Basis: none
+- Source: assumption
+- Options: accept absolute entries; skip the current folder too
+- Choice: accept absolute entries
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-29
+
+## S16 — a data check has the form `before: <repo>: <check>`
+
+- Class: C3
+- Rule: rule 4 (visible: the agent's output and the report)
+- Basis: spec: "have the analyst name the repo in each item" (doesn't rule out the alternatives)
+- Source: assumption
+- Options: `before: <repo>: <check>`; repo first; `before`, repo and check separated by bars
+- Choice: `before: <repo>: <check>`
+- By: user
+- Cost if wrong: edit the agent file
+- Date: 2026-12-29
+
+## S16 — `find_git()` looks only for `git.exe` on Windows and raises `FileNotFoundError`
+
+- Class: C2
+- Rule: rule 2 (code: starting `git` by bare name on Windows also found only `git.exe`, and raised the same error)
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/depmap.py:388
+- Source: assumption
+- Options: only `git.exe`; also `git.cmd` and `git.bat`
+- Choice: only `git.exe`
+- By: auto
+- Cost if wrong: edit one function
+- Date: 2026-12-29
+
+## S16 — `_emit` becomes `emit`, and `_head` keeps its name
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "make it public there and import it"
+- Source: assumption
+- Options: rename only `_emit`; rename `_head` too
+- Choice: rename only `_emit`
+- By: auto
+- Cost if wrong: rename one function
+- Date: 2026-12-29
+
+## S16 — a facts file whose bad value is too deep to show also gets the `facts/<repo>.json` prefix
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "the message does not name the stored facts file that caused it"
+- Source: assumption
+- Options: with the prefix; leave that case without it
+- Choice: with the prefix
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-29
+
+## S16 — a worktree whose git dir is missing is recognised by its path, as before
+
+- Class: C2
+- Rule: rule 2 (code)
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/test_locate.py:122
+- Source: assumption
+- Options: fall back to the path; list it as a repo
+- Choice: fall back to the path
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-29
+
+## S16 — `NAME:` compares file identity instead of documenting the limit
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "compare folders with `os.path.samefile` while going up from cwd"
+- Source: assumption
+- Options: compare identity; document the limit
+- Choice: compare identity
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-29
+
+## S16 — the skip-worktree reason is "some tracked files are marked skip-worktree, as in a sparse checkout"
+
+- Class: C2
+- Rule: rule 3 (not visible: message wording)
+- Basis: spec: "word the reason so that it is true in both cases"
+- Source: assumption
+- Options: this wording; another one
+- Choice: this wording
+- By: auto
+- Cost if wrong: edit one string and its tests
+- Date: 2026-12-29
+
+## S16 — outside an `IMPACT:` block, a line that looks like a verdict is listed as unreadable
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "list it as unreadable, or narrow the docstring"
+- Source: assumption
+- Options: list it; only narrow the docstring; treat every line with a bar as a result
+- Choice: list it, and say in the docstring which lines count
+- By: auto
+- Cost if wrong: edit one pattern and its test
+- Date: 2026-12-29
+
+## S16 — when the search fails, the reason ends in "and the search did not complete"
+
+- Class: C2
+- Rule: rule 3 (not visible: message wording)
+- Basis: spec: "word the reason differently when `failure` is set"
+- Source: assumption
+- Options: did not complete; failed
+- Choice: did not complete
+- By: auto
+- Cost if wrong: edit one string and its test
+- Date: 2026-12-29
+
+## S16 — the README also names the worktree `--add-dir` and the repo in data checks
+
+- Class: C2
+- Rule: rule 2 (code)
+- Basis: code: CLAUDE.md:15
+- Source: assumption
+- Options: also in the README; only in `SKILL.md` and the agent file
+- Choice: also in the README
+- By: auto
+- Cost if wrong: edit two README sentences
+- Date: 2026-12-29
