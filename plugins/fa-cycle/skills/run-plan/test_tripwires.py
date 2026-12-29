@@ -151,6 +151,26 @@ class TripwireTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertEqual(r.stdout.strip(), "TRIPWIRES: none")
 
+    def run_utf8(self):
+        """The script's lines as UTF-8, with a stdout that could not print every name by default."""
+        r = subprocess.run([sys.executable, SCRIPT, "plan.md"], cwd=self.repo, capture_output=True,
+                           env=dict(os.environ, PYTHONIOENCODING="ascii"))
+        return r.returncode, r.stdout.decode("utf-8").splitlines()
+
+    def test_unusual_file_names_are_read_whole(self):
+        for path in ("src/api/\u00e9\u4e2d.py", "src/api/my notes.py", "my notes/\u00e9 x.sql"):
+            rule = "schema" if path.endswith(".sql") else "costly-path"
+            for state in ("new", "modified"):
+                with self.subTest(path=path, state=state):
+                    write(self.repo, path, state + "\n")
+                    self.assertEqual(self.run_utf8(), (1, [f"TRIPWIRE: {rule}: {path}"]))
+                    sh(self.repo, "git", "add", "-A")
+                    sh(self.repo, "git", "commit", "-q", "-m", state)
+
+    def test_piece_of_a_name_with_a_space_is_no_hit(self):
+        write(self.repo, "docs/my package.json")
+        self.assertEqual(self.run_utf8(), (0, ["TRIPWIRES: none"]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -34,9 +34,16 @@ SCHEMA_GLOBS = [
 ]
 
 
-def changed_files():
-    files = set(git("diff", "--name-only", "HEAD").split())
-    files |= set(git("ls-files", "--others", "--exclude-standard").split())
+def git_names(*args):
+    """The file names a git command lists. -z gives them whole: never quoted, whatever they contain."""
+    return [n for n in git(*args, "-z").split("\0") if n]
+
+
+def changed_files(renames=True):
+    """The uncommitted changed files. A rename gives its new name only, or both names if renames is False."""
+    flags = [] if renames else ["--no-renames"]
+    files = set(git_names("diff", "--name-only", *flags, "HEAD"))
+    files |= set(git_names("ls-files", "--others", "--exclude-standard"))
     return sorted(f.replace("\\", "/") for f in files)
 
 
@@ -52,30 +59,38 @@ def match(path, pattern):
     return fnmatch.fnmatch(path, pattern)
 
 
-def main():
-    plan = sys.argv[1]
+def path_rule(path, costly):
+    """The name of the first rule that flags path, or None. costly: the plan's `Costly paths:` globs."""
+    name = path.rsplit("/", 1)[-1]
+    if path.startswith(".claude/skills/verify/"):
+        return "verify-commands"
+    if name in MANIFESTS or any(fnmatch.fnmatch(name, g) for g in MANIFEST_GLOBS):
+        return "dependency"
+    if any(match(path, g) for g in SCHEMA_GLOBS):
+        return "schema"
+    if any(match(path, g) for g in costly):
+        return "costly-path"
+    return None
+
+
+def hits(plan, files=None):
+    """[(rule, path)] for the flagged files (default: the uncommitted changes), without the plan's own."""
     with open(plan, encoding="utf-8") as f:
         costly = costly_globs(f.read())
     own = {paths.rel(p) for p in side_files(plan)}
-    hits = []
-    for path in changed_files():
-        if path in own:
-            continue
-        name = path.rsplit("/", 1)[-1]
-        if path.startswith(".claude/skills/verify/"):
-            hits.append(("verify-commands", path))
-        elif name in MANIFESTS or any(fnmatch.fnmatch(name, g) for g in MANIFEST_GLOBS):
-            hits.append(("dependency", path))
-        elif any(match(path, g) for g in SCHEMA_GLOBS):
-            hits.append(("schema", path))
-        elif any(match(path, g) for g in costly):
-            hits.append(("costly-path", path))
-    for rule, path in hits:
+    rules = [(path_rule(p, costly), p) for p in (changed_files() if files is None else files) if p not in own]
+    return [(rule, path) for rule, path in rules if rule]
+
+
+def main():
+    found = hits(sys.argv[1])
+    for rule, path in found:
         print(f"TRIPWIRE: {rule}: {path}")
-    if not hits:
+    if not found:
         print("TRIPWIRES: none")
-    sys.exit(1 if hits else 0)
+    sys.exit(1 if found else 0)
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # a Windows code page can't print every file name
     main()
