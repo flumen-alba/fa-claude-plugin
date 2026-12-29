@@ -124,6 +124,29 @@ class CheckTest(unittest.TestCase):
         step = textwrap.dedent(text[start:text.index("   ```", start)]).replace("S<next free number>", "S4")
         self.assertEqual(plan_check.check(GOOD + "\n## Cleanup\n\n" + step)[1], [])
 
+    def test_size_mark(self):
+        def sized(size, files="", marker=" "):
+            return GOOD.replace(
+                "### [ ] S3. README section\n\n- Depends on: S1\n- Document the CSV format.\n",
+                f"### [{marker}] S3. README section\n\n- Size: {size}\n- Document the CSV format.\n"
+                f"- Depends on: S1\n{files}")
+
+        readme, package = "- Files: `README.md`\n", "- Files: `README.md`, `package.json`\n"
+        self.assertEqual(problems(sized("light", readme)), [])
+        self.assertEqual(problems(sized("small", readme)),
+                         ["S3: `Size: small` is not `Size: light`, the only value"])
+        self.assertEqual(problems(sized("light")),
+                         ["S3: can't be `Size: light`: no path in backticks under `Files:`"])
+        self.assertEqual(problems(sized("light", package)),
+                         ["S3: can't be `Size: light`: dependency: package.json"])
+        # The plan's own globs count too.
+        costly = sized("light", readme).replace("- Review focus:", "- Costly paths: `README.md`\n- Review focus:")
+        self.assertEqual(problems(costly), ["S3: can't be `Size: light`: costly-path: README.md"])
+        # The path of a step that has started is settled; its value is still checked.
+        for marker in "~x!":
+            self.assertEqual(problems(sized("light", package, marker)), [])
+            self.assertEqual(len(problems(sized("small", package, marker))), 1)
+
     def test_vague_words(self):
         p = problems(GOOD.replace("Document the CSV format.", "Document the CSV format and handle edge cases."))
         self.assertIn("S3: vague wording `handle edge cases`: say what to check instead", p)

@@ -48,6 +48,7 @@ Each step is a level-3 heading:
 The step body is a bullet list. Recognised bullets, in this order:
 
 - `Value:` — optional. Why the step matters.
+- `Size: light` — optional; `light` is the only value. Marks a docs-only or small step that run-plan may build without the plan-refiner and the explorer; every later check stays. It needs `Files:` listing, in backticks, every file the step changes, tests included. A script decides whether the step gets the light path and keeps it: a listed or changed path that a tripwire or security rule flags, or a changed file that is not listed, rules it out.
 - the work — free bullets saying what to build (the deliverables).
 - `Depends on: S2, S5` — optional. Without it, the step depends on the step above it; the first step depends on nothing. `Depends on: none` makes a step independent.
 - `Files:` — optional. Paths to create, modify and test.
@@ -64,7 +65,7 @@ A step is **ready** when its marker is `[ ]` and every step it depends on is `[x
 ## Sizing and self-check
 
 - A step is the smallest unit with its own test cycle that a fresh reviewer can gate.
-- Before handing a plan over, check: every step has `Accept when:`; no line says `TBD`, "handle edge cases" or similar vagueness; names used in `Interfaces:` match across steps; every `Depends on:` ID exists. `python3 <fa-cycle>/skills/write-plan/plan_check.py <plan>` checks these by script; the `write-plan` skill runs it and then the plan-refiner.
+- Before handing a plan over, check: every step has `Accept when:`; no line says `TBD`, "handle edge cases" or similar vagueness; names used in `Interfaces:` match across steps; every `Depends on:` ID exists; a step marked `Size: light` may start on the light path. `python3 <fa-cycle>/skills/write-plan/plan_check.py <plan>` checks these by script; the `write-plan` skill runs it and then the plan-refiner.
 
 ## Example
 
