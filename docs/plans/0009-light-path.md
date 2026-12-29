@@ -24,6 +24,9 @@ Left out: parts 3–5 of the roadmap, and any change to models, reviewers or the
 
 ## Phase 1 — Light path
 
+- Phase review: 2026-12-29 48b726ab86b7..06c90db84d6f — 1 findings, added none
+  - [Minor] plugins/fa-cycle/skills/write-plan/SKILL.md:61 — a step that is still not READY after `write-plan`'s second pass keeps its `Size: light` mark, so it can reach the developer without another refiner check; remove the mark from such a step in section 5 — minor
+
 ### [x] S1. `light.py` decides the path
 
 - Value: the safety of the light path rests on this script.
