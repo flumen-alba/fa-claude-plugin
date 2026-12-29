@@ -23,6 +23,13 @@ def surface(kind="event", name="order.updated", producers=(), consumers=()):
             "producers": entries(producers), "consumers": entries(consumers)}
 
 
+def without_file(found):
+    """The surface with entries as a user writes them for a name that no file has."""
+    for entry in found["producers"] + found["consumers"]:
+        del entry["file"], entry["line"]
+    return found
+
+
 def dep_map(*surfaces, **scanned):
     return {"generated": "2026-12-27", "surfaces": list(surfaces),
             "repos": {repo: {"commit": "abc123", "scanned": date}
@@ -167,6 +174,8 @@ def sparse_repo(path):
 
 class FindUses(unittest.TestCase):
     NAME = ("event", "order.updated")
+    NO_FILE = ("not-checked", "web", "the map lists it for event order.updated without a file, "
+                                     "and the name was not found")
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="fa-impact-")
@@ -223,9 +232,37 @@ class FindUses(unittest.TestCase):
         self.assertEqual(self.find(joined, web=web), [("mapped", "web", "names.ts", 1)])
 
     def test_manual_entry_without_file(self):
-        joined = dep_map(surface(consumers=[("web", "a.ts")]))
-        del joined["surfaces"][0]["consumers"][0]["file"]
+        web = self.repo({"a.ts": "beta"})
+        for key in ("producers", "consumers"):
+            joined = dep_map(without_file(surface(**{key: [("web", "")]})),
+                             without_file(surface("flag", "beta", **{key: [("web", "")]})))
+            with self.subTest(key):
+                self.assertEqual(self.find(joined, self.NAME, ("flag", "beta"), web=web),
+                                 [self.NO_FILE, ("new", "web", "a.ts", 1)])
+
+    def test_manual_entry_without_file_for_another_repo_or_surface(self):
+        joined = dep_map(without_file(surface(consumers=[("app", "")])),
+                         without_file(surface(name="order.deleted", consumers=[("web", "")])))
         self.assertEqual(self.find(joined, web=self.repo({})), [])
+
+    def test_entries_with_and_without_file(self):
+        listed = surface(consumers=[("web", "a.ts")])
+        listed["consumers"] += without_file(surface(consumers=[("web", "")]))["consumers"]
+        for name, files, expected in (
+                ("gone", {}, [("gone", "web", "a.ts"), self.NO_FILE]),
+                ("moved", {"b.ts": "order.updated"},
+                 [("new", "web", "b.ts", 1), ("gone", "web", "a.ts")]),
+                ("used", {"a.ts": "order.updated"}, [("mapped", "web", "a.ts", 1)])):
+            with self.subTest(name):
+                self.assertEqual(self.find(dep_map(listed), web=self.repo(files, name)), expected)
+
+    def test_manual_entry_without_file_in_a_sparse_checkout(self):
+        web = sparse_repo(os.path.join(self.dir, "web"))
+        joined = dep_map(without_file(surface("flag", "other", consumers=[("web", "")])))
+        self.assertEqual(self.find(joined, ("flag", "other"), web=web), [
+            ("not-checked", "web", "the map lists it for flag other without a file, "
+                                   "and the name was not found"),
+            ("not-checked", "web", "some tracked files are not on disk (sparse checkout)")])
 
     def test_changed_repo_is_not_searched(self):
         joined = dep_map(surface(producers=[("api", "a.ts")]))
@@ -632,6 +669,18 @@ class CommandLine(unittest.TestCase):
         self.store(dep_map(surface(), web="2026-12-20"))
         lines = self.uses("event:order.updated", repos=["lib=missing"])
         self.assertIn("- NOT CHECKED | lib | - | no such folder: missing", self.report(*lines))
+
+    def test_report_of_a_manual_entry_without_file(self):
+        self.store(dep_map(without_file(surface(consumers=[("web", "")])), web="2026-12-20"))
+        web = make_repo(os.path.join(self.dir, "web"), {"a.ts": "on(`order.${action}`)"})
+        lines = self.uses("event:order.updated", repos=[f"web={web}"])
+        reason = "the map lists it for event order.updated without a file, and the name was not found"
+        self.assertEqual(lines[:-1], [f"NOT CHECKED: web {reason}"])
+        report = self.report(*lines)
+        self.assertEqual(report[0], "RESULT: 0 breaks, 1 not checked, 0 safe")
+        start = report.index("## Not checked")
+        self.assertEqual(report[start:start + 3],
+                         ["## Not checked", "", f"- NOT CHECKED | web | - | {reason}"])
 
     def test_report_creates_missing_folders(self):
         for _ in range(2):  # the second time, the folder and the file are there

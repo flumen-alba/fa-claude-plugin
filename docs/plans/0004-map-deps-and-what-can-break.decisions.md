@@ -1955,3 +1955,87 @@
 - By: user
 - Cost if wrong: drop the two steps' commits
 - Date: 2026-12-28
+
+## S14 — the reason says "the map lists it for <kind> <name> without a file, and the name was not found"
+
+- Class: C2
+- Rule: rule 3 (not visible: wording only)
+- Basis: spec: "whose reason names the kind and name and says that the map lists it without a file"
+- Source: assumption
+- Options: this text; a shorter text; also say that the name may be built at run time
+- Choice: this text
+- By: auto
+- Cost if wrong: edit one string and its tests
+- Date: 2026-12-28
+
+## S14 — one `not-checked` item per surface
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "if the map lists a repo for a surface through an entry without `file`"
+- Source: assumption
+- Options: one item per surface; one item per repo with all the names
+- Choice: one item per surface
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-28
+
+## S14 — the name is shown as spelled in `--surface`
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/skills/what-can-break/impact.py:214
+- Source: assumption
+- Options: as spelled in `--surface`; the map's spelling
+- Choice: as spelled in `--surface`
+- By: auto
+- Cost if wrong: edit one line
+- Date: 2026-12-28
+
+## S14 — a partial or failed search gives the new item too
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "the search finds no use of that surface in the repo"
+- Source: assumption
+- Options: add it next to the existing item; keep only the existing item; merge both reasons
+- Choice: add it next to the existing item
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-28
+
+## S14 — a repo that is not searched at all keeps its single item
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "and the search finds no use of that surface in the repo"
+- Source: assumption
+- Options: keep the single item; add the new item too
+- Choice: keep the single item
+- By: auto
+- Cost if wrong: edit one function
+- Date: 2026-12-28
+
+## S14 — entries with and without a file give `GONE:` lines and the new item
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "entries with a `file` still give the same `USE:` and `GONE:` lines"
+- Source: assumption
+- Options: both; only the `GONE:` lines
+- Choice: both
+- By: auto
+- Cost if wrong: edit one condition
+- Date: 2026-12-28
+
+## S14 — an empty `file` counts as no file
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/skills/what-can-break/impact.py:184 (before the step: `if entry.get("file")`)
+- Source: assumption
+- Options: no file; a file name
+- Choice: no file
+- By: auto
+- Cost if wrong: edit one condition
+- Date: 2026-12-28
