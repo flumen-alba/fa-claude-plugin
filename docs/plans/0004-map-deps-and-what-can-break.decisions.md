@@ -1619,3 +1619,147 @@
 - By: auto
 - Cost if wrong: edit one fixture line
 - Date: 2026-12-28
+
+## S9 — an `IMPACT:` block with no lines is listed as not checked
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: list it as an unreadable result under Not checked; zero counts and nothing listed; exit 2
+- Choice: list it as an unreadable result
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-28
+
+## S9 — extra pipe characters stay in the last field
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: keep the verdict, extra text in the last field; treat the line as unreadable
+- Choice: keep the verdict
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-28
+
+## S9 — a result line outside an `IMPACT:` block still counts
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: count it as a result; list it as a data check; ignore it
+- Choice: count it as a result
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-28
+
+## S9 — `report` creates the missing folder of `--out`
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: create the folder; exit 2 (as first built)
+- Choice: create the folder
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-28
+
+## S9 — a `NOT CHECKED:` line without a reason is an unreadable result
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: list it as an unreadable result; list the repo with a made-up reason
+- Choice: list it as an unreadable result
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-28
+
+## S9 — an empty field counts as a missing one
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "a `BREAKS` line with a missing field appears under `## Not checked`"
+- Source: assumption
+- Options: count it as missing; accept empty fields
+- Choice: count it as missing
+- By: auto
+- Cost if wrong: edit one condition
+- Date: 2026-12-28
+
+## S9 — any other non-blank line under `IMPACT:` is an unreadable result
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "A line under `IMPACT:` with an unknown verdict or too few fields is not dropped"
+- Source: assumption
+- Options: list it as unreadable, skipping blank lines and code fences; ignore prose
+- Choice: list it as unreadable
+- By: auto
+- Cost if wrong: edit one branch
+- Date: 2026-12-28
+
+## S9 — only bulleted lines under `DATA CHECKS:` are data checks
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/agents/impact-analyst.md:36 (output block)
+- Source: assumption
+- Options: bulleted lines only, without `- none`; unbulleted lines too
+- Choice: bulleted lines only
+- By: auto
+- Cost if wrong: edit one condition
+- Date: 2026-12-28
+
+## S9 — `parse_impact` raises `ValueError` for text without any result
+
+- Class: C2
+- Rule: rule 3 (not visible: internal helper)
+- Basis: code: plugins/fa-cycle/skills/what-can-break/impact.py:109
+- Source: assumption
+- Options: raise; return a flag
+- Choice: raise
+- By: auto
+- Cost if wrong: edit one function and its caller
+- Date: 2026-12-28
+
+## S9 — whitespace on stdin counts as empty
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "2 on bad usage or when stdin has text but no `IMPACT:` block"
+- Source: assumption
+- Options: count it as empty; exit 2
+- Choice: count it as empty
+- By: auto
+- Cost if wrong: edit one condition
+- Date: 2026-12-28
+
+## S9 — UTF-16 and BOM input is decoded
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/skills/what-can-break/impact.py:252 (before this step)
+- Source: assumption
+- Options: decode as for the diff; UTF-8 only
+- Choice: decode as for the diff
+- By: auto
+- Cost if wrong: edit one function
+- Date: 2026-12-28
+
+## S9 — the report file is written directly, without a temporary file
+
+- Class: C2
+- Rule: rule 3 (not visible: how the file is written)
+- Basis: none
+- Source: assumption
+- Options: write directly; write a temporary file and replace
+- Choice: write directly
+- By: auto
+- Cost if wrong: edit one function
+- Date: 2026-12-28
