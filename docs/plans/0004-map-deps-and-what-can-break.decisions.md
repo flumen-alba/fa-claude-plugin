@@ -1943,3 +1943,15 @@
 - By: auto
 - Cost if wrong: edit one README line
 - Date: 2026-12-28
+
+## Phase 2 — both proposed steps are added
+
+- Class: C3
+- Rule: rule 4 (adds work the plan does not decide; always asked)
+- Basis: none
+- Source: phase review
+- Options: report mapped repos whose manual entry has no file (S14); test `locate.py`, `depmap.py` and `impact.py` together (S15)
+- Choice: both
+- By: user
+- Cost if wrong: drop the two steps' commits
+- Date: 2026-12-28

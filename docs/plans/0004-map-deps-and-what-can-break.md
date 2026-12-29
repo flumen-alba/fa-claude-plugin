@@ -246,6 +246,11 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
 
 ## Phase 2 — Checking a change
 
+- Phase review: 2026-12-28 12e41c78cea5..64cdc1547b97 — 3 findings, added S14, S15
+  - [Important] `impact.py:184` a repo that the map lists only through a manual entry without a `file` (a name built at run time) gets no `USE:`, `GONE:` or `NOT CHECKED:` line when the name is not found as text, so the report omits a known consumer — added S14
+  - [Important] `test_impact.py:26` no test runs `locate.py`, `depmap.py` and `impact.py` together, so a change of format on one side breaks the skill unnoticed — added S15
+  - [Minor] `impact.py:418` data checks of all agents are merged into one list whose items name no repo, so with several consumers the reader can't tell which repo or database a check belongs to; have the analyst name the repo in each item — minor
+
 ### [x] S6. Find the surfaces a diff touches
 
 - Value: decides which consumers need checking.
@@ -389,6 +394,36 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - minor: `what-can-break/SKILL.md:183` in a git worktree `impact.diff` is in the main clone's git folder, outside the folder Claude Code started in, so reading it can prompt or fail; say that a worktree also needs `--add-dir "$(git rev-parse --absolute-git-dir)"`
   - minor: `README.md:5` the `fa-cycle` bullet chains two ", and ..., which ..." parts and is hard to read; split the sentence
   - 2026-12-28: done, 0 rounds, decisions: asked 8, auto 7
+
+### [ ] S14. Report mapped repos whose manual entry has no file
+
+- Value: phase 2 review: [Important] `impact.py:184` a repo that the map lists only through a manual entry without a `file` (a name built at run time) gets no `USE:`, `GONE:` or `NOT CHECKED:` line when the name is not found as text, so the report omits a known consumer.
+- In `find_uses`, give such a repo a `not-checked` item that names the surface, and change `test_manual_entry_without_file`, which expects nothing today.
+- Depends on: none
+- Files: `plugins/fa-cycle/skills/what-can-break/impact.py`, `plugins/fa-cycle/skills/what-can-break/test_impact.py`
+- Accept when:
+  - if the map lists a repo for a surface through an entry without `file`, and the search finds no use of that surface in the repo, `find_uses` returns one `not-checked` item for the repo whose reason names the kind and name and says that the map lists it without a file
+  - a command-line test shows the matching `NOT CHECKED: <repo> ...` line from `impact.py uses`, and that piping it to `impact.py report` lists the repo under `## Not checked`
+  - if the name is found in that repo, there is a `USE:` line and no such item
+  - entries with a `file` still give the same `USE:` and `GONE:` lines, and the module docstring describes the new case
+- Notes:
+  - from phase 2 review 2026-12-28
+
+### [ ] S15. Test locate.py, depmap.py and impact.py together
+
+- Value: phase 2 review: [Important] `test_impact.py:26` no test runs `locate.py`, `depmap.py` and `impact.py` together, so a change of format on one side breaks the skill unnoticed.
+- Add one test that runs the real commands in sequence, the way the `what-can-break` skill does.
+- Depends on: none
+- Files: create `plugins/fa-cycle/skills/what-can-break/test_pipeline.py`
+- Accept when:
+  - the test builds a temporary workspace whose path contains a space, with a changed repo and one consumer repo as real git repos
+  - it stores facts for both with `depmap.py merge` and `build`, sharing one event and one endpoint with a path parameter
+  - it runs `locate.py` from inside the changed repo and passes its `MAP:`, `NAME:` and `REPO:` values unchanged to `impact.py touched` (with a real `git diff`) and `impact.py uses`
+  - each surface that `touched` prints, passed on as `<kind>:<name>`, gives a `(mapped)` `USE:` line for the consumer
+  - a sample `IMPACT:` block for that consumer, piped to `impact.py report`, gives the expected `RESULT:` line
+  - the folder's `unittest discover` command runs the test
+- Notes:
+  - from phase 2 review 2026-12-28
 
 ## Phase 3 — Weekly refresh
 
