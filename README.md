@@ -2,7 +2,7 @@
 
 A Claude Code marketplace (`flumen-alba`) that contains two plugins:
 
-- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents), and `/fa-cycle:map-dependencies`, which records what your repos share with each other.
+- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents), and `/fa-cycle:map-dependencies`, which records what your repos share with each other, and `/fa-cycle:what-can-break`, which checks what one change can break in the others.
 - `fa-general`: general skills and agents unrelated to the cycle (`/fa-general:redate`, `/fa-general:sounds`), and sounds when Claude finishes or waits for you.
 
 Install either or both.
@@ -73,11 +73,10 @@ plugins/fa-cycle/templates/verify/          # template for a project's verify sk
 <!-- docs checked: fa-cycle 0.3.0 -->
 
 Blue is a skill, green is an agent (or a stage that uses one), and yellow is
-where you act or decide. The skills call the agents for you, except
-`impact-analyst`, which no skill calls yet. The separate group
-"Standalone: across repos" is not part of the cycle: you start it yourself (see
-[Dependency map](#dependency-map-fa-cycle) and
-[Impact on another repo](#impact-on-another-repo-fa-cycle)). Not shown are the skills that
+where you act or decide. The skills call the agents for you. The separate group
+"Standalone: across repos" is not part of the cycle: you start its two skills
+yourself (see [Dependency map](#dependency-map-fa-cycle) and
+[What can break](#what-can-break-fa-cycle)). Not shown are the skills that
 hold the cycle's rules: `plan-format`, `decision-policy`, `review-rubric` and
 `commit-conventions`.
 
@@ -144,16 +143,21 @@ flowchart TD
         STALE -->|no| DM
         DM -->|"facts refused: one retry"| MAP
         DM --> MF[("dependency-map.json")]
-        MF --> IMP["impact.py<br/>finds where other repos use a shared name"]
+        WCB["/fa-cycle:what-can-break"] -->|"diff, or names picked from a goal"| IMP["impact.py<br/>finds where other repos use the shared names"]
+        MF --> IMP
         IMP -->|"USE and GONE lines"| IA["impact-analyst<br/>checks one change against one other repo"]
+        IA -->|"BREAKS, SAFE, NOT CHECKED"| IR["impact.py report<br/>writes one report"]
+        IMP -->|"NOT CHECKED lines, or nothing found"| IR
     end
+    CHG(["👤 A branch, or a goal"]) --> WCB
     MF --> MR["👤 Review with git diff"]
+    IR --> RR["👤 Read the report"]
 
     classDef user fill:#fff3cd,stroke:#b58900,color:#000
     classDef skill fill:#d6e9ff,stroke:#1f6feb,color:#000
     classDef agent fill:#dcf5e3,stroke:#2da44e,color:#000
-    class Goal,UR,CL,SHIP,ASK,MR user
-    class WP,RP,REP,MD skill
+    class Goal,UR,CL,SHIP,ASK,MR,CHG,RR user
+    class WP,RP,REP,MD,WCB skill
     class PC,REF,EXP,DEV,REV,PR,MAP,IA agent
 ```
 
@@ -397,29 +401,69 @@ so review the change with `git diff` and commit it yourself.
 
 A rescan never removes an entry with `"source": "manual"`.
 
-## Impact on another repo (fa-cycle)
+## What can break (fa-cycle)
 
-The `impact-analyst` agent (Opus, read-only) checks whether one change breaks one
-other repo that shares data with it, in either direction. It looks for wrong
-assumptions about the data, which compile and pass each repo's own tests: a new
-enum value, a field that becomes null, another unit or time zone, old records
-without the new shape, or old and new versions running at the same time.
+`/fa-cycle:what-can-break` checks one change in the current repo against the
+current code of the repos that share its data. Run it before you build the
+change, with a goal, and again before you merge it, on the branch:
 
-No skill calls it yet, so ask Claude to use it. It needs the change (a diff file,
-or a goal when nothing is built yet), the name and path of both repos, and the
-`USE:` and `GONE:` lines for the other repo from
-`plugins/fa-cycle/skills/what-can-break/impact.py uses`, which searches the other
-repos for the shared names.
+```
+/fa-cycle:what-can-break Make customerId nullable in the order.updated event
+/fa-cycle:what-can-break
+```
 
-For each shared name it reports one of:
+Without a goal it takes the current branch since its merge base with `main` (or
+`master`), including uncommitted changes and new files. For other commits, give
+a range, such as `v1.4..HEAD`.
 
-- `BREAKS`: a line in each repo that conflict, what goes wrong, and a fix or
-  rollout order. For a goal, the changed repo's line is `planned`.
-- `SAFE`: the line in the other repo that copes with the change.
-- `NOT CHECKED`: what is missing to decide. It never means safe.
+It needs a [dependency map](#dependency-map-fa-cycle), and finds the map, the
+repos and the changed repo's name through the
+[workspace layout](#workspace-layout-fa-cycle). You can set them yourself:
 
-`DATA CHECKS:` lists read-only queries to run before the deploy and signals to
-watch after it.
+| Option | Meaning |
+|---|---|
+| `--map <folder>` | the map folder |
+| `--name <repo>` | the name of the changed repo; always needed in a git worktree |
+| `--repo <name>=<path>...` | the repos to check; replaces the whole list |
+| `--out <file>` | the report file; by default `fa-cycle/impact-report.md` in the git folder |
+
+Claude Code must be allowed to read the other repos: use
+`--add-dir <folder with the repos>`.
+
+How it works:
+
+1. It lists the shared names (events, endpoints, tables and so on) that the
+   change touches, also those that the map lacks.
+2. `impact.py` searches the other repos for these names.
+3. For each repo that uses one, or did according to the map, the
+   `impact-analyst` agent (Opus, read-only) compares that repo's code with the
+   change, in both directions. It looks for wrong assumptions about the data,
+   which compile and pass each repo's own tests: a new enum value, a field that
+   becomes null, another unit or time zone, old records without the new shape, or
+   old and new versions running at the same time.
+4. One report joins the results. For each shared name in each repo it has one or
+   more of these verdicts:
+
+| Verdict | Meaning |
+|---|---|
+| `BREAKS` | a line in each repo that conflict, with what goes wrong and a fix or rollout order; for a goal, the changed repo's line is `planned` |
+| `SAFE` | the line in the other repo that copes with the change; it holds only for that name in that repo |
+| `NOT CHECKED` | unknown, with the reason, such as a missing clone, a failed agent or code that can't be read; it never means safe |
+
+The report also lists data checks: read-only queries to run before the deploy, and
+signals to watch after it. With it you see the map's age and the uses that the map
+does not have yet, as suggested additions. For a goal, each break also gets
+compatibility steps and a rollout order. The skill changes no code and does not
+edit the map.
+
+**What it does not find.** A report without breaks, or "no shared surface found",
+does not prove that a change is safe. It can't see:
+
+- problems visible only in production data, such as old records with a value that
+  no code writes any more; the data checks are there for this
+- uses whose name or address is put together from pieces at run time
+- unfinished changes in another repo's worktree: the other repos are read from
+  their clones in `repos/`, as they are on disk, so update those first
 
 ## Workspace layout (fa-cycle)
 
@@ -520,6 +564,7 @@ Windows python.org install) for each of
 `plugins/fa-cycle/hooks`, `plugins/fa-cycle/skills/run-plan`,
 `plugins/fa-cycle/skills/write-plan`, `plugins/fa-cycle/skills/run-report`,
 `plugins/fa-cycle/skills/map-dependencies`,
+`plugins/fa-cycle/skills/what-can-break`,
 `plugins/fa-cycle/evals/reviewer-sqli`, `plugins/fa-general/skills/redate` and
 `plugins/fa-general/skills/sounds`, or run this repo's `/verify`.
 
