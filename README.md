@@ -97,17 +97,19 @@ flowchart TD
         REF["plan-refiner<br/>is the step ready?"]
         EXP["explorer<br/>finds files and patterns"]
         DEV["developer<br/>writes code and tests"]
-        VER["Project verify commands<br/>+ tripwires"]
+        VER["Project verify commands + tripwires<br/>(light step: + light.py)"]
         REV["reviewer<br/>+ security-reviewer on risky diffs"]
         COM["Format, verify again,<br/>one commit per step"]
         BLK["Mark step blocked,<br/>stash its code"]
 
         REF -->|READY| EXP
-        REF -->|UNCLEAR| BLK
+        REF -->|"UNCLEAR before the build"| BLK
         EXP --> DEV
         DEV -->|DONE| VER
         DEV -->|BLOCKED| BLK
         VER -->|pass| REV
+        VER -->|"light step flagged"| REF
+        REF -->|"flagged light step: READY or SPLIT"| REV
         VER -->|"fail: fix round"| DEV
         VER -->|"still failing after 3 rounds"| BLK
         REV -->|PASS| COM
@@ -116,6 +118,7 @@ flowchart TD
     end
 
     NEXT -->|step ready| REF
+    NEXT -->|"light step ready"| DEV
     COM --> NEXT
     BLK --> NEXT
 
@@ -133,7 +136,7 @@ flowchart TD
     REP --> SHIP(["👤 Push, open a PR, merge"])
 
     ASK["👤 Costly decisions<br/>and step splits"]
-    REF -.->|SPLIT| ASK
+    REF -.->|"SPLIT before the build,<br/>UNCLEAR on a flagged light step"| ASK
     DEV -.->|DECISION_NEEDED| ASK
 
     subgraph ACROSS["Standalone: across repos"]
@@ -171,7 +174,8 @@ flowchart TD
 `write-plan` reads the repo, asks you only about choices that change the
 plan, writes `docs/plans/NNNN-<name>.md`, then checks it twice: by script
 (`plugins/fa-cycle/skills/write-plan/plan_check.py <plan>`) and with the
-`plan-refiner` agent on every step. It never commits: review the plan, commit
+`plan-refiner` agent on every step. Its report lists the steps it marked for the
+[light path](#light-path-fa-cycle). It never commits: review the plan, commit
 it, then `/fa-cycle:run-plan <plan>`.
 
 ## Step briefs and the explorer (fa-cycle)
@@ -179,14 +183,44 @@ it, then `/fa-cycle:run-plan <plan>`.
 The developer doesn't read the whole plan. For each step `run-plan` writes a
 brief with `plugins/fa-cycle/skills/run-plan/brief.py` (the plan header, the
 step, and the `Interfaces:` of the steps it depends on) to
-`.git/fa-cycle/S<n>-brief.md`, so it is never committed. The `explorer` agent
-(Sonnet, read-only) then searches the repo for that one step and returns at
-most 25 lines: files to read or change, patterns to follow, pitfalls, and the
-test command. `brief.py --context -` writes that block into the brief, and the
+`.git/fa-cycle/S<n>-brief.md`, so it is never committed. Except on the
+[light path](#light-path-fa-cycle), the `explorer` agent (Sonnet, read-only)
+then searches the repo for that one step and returns at most 25 lines: files to
+read or change, patterns to follow, pitfalls, and the test command. `brief.py --context -` writes that block into the brief, and the
 developer starts from it. On a 3-step plan in a mid-sized library this cut the
 developer's input tokens by 17%; the explorer read about as many tokens as it
 saved, on a cheaper model. Its main value is pointing the developer at code to
 reuse.
+
+## Light path (fa-cycle)
+
+A docs-only or small step can skip two agents and still get every check on its
+result.
+
+- **Who sets the mark.** `write-plan` adds `- Size: light` to a docs-only step, or
+  to a change of one behaviour in at most two files plus tests that gives other
+  steps no new name to use. Its report lists the marked steps on `LIGHT:` lines;
+  remove a mark you don't agree with, or add one yourself. The step's `Files:`
+  must list every file it changes, in backticks, tests included. The mark is only
+  a request: `skills/run-plan/light.py` decides by fixed rules when the step
+  starts. It refuses a step that lists a file which a tripwire or a security path
+  rule flags, or that was blocked or left the light path before.
+- **What is skipped.** The `plan-refiner` check just before the step
+  (`write-plan` already ran it on every step) and the `explorer`. The developer
+  finds the files itself, starting from `Files:`.
+- **What always runs.** The developer, the verify commands, the tripwires, the
+  security check (and the security reviewer if it flags the diff), the full
+  review, the fix rounds and the phase review.
+- **What ends it.** After each passing verify, `light.py` checks the step's
+  changes. The step leaves the light path if a tripwire or security rule flags
+  them, if a changed file is not under `Files:`, or if the script fails. A step
+  that reaches fix round 3 leaves too. The `plan-refiner` then checks the step
+  before it goes on. The code already exists, so its verdict doesn't block or
+  split the step: you are asked its questions instead. If a fresh developer is
+  needed later, the `explorer` runs first. The step doesn't return to the light
+  path.
+
+The step's notes say `light: on`, or `light: left` with the reason.
 
 ## Project verify commands (fa-cycle)
 
