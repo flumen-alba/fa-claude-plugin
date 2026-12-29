@@ -1763,3 +1763,183 @@
 - By: auto
 - Cost if wrong: edit one function
 - Date: 2026-12-28
+
+## S10 — a range is compared from the merge base of its two sides
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: from the merge base; end to end
+- Choice: from the merge base
+- By: user
+- Cost if wrong: edit one command in the skill
+- Date: 2026-12-28
+
+## S10 — one word with `..` is always a range
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: stop if a side is not a commit; treat it as a goal
+- Choice: stop if a side is not a commit
+- By: user
+- Cost if wrong: edit one line in the skill
+- Date: 2026-12-28
+
+## S10 — an empty diff stops without a report
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: stop and say there is no change to check; write an empty report
+- Choice: stop without a report
+- By: user
+- Cost if wrong: edit one line in the skill
+- Date: 2026-12-28
+
+## S10 — a missing map stops the skill
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: stop and point to `/fa-cycle:map-dependencies`; go on without a map
+- Choice: stop and point to the map skill
+- By: user
+- Cost if wrong: edit one line in the skill
+- Date: 2026-12-28
+
+## S10 — a name without a verdict gets a `NOT CHECKED:` line
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: add a `NOT CHECKED:` line; accept the reply as it is
+- Choice: add a `NOT CHECKED:` line
+- By: user
+- Cost if wrong: edit one line in the skill
+- Date: 2026-12-28
+
+## S10 — the checked names and the limits of the result are shown too
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: show them; show only what the plan lists
+- Choice: show them
+- By: user
+- Cost if wrong: edit a few lines in the skill
+- Date: 2026-12-28
+
+## S10 — goal-mode advice goes only in the reply
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: only in the reply; also in the report file
+- Choice: only in the reply
+- By: user
+- Cost if wrong: edit a few lines in the skill
+- Date: 2026-12-28
+
+## S10 — the agents' results go to a file in the git folder with the Write tool
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: concern
+- Options: Write tool in the git folder; quoted here-document in the shell command; file in the map folder
+- Choice: Write tool in the git folder
+- By: user
+- Cost if wrong: edit one action in the skill
+- Date: 2026-12-28
+
+## S10 — without `main` or `master` the skill asks for a range
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "since its merge base with `main` (or `master`)"
+- Source: assumption
+- Options: stop and ask for a range; try `origin/main`
+- Choice: stop and ask for a range
+- By: auto
+- Cost if wrong: edit one line in the skill
+- Date: 2026-12-28
+
+## S10 — an unknown option stops and shows the usage
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/SKILL.md:47
+- Source: assumption
+- Options: stop and show the usage; treat it as goal text
+- Choice: stop and show the usage
+- By: auto
+- Cost if wrong: edit one line in the skill
+- Date: 2026-12-28
+
+## S10 — the branch diff uses a copy of the real index
+
+- Class: C2
+- Rule: rule 3 (not visible: how the diff is made)
+- Basis: none
+- Source: assumption
+- Options: copy of the index; an emptied index as in run-plan
+- Choice: copy of the index
+- By: auto
+- Cost if wrong: edit one command in the skill
+- Date: 2026-12-28
+
+## S10 — `git rev-parse --path-format=absolute` is used (git 2.31 or later)
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/skills/run-plan/SKILL.md (preflight 1.3 uses it)
+- Source: assumption
+- Options: use it; change to the top folder first
+- Choice: use it
+- By: auto
+- Cost if wrong: edit one command in the skill
+- Date: 2026-12-28
+
+## S10 — working files sit next to `impact.diff` and are removed at the next start
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "writes it to `fa-cycle/impact.diff` in the git folder"
+- Source: assumption
+- Options: next to `impact.diff`; a temporary folder
+- Choice: next to `impact.diff`
+- By: auto
+- Cost if wrong: edit a few paths in the skill
+- Date: 2026-12-28
+
+## S10 — a failed agent is not retried
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "If an agent fails, that repo gets a `NOT CHECKED:` line."
+- Source: assumption
+- Options: no retry; one retry
+- Choice: no retry
+- By: auto
+- Cost if wrong: edit one line in the skill
+- Date: 2026-12-28
+
+## S10 — the README's unit-test folder list names `what-can-break`
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: .claude/skills/verify/SKILL.md:14
+- Source: assumption
+- Options: add it; leave it out
+- Choice: add it
+- By: auto
+- Cost if wrong: edit one README line
+- Date: 2026-12-28

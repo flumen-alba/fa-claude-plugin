@@ -358,18 +358,19 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - minor: `impact.py:326` a malformed result line outside an `IMPACT:` block is dropped before the first block, or listed as a data check under `DATA CHECKS:`, although the docstring (line 47) says such a result is never dropped; list it as unreadable, or narrow the docstring
   - 2026-12-28: done, 1 round, decisions: asked 5, auto 7
 
-### [ ] S10. what-can-break skill
+### [x] S10. what-can-break skill
 
 - Value: the command a developer runs before building a change and again before merging it.
 - Create the skill, called as `/fa-cycle:what-can-break [<base>..<head> | <goal text>] [--map <folder>] [--name <repo>] [--repo <name>=<path>...] [--out <file>]`. When `--map`, `--name` or `--repo` is missing it runs `locate.py` from the map-dependencies skill's folder; a given `--map` or `--name` replaces only its own value, and any `--repo` replaces the whole list of repos. If a value is still missing, it stops and says which. With neither a range nor a goal, the change is the current branch since its merge base with `main` (or `master`), including uncommitted changes and untracked files that git doesn't ignore. The current folder is the changed repo. In a git worktree, `locate.py` prints `NAME: none`, so `--name` is needed there.
+- A range is compared from the merge base of its two sides. One word with `..` is always a range: if a side is not a commit, the skill stops and says so. It also stops, without a report, when the diff is empty, and when the map does not exist yet (it then names `/fa-cycle:map-dependencies`).
 - It does this in order:
   1. For a diff, writes it to `fa-cycle/impact.diff` in the git folder (`git rev-parse --git-path`), runs `impact.py touched`, then reads the diff for shared names that the map lacks and adds them. For a goal, picks the surfaces from the goal, the map and the repo's code.
   2. Runs `impact.py uses` with those surfaces.
-  3. Calls `fa-cycle:impact-analyst` once for each repo that has `USE:` or `GONE:` lines, at most 4 at a time. If an agent fails, that repo gets a `NOT CHECKED:` line.
+  3. Calls `fa-cycle:impact-analyst` once for each repo that has `USE:` or `GONE:` lines, at most 4 at a time. If an agent fails, that repo gets a `NOT CHECKED:` line. A reply without an `IMPACT:` block, or with an empty one, is a failure. A surface that the block does not mention gets `NOT CHECKED: <repo> no verdict for <kind> <name>`.
   4. Pipes all blocks and `NOT CHECKED:` lines to `impact.py report`. The default `--out` is `fa-cycle/impact-report.md` in the git folder.
-  5. Shows the report and the map's age (when no command printed `MAP AGE:`, from the oldest `scanned` date in the map). Lists `new` uses as suggested additions to the map.
+  5. Shows the report and the map's age (when no command printed `MAP AGE:`, from the oldest `scanned` date in the map). Lists `new` uses as suggested additions to the map. Also shows the surfaces that were checked and what limits the result (skipped folders, names put together at run time, a range that is not what is on disk).
 - If no surface is touched, it skips the agents, still writes the report by piping nothing to `impact.py report`, says "no shared surface found", names the map's age, and does not say the change is safe.
-- It changes no code and does not edit the map. In goal mode, it also suggests compatibility steps and a rollout order for each break.
+- It changes no code and does not edit the map. In goal mode, it also suggests compatibility steps and a rollout order for each break, in the reply and not in the report file.
 - Depends on: S5, S9
 - Files: create `plugins/fa-cycle/skills/what-can-break/SKILL.md`; modify `README.md` (a "What can break (fa-cycle)" section, which takes in S8's "Impact on another repo" section, and the diagram)
 - Interfaces:
@@ -380,6 +381,14 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - every `impact.py` command in the skill file has the arguments that `impact.py` accepts
   - the README section has one example for a goal and one for a branch, explains the three verdicts, and says what is not found: problems visible only in production data, uses whose name or address is put together from pieces at run time, and unfinished changes in another repo's worktree, because the other repos are read from their clones in `repos/`
   - `scripts/check_docs.py` prints `OK`
+- Notes:
+  - refiner: READY 2026-12-28
+  - security: skipped
+  - concern: the skill has not been run from start to finish by a model; its commands were tried by hand and the evals cover only the analyst agent
+  - concern: the skill writes `impact-results.txt` inside `.git` with the Write tool (user decision); Claude Code may ask or refuse there in some permission modes, which matters for unattended use (plan 0007)
+  - minor: `what-can-break/SKILL.md:183` in a git worktree `impact.diff` is in the main clone's git folder, outside the folder Claude Code started in, so reading it can prompt or fail; say that a worktree also needs `--add-dir "$(git rev-parse --absolute-git-dir)"`
+  - minor: `README.md:5` the `fa-cycle` bullet chains two ", and ..., which ..." parts and is hard to read; split the sentence
+  - 2026-12-28: done, 0 rounds, decisions: asked 8, auto 7
 
 ## Phase 3 — Weekly refresh
 
