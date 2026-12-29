@@ -9,6 +9,8 @@ Usage:
     impact.py uses --map <folder> --name <repo> --repo <name>=<path>...
                    --surface <kind>:<name>...
                                  search the other repos for the names of the surfaces
+    impact.py report --out <file>
+                                 write one report from the agents' results on stdin
 
 <file> is the output of git diff, or another unified diff. touched prints:
     SURFACE: <kind> <name> (<reason>)    one line per surface, or "SURFACE: none"
@@ -35,8 +37,19 @@ NOT CHECKED means unknown, never safe. The repo can have USE lines too, if only
 a part of it was searched. That is so in a sparse checkout, where some tracked
 files are not on disk; such a repo gets no GONE lines.
 
-Exit code: 0 on success, 2 on bad usage, an unreadable diff, or a missing or
-invalid map. A repo that can't be searched is not an error.
+report reads the IMPACT: and DATA CHECKS: blocks of one or more impact-analyst
+agents, and the NOT CHECKED: lines of uses. It writes a Markdown report to <file>,
+creating its folder if needed, and prints it too:
+    RESULT: <n> breaks, <n> not checked, <n> safe
+    ## Breaks, ## Not checked, ## Safe, ## Data checks
+                                 one "- " line per item, "- none" if there are none
+
+A result that it can't read is listed under "Not checked", never dropped. Empty
+stdin means that no other repo was found using the surfaces.
+
+Exit code: 0 on success, 2 on bad usage, an unreadable diff, a missing or invalid
+map, a report that can't be written, or text on stdin without any result. A repo
+that can't be searched is not an error, and neither is a break in the report.
 """
 import argparse
 import codecs
@@ -58,6 +71,9 @@ MATCH = re.compile(rb"([^\0]+)\0(\d+)\0([^\n]*)\n?")
 
 MIN_SEARCH = 4  # characters; a shorter text matches nearly everywhere
 MAX_USES = 20  # lines printed per repo and surface
+
+# {verdict: (key in the result of parse_impact, number of fields with the verdict)}
+VERDICTS = {"BREAKS": ("breaks", 7), "NOT CHECKED": ("not_checked", 4), "SAFE": ("safe", 5)}
 
 
 def _paths(shown):
@@ -249,12 +265,80 @@ def _oldest_scan(dep_map):
         raise ValueError(f"invalid map: {type(e).__name__}: {e}") from None
 
 
-def _read_diff(path):
-    with open(path, "rb") as f:
-        data = f.read()
+def _parse_item(line):
+    """(key, item) for one line of an IMPACT: block, or None if it is not in a known form."""
+    if not line.startswith("- "):
+        return None
+    verdict = line[2:].split("|")[0].strip()
+    if verdict not in VERDICTS:
+        return None
+    key, count = VERDICTS[verdict]
+    # A "|" too many, such as one in quoted code, stays in the last field.
+    fields = [field.strip() for field in line[2:].split("|", count - 1)]
+    if len(fields) < count or not all(fields):
+        return None
+    kind, _, name = fields[2].partition(" ")
+    return key, {"repo": fields[1], "kind": kind, "name": name.strip() or "-", "line": line}
+
+
+def parse_impact(text):
+    """The results of the impact-analyst agents and the NOT CHECKED: lines of uses in text.
+
+    {"breaks", "not_checked", "safe": [{"repo", "kind", "name", "line"}], "data_checks": [text]},
+    each without duplicates. A result in no known form is in "not_checked". ValueError if
+    there is text, but no IMPACT: block and no NOT CHECKED: line.
+    """
+    out = {"breaks": [], "not_checked": [], "safe": [], "data_checks": []}
+
+    def add(key, item):
+        if item not in out[key]:
+            out[key].append(item)
+
+    def not_checked(repo, reason):
+        add("not_checked", {"repo": repo, "kind": "-", "name": "-",
+                            "line": f"- NOT CHECKED | {repo} | - | {reason}"})
+
+    block, seen = None, False
+    empty = False  # the current IMPACT: block has no line yet
+    # Not splitlines: it also splits at characters that _emit replaces.
+    for line in [*text.split("\n"), "DATA CHECKS:"]:  # the last one ends an open block
+        line = CONTROL.sub(" ", line).strip()
+        if line in ("IMPACT:", "DATA CHECKS:"):
+            if empty:  # an agent without a result must not look like one without breaks
+                not_checked("-", "unreadable result: IMPACT:")
+            block, empty = line, line == "IMPACT:"
+            seen = seen or empty
+        elif line.startswith("NOT CHECKED:"):
+            seen = True
+            repo, _, reason = line[len("NOT CHECKED:"):].strip().partition(" ")
+            if reason:
+                not_checked(repo, reason)
+            else:
+                not_checked("-", f"unreadable result: {line}")
+        elif not line or line.startswith("```"):
+            continue
+        elif parsed := _parse_item(line):  # also outside a block, so that no break is lost
+            add(*parsed)
+            empty = False
+        elif block == "IMPACT:":
+            not_checked("-", f"unreadable result: {line}")
+            empty = False
+        elif block and line.startswith("- ") and line != "- none":
+            add("data_checks", line[2:].strip())
+    if text.strip() and not seen:
+        raise ValueError("no IMPACT: block and no NOT CHECKED: line on stdin")
+    return out
+
+
+def _decode(data):
     # In Windows PowerShell, "git diff > file" writes UTF-16.
     utf16 = data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
     return data.decode("utf-16" if utf16 else "utf-8-sig", "replace")
+
+
+def _read_diff(path):
+    with open(path, "rb") as f:
+        return _decode(f.read())
 
 
 def _load(map_dir):
@@ -320,6 +404,26 @@ def _uses(map_dir, repo, repo_values, surface_values):
     _emit(age_line)
 
 
+def _report(out_path):
+    text = _decode(sys.stdin.buffer.read())
+    found = parse_impact(text)
+    lines = [f"RESULT: {len(found['breaks'])} breaks, {len(found['not_checked'])} not checked, "
+             f"{len(found['safe'])} safe"]
+    if not text.strip():
+        lines.append("No other repo was found using this data. "
+                     "That does not prove the change is safe.")
+    for title, items in (("Breaks", [i["line"] for i in found["breaks"]]),
+                         ("Not checked", [i["line"] for i in found["not_checked"]]),
+                         ("Safe", [i["line"] for i in found["safe"]]),
+                         ("Data checks", [f"- {check}" for check in found["data_checks"]])):
+        lines += ["", f"## {title}", "", *(items or ["- none"])]
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    with open(out_path, "wb") as f:
+        f.write(("\n".join(lines) + "\n").encode("utf-8", "replace"))
+    for line in lines:
+        _emit(line)
+
+
 def main(argv):
     ap = argparse.ArgumentParser(prog="impact.py", allow_abbrev=False)
     commands = ap.add_subparsers(dest="command", required=True)
@@ -334,10 +438,14 @@ def main(argv):
                       metavar="<name>=<path>")
     uses.add_argument("--surface", required=True, nargs="+", action="extend",
                       metavar="<kind>:<name>")
+    report = commands.add_parser("report", allow_abbrev=False)
+    report.add_argument("--out", required=True, metavar="<file>")
     args = ap.parse_args(argv)  # exits with 2 on bad usage
     try:
         if args.command == "uses":
             _uses(args.map, args.name, args.repo, args.surface)
+        elif args.command == "report":
+            _report(args.out)
         else:
             _touched(args.map, args.name, args.diff)
     except (OSError, ValueError) as e:

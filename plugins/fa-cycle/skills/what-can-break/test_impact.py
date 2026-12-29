@@ -331,6 +331,93 @@ class FindUses(unittest.TestCase):
                          [("new", "web", "b.ts", 1), ("mapped", "web", "src/caf\u00e9 x.ts", 1)])
 
 
+BREAKS = ("- BREAKS | web | event order.updated | src/a.ts:3 in api | src/b.ts:7 in web | "
+          "the new value \"held\" throws | deploy web first")
+SAFE = "- SAFE | app | event order.updated | src/c.ts:9 | it has a default branch"
+UNKNOWN = "- NOT CHECKED | app | table orders | the query is in a library"
+
+
+class ParseImpact(unittest.TestCase):
+    def check(self, *lines, breaks=(), not_checked=(), safe=(), data_checks=()):
+        """The expected values are the lines of the items."""
+        found = impact.parse_impact("\n".join(lines))
+        shown = {key: [item["line"] for item in found[key]]
+                 for key in ("breaks", "not_checked", "safe")}
+        self.assertEqual(dict(shown, data_checks=found["data_checks"]),
+                         {"breaks": list(breaks), "not_checked": list(not_checked),
+                          "safe": list(safe), "data_checks": list(data_checks)})
+        return found
+
+    def unreadable(self, *lines):
+        self.check("IMPACT:", *lines, not_checked=[
+            f"- NOT CHECKED | - | - | unreadable result: {line}" for line in lines])
+
+    def test_fields(self):
+        found = self.check("IMPACT:", BREAKS, SAFE, "- NOT CHECKED | app | endpoint GET /a/:id | why",
+                           breaks=[BREAKS], safe=[SAFE],
+                           not_checked=["- NOT CHECKED | app | endpoint GET /a/:id | why"])
+        self.assertEqual(found["breaks"], [
+            {"repo": "web", "kind": "event", "name": "order.updated", "line": BREAKS}])
+        self.assertEqual(found["not_checked"][0]["name"], "GET /a/:id")
+
+    def test_line_of_uses(self):
+        found = self.check("NOT CHECKED: lib no such folder: x y", "NOT CHECKED: - name too short",
+                           not_checked=["- NOT CHECKED | lib | - | no such folder: x y",
+                                        "- NOT CHECKED | - | - | name too short"])
+        self.assertEqual([(i["repo"], i["kind"], i["name"]) for i in found["not_checked"]],
+                         [("lib", "-", "-"), ("-", "-", "-")])
+        self.check("NOT CHECKED: lib",
+                   not_checked=["- NOT CHECKED | - | - | unreadable result: NOT CHECKED: lib"])
+
+    def test_missing_field(self):
+        for line in (BREAKS, SAFE, UNKNOWN):
+            with self.subTest(line=line):
+                self.unreadable(line.rpartition(" | ")[0])
+                self.unreadable(line.rpartition(" | ")[0] + " |")
+        self.unreadable(BREAKS.replace("| web |", "| |"))
+
+    def test_unknown_form(self):
+        self.unreadable("- BROKEN | web | event x | a | b | c | d", "- none", "All good.",
+                        SAFE[2:])
+
+    def test_block_without_lines(self):
+        for lines in (["IMPACT:"], ["IMPACT:", "", "```"], ["IMPACT:", "DATA CHECKS:", "- none"],
+                      ["IMPACT:", "IMPACT:"]):
+            with self.subTest(lines=lines):
+                self.check(*lines,
+                           not_checked=["- NOT CHECKED | - | - | unreadable result: IMPACT:"])
+
+    def test_pipe_inside_a_field(self):
+        line = BREAKS + " if a || b"
+        self.check("IMPACT:", line, breaks=[line])
+
+    def test_text_around_the_blocks(self):
+        self.check("- I read the diff", "```", "IMPACT:\r", SAFE + "\r", "DATA CHECKS:\r",
+                   "- before: a\r", "```", "", "The next one.", "```", "IMPACT:", BREAKS,
+                   "DATA CHECKS:", "- none", "```",
+                   breaks=[BREAKS], safe=[SAFE], data_checks=["before: a"])
+
+    def test_result_outside_a_block(self):
+        self.check(BREAKS, "IMPACT:", UNKNOWN, "DATA CHECKS:", SAFE,
+                   breaks=[BREAKS], not_checked=[UNKNOWN], safe=[SAFE])
+
+    def test_identical_lines(self):
+        block = ["IMPACT:", BREAKS, SAFE, UNKNOWN, "- odd", "DATA CHECKS:", "- after: a",
+                 "NOT CHECKED: lib gone"]
+        self.check(*block, *block, breaks=[BREAKS], safe=[SAFE], data_checks=["after: a"],
+                   not_checked=[UNKNOWN, "- NOT CHECKED | - | - | unreadable result: - odd",
+                                "- NOT CHECKED | lib | - | gone"])
+
+    def test_control_characters_do_not_split_a_line(self):
+        self.check("IMPACT:", SAFE + "\u2028## Breaks", safe=[SAFE + " ## Breaks"])
+
+    def test_no_result(self):
+        self.check("", " ")
+        for text in ("hello", "DATA CHECKS:\n- before: a", "USE: web event x a.ts:1 (new)", BREAKS):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                impact.parse_impact(text)
+
+
 class CommandLine(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(prefix="fa-impact-")
@@ -348,8 +435,8 @@ class CommandLine(unittest.TestCase):
     def store(self, value):
         self.write("dependency-map.json", json.dumps(value))
 
-    def run_script(self, *args, code=0):
-        done = subprocess.run([sys.executable, SCRIPT, *args], capture_output=True)
+    def run_script(self, *args, code=0, stdin=b""):
+        done = subprocess.run([sys.executable, SCRIPT, *args], input=stdin, capture_output=True)
         self.assertEqual(done.returncode, code, done.stderr)
         if code:
             self.assertEqual(done.stdout, b"")
@@ -499,6 +586,65 @@ class CommandLine(unittest.TestCase):
     def test_uses_with_an_invalid_map(self):
         self.store(dep_map(api="soon"))
         self.uses("event:order.updated", code=2)
+
+    def report(self, *lines, code=0, encoding="utf-8", out="report.md"):
+        """The printed lines, after a check that the file has the same."""
+        path = os.path.join(self.dir, out)
+        printed = self.run_script("report", "--out", path, code=code,
+                                  stdin="\n".join(lines).encode(encoding))
+        if code:
+            self.assertFalse(os.path.exists(path))
+        else:
+            with open(path, "rb") as f:
+                self.assertEqual(f.read().decode("utf-8").split("\n"), [*printed, ""])
+        return printed
+
+    def test_report(self):
+        self.assertEqual(
+            self.report("IMPACT:", SAFE, UNKNOWN, "DATA CHECKS:", "- before: caf\u00e9",
+                        "IMPACT:", BREAKS, BREAKS.rpartition(" | ")[0], "DATA CHECKS:", "- none",
+                        "NOT CHECKED: lib no such folder: missing"),
+            ["RESULT: 1 breaks, 3 not checked, 1 safe", "",
+             "## Breaks", "", BREAKS, "",
+             "## Not checked", "", UNKNOWN,
+             "- NOT CHECKED | - | - | unreadable result: " + BREAKS.rpartition(" | ")[0],
+             "- NOT CHECKED | lib | - | no such folder: missing", "",
+             "## Safe", "", SAFE, "",
+             "## Data checks", "", "- before: caf\u00e9"])
+
+    def test_report_of_nothing(self):
+        for text in ("", " \r\n"):
+            with self.subTest(text=text):
+                self.assertEqual(self.report(text), [
+                    "RESULT: 0 breaks, 0 not checked, 0 safe",
+                    "No other repo was found using this data. "
+                    "That does not prove the change is safe.",
+                    "", "## Breaks", "", "- none", "", "## Not checked", "", "- none",
+                    "", "## Safe", "", "- none", "", "## Data checks", "", "- none"])
+
+    def test_report_encodings(self):
+        for encoding in ("utf-16", "utf-8-sig"):
+            with self.subTest(encoding):
+                self.assertEqual(self.report("IMPACT:", BREAKS, encoding=encoding)[0],
+                                 "RESULT: 1 breaks, 0 not checked, 0 safe")
+
+    def test_report_of_uses(self):
+        self.store(dep_map(surface(), web="2026-12-20"))
+        lines = self.uses("event:order.updated", repos=["lib=missing"])
+        self.assertIn("- NOT CHECKED | lib | - | no such folder: missing", self.report(*lines))
+
+    def test_report_creates_missing_folders(self):
+        for _ in range(2):  # the second time, the folder and the file are there
+            self.assertEqual(self.report("IMPACT:", SAFE, out=os.path.join("a", "b", "report.md"))[0],
+                             "RESULT: 0 breaks, 0 not checked, 1 safe")
+
+    def test_report_failures(self):
+        self.report("hello", out=os.path.join("missing", "report.md"), code=2)
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "missing")))
+        # change.diff is a file, so it can't be a folder of the report.
+        self.report("IMPACT:", SAFE, out=os.path.join("change.diff", "report.md"), code=2)
+        self.report("IMPACT:", SAFE, out=os.path.join("change.diff", "a", "report.md"), code=2)
+        self.run_script("report", code=2)
 
 
 if __name__ == "__main__":

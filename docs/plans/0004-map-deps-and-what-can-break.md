@@ -331,12 +331,13 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - security: skipped
   - 2026-12-28: done, 0 rounds, decisions: asked 5, auto 5
 
-### [ ] S9. Impact report script
+### [x] S9. Impact report script
 
 - Value: one fixed report, whatever the agents return.
-- Add the command `impact.py report --out <file>`. It reads the `IMPACT:` and `DATA CHECKS:` blocks of one or more agents on stdin, plus any `NOT CHECKED: <repo> <reason>` lines from `impact.py uses`. It writes and prints one Markdown report with the sections `## Breaks`, `## Not checked`, `## Safe` and `## Data checks`, in that order, with `- none` under an empty one.
+- Add the command `impact.py report --out <file>`. It reads the `IMPACT:` and `DATA CHECKS:` blocks of one or more agents on stdin, plus any `NOT CHECKED: <repo> <reason>` lines from `impact.py uses`. It creates the folder of `<file>` if it is missing, and writes and prints one Markdown report with the sections `## Breaks`, `## Not checked`, `## Safe` and `## Data checks`, in that order, with `- none` under an empty one.
 - The report's first line is `RESULT: <n> breaks, <n> not checked, <n> safe`.
 - Input lines have the forms `- BREAKS | <repo> | <kind> <name> | <where> | <where> | <problem> | <fix>`, `- SAFE | <repo> | <kind> <name> | <where> | <why>` and `- NOT CHECKED | <repo> | <kind> <name> | <reason>`. A line under `IMPACT:` with an unknown verdict or too few fields is not dropped: it becomes `- NOT CHECKED | - | - | unreadable result: <line>`. A `NOT CHECKED: <repo> <reason>` line becomes `- NOT CHECKED | <repo> | - | <reason>`. Identical lines are listed once.
+- An `IMPACT:` block with no lines, and a `NOT CHECKED:` line without a reason, are unreadable results too. Extra `|` characters stay in the last field, and the line keeps its verdict. A complete result line outside an `IMPACT:` block, for example under `DATA CHECKS:`, still counts as a result.
 - Items keep these forms in the report. `parse_impact` reads the input: `breaks`, `not_checked` and `safe` are lists of dicts with at least `repo`, `kind`, `name` and `line` (the whole line; `-` for a missing repo, kind or name). `data_checks` is a list of strings.
 - Empty stdin means that no other repo was found using the surfaces. The report is still written, with zero counts and this second line: `No other repo was found using this data. That does not prove the change is safe.`
 - Exit 0 when the report is written, whatever it contains, and 2 on bad usage or when stdin has text but no `IMPACT:` block and no `NOT CHECKED:` line.
@@ -348,6 +349,14 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
   - a test with two agents' blocks and one `NOT CHECKED:` line gives the right counts and section order
   - a `BREAKS` line with a missing field appears under `## Not checked`
   - empty stdin writes a report with zero counts and the "does not prove" line; text without any block exits 2 and writes no file
+- Notes:
+  - refiner: READY 2026-12-28
+  - concern: S10 must pipe only the `NOT CHECKED:` lines of `impact.py uses` into `report`: `USE:`, `GONE:` or `MAP AGE:` lines alone exit 2, and inside an `IMPACT:` block they become unreadable results
+  - concern: the `impact-breaks` eval failed once in S9's checks (the `BREAKS` line did not match; that run's text was not kept) and then passed 8 of 8 reruns
+  - round 1/3: create the missing folder of --out (user decision)
+  - security: ran
+  - minor: `impact.py:326` a malformed result line outside an `IMPACT:` block is dropped before the first block, or listed as a data check under `DATA CHECKS:`, although the docstring (line 47) says such a result is never dropped; list it as unreadable, or narrow the docstring
+  - 2026-12-28: done, 1 round, decisions: asked 5, auto 7
 
 ### [ ] S10. what-can-break skill
 
