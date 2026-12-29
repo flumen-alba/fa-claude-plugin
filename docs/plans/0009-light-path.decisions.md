@@ -215,3 +215,75 @@
 - By: auto
 - Cost if wrong: edit one sentence
 - Date: 2026-12-29
+
+## S3 — an error from `light.py diff` ends the light path
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: leave the light path; stop the run; stay on the light path
+- Choice: leave the light path
+- By: user
+- Cost if wrong: edit one sentence in run-plan
+- Date: 2026-12-29
+
+## S3 — an old `light: on` note is removed when `start` says full
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "normal steps lose their refiner or explorer" (Review focus) and "Otherwise refine as today" (2.5)
+- Source: assumption
+- Options: remove it in 2.5; remove it when the step is blocked; leave it
+- Choice: remove it in 2.5
+- By: auto
+- Cost if wrong: edit one sentence in run-plan
+- Date: 2026-12-29
+
+## S3 — on leaving, the refiner is called before the note is replaced
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: refiner first; replace the note first
+- Choice: refiner first, so an interrupted run checks the diff again
+- By: auto
+- Cost if wrong: edit one sentence in run-plan
+- Date: 2026-12-29
+
+## S3 — the refiner's result on leaving is noted as `refiner: <verdict> <date>`
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-cycle/skills/run-plan/SKILL.md:60
+- Source: assumption
+- Options: note the real verdict; always note `READY`; add no note
+- Choice: note the real verdict
+- By: auto
+- Cost if wrong: edit one sentence in run-plan
+- Date: 2026-12-29
+
+## S3 — at round 3 the step leaves before the fresh developer starts
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "Whenever a step has left, make a new brief with the explorer's context before starting a fresh developer"
+- Source: assumption
+- Options: leave before the fresh developer; call the refiner after round 3, before review
+- Choice: leave before the fresh developer
+- By: auto
+- Cost if wrong: edit one sentence in run-plan
+- Date: 2026-12-29
+
+## S3 — one-step mode's list of late decisions names section 6 too
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: spec: "one-step mode needs no new pause class: the late decisions use `late`"
+- Source: assumption
+- Options: "3, 4, 5 and 6"; leave "3, 4 and 5"
+- Choice: "3, 4, 5 and 6"
+- By: auto
+- Cost if wrong: edit one word in run-plan
+- Date: 2026-12-29

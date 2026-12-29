@@ -61,7 +61,7 @@ Left out: parts 3–5 of the roadmap, and any change to models, reviewers or the
   - security: skipped
   - 2026-12-29: done, 0 rounds, decisions: asked 0, auto 6
 
-### [ ] S3. `run-plan` follows the light path
+### [x] S3. `run-plan` follows the light path
 
 - 2.5: run `light.py start` first. On `PATH: light`, add `light: on <date>` to the notes and skip the refiner. Otherwise refine as today.
 - 3: for a step with `light: on`, skip the explorer and pipe nothing into `brief.py --context -`.
@@ -73,6 +73,11 @@ Left out: parts 3–5 of the roadmap, and any change to models, reviewers or the
   - the text of `SKILL.md` covers each case above, and the path of an unmarked step is unchanged
   - `SKILL.md` grows by at most 200 words, because part 3 of the roadmap has to shrink it
   - one-step mode needs no new pause class: the late decisions use `late`
+- Notes:
+  - refiner: READY 2026-12-29
+  - concern: the new light-path instructions in `run-plan` have no automated test and were not tried in a live run; S4 exercises the light route, but probably not leaving it or round 3
+  - security: skipped
+  - 2026-12-29: done, 0 rounds, decisions: asked 1, auto 5
 
 ### [ ] S4. README and diagram, built on the light path
 
