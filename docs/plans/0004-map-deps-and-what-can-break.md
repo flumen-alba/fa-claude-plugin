@@ -1,7 +1,7 @@
 # 0004 — map-dependencies and what-can-break
 
 - Date: 2026-12-24
-- Status: Done
+- Status: In progress
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify/SKILL.md
 - Branch: `feat/what-can-break`
@@ -465,3 +465,96 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
 1. Try the skills by hand on 3–5 past incidents and a few harmless changes, as `docs/research/0004-what-can-break-validation.md` describes.
 2. If most breaks are found with few false alarms, write plan 0007: `what-can-break` in goal mode inside `write-plan`, a cheap `impact.py touched` check on each step, and a run on the full diff after the cleanup in `run-plan`.
 3. If breaks are missed because they are not in the map, improve the mapper or add runtime sources first.
+
+## Revisit in future
+
+Concerns from the run that were not fixed in this plan (user, 2026-12-29).
+
+- S1: `GET /:id` has only `/` as its search text, so nearly every diff line with a slash touches such a surface in S6 (S7 does not search for texts under 4 characters)
+- S3: two `test_locate.py` tests are skipped on Windows and have not run yet (start folder through a symlink, line break in a folder name); run the suite on macOS or Linux before release
+- S4: the eval covers only events, an endpoint and a storage key in one small TypeScript repo; tables, URL parameters, flags, packages, files, GraphQL, other languages, an unreadable repo and planted instructions are not tested
+- S4: the line numbers the agent gives vary a little between runs (1 of 10 gave the use of `cart.v2`, not its definition); `merge` ignores them, but the `git diff` of the map can show it
+- S4: the committed eval does not test a base URL with a path; only a temporary copy did (10 of 10)
+- S5: the skill has not been run end to end with real agents; nothing tests that a session keeps the order, the limit of 4 at a time or the single retry
+- S5: one invalid file in `facts/` makes `build` refuse the whole map, so a weekly run gives no new `dependency-map.json` until a person fixes that file
+- S6: the tests ran only on Python 3.12, nothing here runs the promised 3.8
+- S7: an unreadable file and a failing `git ls-files` are tested with faked git results, not real ones
+- S7: the plugin eval `developer-done` failed once in the check after round 1 (the last message had no report block), then passed 5 of 5; S7 does not change that agent, so the eval is flaky
+- S8: the evals cover only a diff, one mapped USE line and a new enum value; goal mode, GONE lines, "... and <n> more", the reverse direction and NOT CHECKED are in the prompt but not tested
+- S8: README.md says no skill calls impact-analyst yet; its intro sentence, the "Impact on another repo" section and the diagram must change in S10 (done in S10: the text and the diagram were changed)
+- S9: S10 must pipe only the `NOT CHECKED:` lines of `impact.py uses` into `report`: `USE:`, `GONE:` or `MAP AGE:` lines alone exit 2, and inside an `IMPACT:` block they become unreadable results (done in S10: its `SKILL.md` pipes only those lines)
+- S9: the `impact-breaks` eval failed once in S9's checks (the `BREAKS` line did not match; that run's text was not kept) and then passed 8 of 8 reruns
+- S10: the skill has not been run from start to finish by a model; its commands were tried by hand and the evals cover only the analyst agent
+- S10: the skill writes `impact-results.txt` inside `.git` with the Write tool (user decision); Claude Code may ask or refuse there in some permission modes, which matters for unattended use (plan 0007)
+- S15: `impact.py:66` puts the `map-dependencies` folder first on `sys.path`, so any later test or module in `what-can-break` with the same name as one in `map-dependencies` fails to import
+- S2: `run-plan/shared.py:20`, `hooks/git_guard.py:585` and `fa-general`'s `redate.py:56` and `redate.py:313` also start git by bare name, so on Windows a `git.exe` in the current folder could run instead; S16 fixes only `depmap.py` and `impact.py` (security)
+
+## Cleanup
+
+- Cleanup: 2026-12-29 — 37 open, fixing 20 in S16
+  - Phase 1 minor: `locate.py:133` `_emit` is a copy of `_emit` in `depmap.py:328`; make it public there and import it, before S6 adds a third copy — fix S16
+  - S1 concern: `GET /:id` has only `/` as its search text, so nearly every diff line with a slash touches such a surface in S6 (S7 does not search for texts under 4 characters) — dropped here, kept under "Revisit in future"
+  - S1 minor: `depmap.py:62` (and `file`, line 93): `name` and `file` may contain newlines or other control characters, so a scanned name could forge a line in the output of S2, S6 and S7; refuse control characters in `validate_facts`, with a test (security) — fix S16
+  - S1 minor: `depmap.py:107`: `_split_endpoint` keeps trailing whitespace, so `GET /orders ` does not join with `GET /orders` and its search text misses most uses; strip the name before matching, with a test — fix S16
+  - S2 minor: `depmap.py:379`: git is started by bare name, so on Windows a `git.exe` in the current folder could run instead; find git on PATH without the current folder, in one change for all scripts that call git (security) — fix S16
+  - S2 minor: `depmap.py:442`: when `build` hits the nesting limit, the message does not name the stored facts file that caused it; add the `facts/<repo>.json` prefix, with a test — fix S16
+  - S3 concern: two `test_locate.py` tests are skipped on Windows and have not run yet (start folder through a symlink, line break in a folder name); run the suite on macOS or Linux before release — dropped here, kept under "Revisit in future"
+  - S3 concern: a separate git dir placed directly in a folder called `worktrees` (`gitdir: /worktrees/app`) still counts as a worktree and is skipped; checking for the `commondir` file in the git dir would tell them apart — fix S16
+  - S3 minor: `locate.py:127`: on macOS, `paths.key` does not fold case, so `--cwd .../repoc` for the folder `repoC` prints `NAME: none`; compare folders with `os.path.samefile` while going up from cwd, or document that the exact case is needed — fix S16
+  - S4 concern: the eval covers only events, an endpoint and a storage key in one small TypeScript repo; tables, URL parameters, flags, packages, files, GraphQL, other languages, an unreadable repo and planted instructions are not tested — dropped here, kept under "Revisit in future"
+  - S4 concern: the line numbers the agent gives vary a little between runs (1 of 10 gave the use of `cart.v2`, not its definition); `merge` ignores them, but the `git diff` of the map can show it — dropped here, kept under "Revisit in future"
+  - S4 concern: the committed eval does not test a base URL with a path; only a temporary copy did (10 of 10) — dropped here, kept under "Revisit in future"
+  - S5 concern: the skill has not been run end to end with real agents; nothing tests that a session keeps the order, the limit of 4 at a time or the single retry — dropped here, kept under "Revisit in future"
+  - S5 concern: one invalid file in `facts/` makes `build` refuse the whole map, so a weekly run gives no new `dependency-map.json` until a person fixes that file — dropped here, kept under "Revisit in future"
+  - S5 minor: `SKILL.md:51` with `--all`, a `FRESH` repo can be listed under both `UNCHANGED:` and `SCANNED:`; say that it goes only under `SCANNED:` or `NOT SCANNED:` — fix S16
+  - S5 minor: `SKILL.md:137` and `README.md:385` point only to `git diff`, which doesn't show new facts files; add that they show in `git status`, or in `git diff` after `git add -N .` — fix S16
+  - Phase 2 minor: `impact.py:418` data checks of all agents are merged into one list whose items name no repo, so with several consumers the reader can't tell which repo or database a check belongs to; have the analyst name the repo in each item — fix S16
+  - S6 concern: the tests ran only on Python 3.12, nothing here runs the promised 3.8 — dropped here, kept under "Revisit in future"
+  - S6 minor: impact.py:71 git's `copy from`/`copy to` headers are not recognised, so a diff that holds only an exact copy to a path of a different length is refused with exit 2; add them to the pattern, with a case in `test_header_forms` — fix S16
+  - S7 concern: an unreadable file and a failing `git ls-files` are tested with faked git results, not real ones — dropped here, kept under "Revisit in future"
+  - S7 concern: a file marked by hand with `git update-index --skip-worktree` makes its repo NOT CHECKED with the misleading reason "sparse checkout" (not tested) — fix S16
+  - S7 concern: the plugin eval `developer-done` failed once in the check after round 1 (the last message had no report block), then passed 5 of 5; S7 does not change that agent, so the eval is flaky — dropped here, kept under "Revisit in future"
+  - S7 minor: impact.py:150 if a searched repo has git submodules, their files are skipped with no `NOT CHECKED` line (and a mapped file inside one can be printed as `GONE`); detect mode 160000 entries in `git ls-files -s` and add a `not-checked` reason, or state the limit in the docstring — fix S16
+  - S8 concern: the evals cover only a diff, one mapped USE line and a new enum value; goal mode, GONE lines, "... and <n> more", the reverse direction and NOT CHECKED are in the prompt but not tested — dropped here, kept under "Revisit in future"
+  - S8 concern: README.md says no skill calls impact-analyst yet; its intro sentence, the "Impact on another repo" section and the diagram must change in S10 — dropped here, kept under "Revisit in future"
+  - S9 concern: S10 must pipe only the `NOT CHECKED:` lines of `impact.py uses` into `report`: `USE:`, `GONE:` or `MAP AGE:` lines alone exit 2, and inside an `IMPACT:` block they become unreadable results — dropped here, kept under "Revisit in future"
+  - S9 concern: the `impact-breaks` eval failed once in S9's checks (the `BREAKS` line did not match; that run's text was not kept) and then passed 8 of 8 reruns — dropped here, kept under "Revisit in future"
+  - S9 minor: `impact.py:326` a malformed result line outside an `IMPACT:` block is dropped before the first block, or listed as a data check under `DATA CHECKS:`, although the docstring (line 47) says such a result is never dropped; list it as unreadable, or narrow the docstring — fix S16
+  - S10 concern: the skill has not been run from start to finish by a model; its commands were tried by hand and the evals cover only the analyst agent — dropped here, kept under "Revisit in future"
+  - S10 concern: the skill writes `impact-results.txt` inside `.git` with the Write tool (user decision); Claude Code may ask or refuse there in some permission modes, which matters for unattended use (plan 0007) — dropped here, kept under "Revisit in future"
+  - S10 minor: `what-can-break/SKILL.md:183` in a git worktree `impact.diff` is in the main clone's git folder, outside the folder Claude Code started in, so reading it can prompt or fail; say that a worktree also needs `--add-dir "$(git rev-parse --absolute-git-dir)"` — fix S16
+  - S10 minor: `README.md:5` the `fa-cycle` bullet chains two ", and ..., which ..." parts and is hard to read; split the sentence — fix S16
+  - S14 concern: `what-can-break/SKILL.md:125` still says that `NOT CHECKED: <repo> <reason>` means the repo, or a part of it, was not searched; that is now incomplete, because a repo the map lists without a file was searched and the name was not found — fix S16
+  - S14 minor: `impact.py:217` if `git grep` fails for the surface, the item still says "the name was not found", though the search did not complete; word the reason differently when `failure` is set (for example "and the search failed"), and add a test with a broken index and an entry without a file — fix S16
+  - S15 concern: `impact.py:66` puts the `map-dependencies` folder first on `sys.path`, so any later test or module in `what-can-break` with the same name as one in `map-dependencies` fails to import — dropped here, kept under "Revisit in future"
+  - S15 minor: `test_impact_pipeline.py:133` the sample block marks the event `SAFE` because it "reads no renamed field", but `CLIENT` (line 24) reads `e.total`, which the test renames to `amount`; make the handler read only `e.id`, or change the verdict and the `RESULT:` line — fix S16
+  - S11 minor: `README.md:432` step 1 covers the sidebar entry being called "Routines", but not that the button is then "New routine" instead of "New task"; write "then **New task** (or **New routine**)" — fix S16
+
+### [ ] S16. Clean up the open findings
+
+- Value: the findings set aside during the plan are fixed before it ends
+- Phase 1 minor: `locate.py:133` `_emit` is a copy of `_emit` in `depmap.py:328`; make it public there and import it, before S6 adds a third copy
+- S1 minor: `depmap.py:62` (and `file`, line 93): `name` and `file` may contain newlines or other control characters, so a scanned name could forge a line in the output of S2, S6 and S7; refuse control characters in `validate_facts`, with a test (security)
+- S1 minor: `depmap.py:107`: `_split_endpoint` keeps trailing whitespace, so `GET /orders ` does not join with `GET /orders` and its search text misses most uses; strip the name before matching, with a test
+- S2 minor: `depmap.py:379`: git is started by bare name, so on Windows a `git.exe` in the current folder could run instead; find git on PATH without the current folder, in `depmap.py` and `impact.py` only (user), with a test (security)
+- S2 minor: `depmap.py:442`: when `build` hits the nesting limit, the message does not name the stored facts file that caused it; add the `facts/<repo>.json` prefix, with a test
+- S3 concern: `locate.py:87`: a separate git dir placed directly in a folder called `worktrees` (`gitdir: /worktrees/app`) counts as a worktree and is skipped; tell them apart by the `commondir` file in the git dir, with a test
+- S3 minor: `locate.py:127`: on macOS, `paths.key` does not fold case, so `--cwd .../repoc` for the folder `repoC` prints `NAME: none`; compare folders with `os.path.samefile` while going up from cwd, or document that the exact case is needed
+- S5 minor: `map-dependencies/SKILL.md:51`: with `--all`, a `FRESH` repo can be listed under both `UNCHANGED:` and `SCANNED:`; say that it goes only under `SCANNED:` or `NOT SCANNED:`
+- S5 minor: `map-dependencies/SKILL.md:137` and `README.md:385` point only to `git diff`, which doesn't show new facts files; add that they show in `git status`, or in `git diff` after `git add -N .`; the "Weekly map refresh" section has the same wording
+- Phase 2 minor: `impact.py:418` data checks of all agents are merged into one list whose items name no repo, so with several consumers the reader can't tell which repo or database a check belongs to; have the analyst name the repo in each item
+- S6 minor: impact.py:71 git's `copy from`/`copy to` headers are not recognised, so a diff that holds only an exact copy to a path of a different length is refused with exit 2; add them to the pattern, with a case in `test_header_forms`
+- S7 concern: `impact.py`: a file marked by hand with `git update-index --skip-worktree` makes its repo NOT CHECKED with the misleading reason "sparse checkout"; word the reason so that it is true in both cases, with a test
+- S7 minor: impact.py:150 if a searched repo has git submodules, their files are skipped with no `NOT CHECKED` line (and a mapped file inside one can be printed as `GONE`); detect mode 160000 entries in `git ls-files -s` and add a `not-checked` reason, or state the limit in the docstring
+- S9 minor: `impact.py:326` a malformed result line outside an `IMPACT:` block is dropped before the first block, or listed as a data check under `DATA CHECKS:`, although the docstring (line 47) says such a result is never dropped; list it as unreadable, or narrow the docstring
+- S10 minor: `what-can-break/SKILL.md:183` in a git worktree `impact.diff` is in the main clone's git folder, outside the folder Claude Code started in, so reading it can prompt or fail; say that a worktree also needs `--add-dir "$(git rev-parse --absolute-git-dir)"`
+- S10 minor: `README.md:5` the `fa-cycle` bullet chains two ", and ..., which ..." parts and is hard to read; split the sentence
+- S14 concern: `what-can-break/SKILL.md:125` says that `NOT CHECKED: <repo> <reason>` means the repo, or a part of it, was not searched; add the other case: a repo that the map lists without a file was searched, and the name was not found
+- S14 minor: `impact.py:217` if `git grep` fails for the surface, the item still says "the name was not found", though the search did not complete; word the reason differently when `failure` is set (for example "and the search failed"), and add a test with a broken index and an entry without a file
+- S15 minor: `test_impact_pipeline.py:133` the sample block marks the event `SAFE` because it "reads no renamed field", but `CLIENT` (line 24) reads `e.total`, which the test renames to `amount`; make the handler read only `e.id`, or change the verdict and the `RESULT:` line
+- S11 minor: `README.md:432` step 1 covers the sidebar entry being called "Routines", but not that the button is then "New routine" instead of "New task"; write "then **New task** (or **New routine**)"
+- Depends on: none
+- Files: modify `plugins/fa-cycle/skills/map-dependencies/depmap.py`, `plugins/fa-cycle/skills/map-dependencies/locate.py`, `plugins/fa-cycle/skills/map-dependencies/SKILL.md`, `plugins/fa-cycle/skills/map-dependencies/test_depmap.py`, `plugins/fa-cycle/skills/map-dependencies/test_locate.py`, `plugins/fa-cycle/skills/what-can-break/impact.py`, `plugins/fa-cycle/skills/what-can-break/SKILL.md`, `plugins/fa-cycle/skills/what-can-break/test_impact.py`, `plugins/fa-cycle/skills/what-can-break/test_impact_pipeline.py`, `plugins/fa-cycle/agents/impact-analyst.md`, `README.md`
+- Accept when: each listed finding is fixed or shown to be already fixed, and Verify passes
+- Notes:
+  - from cleanup 2026-12-29

@@ -2195,3 +2195,39 @@
 - By: auto
 - Cost if wrong: edit one README sentence
 - Date: 2026-12-29
+
+## Cleanup — fix 20 of the 37 open findings in S16
+
+- Class: C3
+- Rule: rule 4 (adds work the plan does not decide; always asked)
+- Basis: none
+- Source: cleanup
+- Options: fix the 20 recommended ones; fix others too; fix none
+- Choice: the 20 recommended ones: all 17 minor findings, and the S3 `worktrees` folder, S7 skip-worktree and S14 `NOT CHECKED` concerns
+- By: user
+- Cost if wrong: edit the plan
+- Date: 2026-12-29
+
+## Cleanup — keep the other 17 concerns in the plan
+
+- Class: C3
+- Rule: rule 4 (adds work the plan does not decide; always asked)
+- Basis: none
+- Source: cleanup
+- Options: drop them; fix them now; save them for later
+- Choice: save them under "Revisit in future" in the plan
+- By: user
+- Cost if wrong: delete the section
+- Date: 2026-12-29
+
+## Cleanup — git is found safely only in `depmap.py` and `impact.py`
+
+- Class: C3
+- Rule: rule 4 (the plan does not decide it)
+- Basis: none
+- Source: cleanup
+- Options: the two scripts of this plan; all of fa-cycle; also `redate.py` in fa-general
+- Choice: the two scripts of this plan; the others go under "Revisit in future"
+- By: user
+- Cost if wrong: extend the fix in a later plan
+- Date: 2026-12-29
