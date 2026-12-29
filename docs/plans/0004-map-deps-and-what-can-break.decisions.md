@@ -2111,3 +2111,87 @@
 - By: auto
 - Cost if wrong: edit one test
 - Date: 2026-12-29
+
+## S11 — the weekly run is set for Saturdays with a cron expression
+
+- Class: C3
+- Rule: rule 4 (changes the plan)
+- Basis: none
+- Source: run-plan argument from the user
+- Options: the Weekly trigger with a day the reader picks; Saturday, as a cron expression
+- Choice: Saturday, as the cron expression `0 9 * * 6`
+- By: user
+- Cost if wrong: edit one README section
+- Date: 2026-12-29
+
+## S11 — the Saturday run is at 9:00 local time
+
+- Class: C2
+- Rule: rule 3 (not visible: an example value in the README that the reader can change)
+- Basis: convention
+- Source: assumption
+- Options: 9:00; another hour
+- Choice: 9:00, the hour the Desktop docs use in their cron example
+- By: auto
+- Cost if wrong: edit one README section
+- Date: 2026-12-29
+
+## S11 — the README recommends "Accept edits", one "Run now" and "always allow"
+
+- Class: C3
+- Rule: rule 4 (visible: the setup the README tells the reader to use)
+- Basis: none (the linked Desktop page advises it)
+- Source: assumption
+- Options: Accept edits and always allow; only state what the mode must allow; allow rules in `~/.claude/settings.json`
+- Choice: Accept edits and always allow
+- By: user
+- Cost if wrong: edit one README paragraph
+- Date: 2026-12-29
+
+## S11 — the task is named `weekly-map-refresh`
+
+- Class: C3
+- Rule: rule 4 (visible: the name in the request to copy)
+- Basis: none
+- Source: assumption
+- Options: `weekly-map-refresh`; `map-dependencies`; a placeholder
+- Choice: `weekly-map-refresh`
+- By: user
+- Cost if wrong: edit two README lines
+- Date: 2026-12-29
+
+## S11 — the request to copy doesn't set the permission mode
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "its name, the workspace root as folder, the cron expression, and the prompt below"
+- Source: assumption
+- Options: leave it out; add a permission mode line
+- Choice: leave it out
+- By: auto
+- Cost if wrong: add one line to the request
+- Date: 2026-12-29
+
+## S11 — the section also covers the app's other screens
+
+- Class: C2
+- Rule: rule 2 (spec)
+- Basis: spec: "the full-page form offers it directly"
+- Source: assumption
+- Options: cover them; describe only the New scheduled task dialog
+- Choice: cover them
+- By: auto
+- Cost if wrong: edit one README section
+- Date: 2026-12-29
+
+## S11 — the section says that the repos must follow the workspace layout
+
+- Class: C2
+- Rule: rule 2 (code)
+- Basis: code: plugins/fa-cycle/skills/map-dependencies/SKILL.md:31
+- Source: assumption
+- Options: say so; leave it out; a prompt with `--map` and `--repo`
+- Choice: say so
+- By: auto
+- Cost if wrong: edit one README sentence
+- Date: 2026-12-29

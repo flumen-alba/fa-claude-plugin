@@ -401,6 +401,75 @@ so review the change with `git diff` and commit it yourself.
 
 A rescan never removes an entry with `"source": "manual"`.
 
+## Weekly map refresh (fa-cycle)
+
+A local scheduled task in the Claude desktop app can refresh the
+[dependency map](#dependency-map-fa-cycle) every week. The plugin can't ship the
+task, because the app keeps its schedule and folder outside the task's
+`SKILL.md` file, so you create it once. The repos must follow the
+[workspace layout](#workspace-layout-fa-cycle).
+
+The schedule below is the cron expression `0 9 * * 6`: every Saturday at 9:00
+local time. Days are numbers, from Sunday `0` to Saturday `6`. A run starts up to
+a few minutes late.
+
+**Ask Claude.** In the app's Code tab, open a local session, replace the folder
+in this request with your workspace root, and send it:
+
+```
+Create a local scheduled task on this computer:
+- Name: weekly-map-refresh
+- Folder: <absolute path of the workspace root>
+- Schedule: the cron expression 0 9 * * 6 (every Saturday at 9:00 local time)
+- Prompt: Use the fa-cycle:map-dependencies skill and show its report.
+```
+
+Then open the task from the **Scheduled** page and check the folder and the
+schedule on its detail page.
+
+**Or create it by hand:**
+
+1. In the Code tab, click **Scheduled** in the sidebar (it may be under **More**,
+   or be called **Routines**), then **New task**. If a menu opens, choose
+   **Set up manually** or **Local**.
+2. Enter a name, such as `weekly-map-refresh`, and this prompt as the
+   instructions:
+
+   ```
+   Use the fa-cycle:map-dependencies skill and show its report.
+   ```
+
+3. In the **New scheduled task** dialog, expand **Advanced settings**, turn on
+   **Only on this computer** on the **General** tab, and pick the workspace root
+   as **Local folder**. If you got a full-page form instead, it has no such
+   switch: enter a description and pick the workspace root as the folder.
+4. Set the schedule to **Custom** with `0 9 * * 6`. The dialog doesn't offer
+   Custom: pick **Weekly** there, click **Create**, then click the pencil icon on
+   the task's detail page and switch to **Custom**. The full-page form offers it
+   directly.
+
+**Permissions.** The task's permission mode must allow the skill's scripts and
+`git` commands to run and the map folder to be changed; otherwise the run stops
+at a permission prompt and waits for you. Set the mode to **Accept edits**, click
+**Run now** once, and choose "always allow" at each prompt. Later runs then skip
+most prompts.
+
+**Limits**
+
+- The task runs only while the app is open and the computer is awake.
+- A run whose time passes while the app is closed or the computer sleeps is
+  skipped. When the app starts or the computer wakes, it starts one catch-up run,
+  for the most recently missed time in the last seven days.
+- Repos are scanned as they are checked out. The task doesn't pull, so pull them
+  first.
+- The map is left uncommitted: review the change with `git diff` in the map
+  folder and commit it yourself.
+- `/loop` is not a replacement: it needs an open session and expires after 30
+  days.
+
+See [Schedule recurring tasks in Claude Code Desktop](https://code.claude.com/docs/en/desktop-scheduled-tasks)
+for the details.
+
 ## What can break (fa-cycle)
 
 `/fa-cycle:what-can-break` checks one change in the current repo against the

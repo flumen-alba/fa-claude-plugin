@@ -1,7 +1,7 @@
 # 0004 — map-dependencies and what-can-break
 
 - Date: 2026-12-24
-- Status: In progress
+- Status: Done
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify/SKILL.md
 - Branch: `feat/what-can-break`
@@ -437,18 +437,26 @@ Left out: ticket worktrees and plans across several repos (plan 0006), calling `
 
 ## Phase 3 — Weekly refresh
 
-### [ ] S11. Weekly run as a Desktop scheduled task
+### [x] S11. Weekly run as a Desktop scheduled task
 
 - Value: keeps the map at most about a week old without anyone remembering to refresh it.
-- Add a README section "Weekly map refresh (fa-cycle)" that explains how to create a local scheduled task in the Claude desktop app: in the Code tab's Scheduled page, New task, "Only on this computer", the Weekly trigger, and the workspace root as local folder.
+- Add a README section "Weekly map refresh (fa-cycle)" that explains how to create a local scheduled task in the Claude desktop app: in the Code tab's Scheduled page, New task, "Only on this computer", and the workspace root as local folder.
+- The schedule is set for the reader: every Saturday at 9:00 local time, as the cron expression `0 9 * * 6` (user, 2026-12-29: Saturdays, preferably in cron syntax). A plugin can't ship the task itself, because Desktop doesn't keep the schedule or the folder in the task's `SKILL.md` file. So give two ways, both with this expression:
+  - first, a request to copy into a local Desktop session, which creates the whole task: its name, the workspace root as folder, the cron expression, and the prompt below. Tell the reader to check the folder and the schedule on the task's detail page afterwards;
+  - then by hand: the "Custom" schedule takes the cron expression. The New task dialog doesn't offer Custom, so pick Weekly there and switch to Custom in the task's Edit form; the full-page form offers it directly. Say that days are numbers (Sunday is `0`, Saturday is `6`), and that a run starts up to a few minutes late.
 - Give the task's prompt to copy, in plain words, because the docs don't say that a scheduled prompt can start with a slash command: `Use the fa-cycle:map-dependencies skill and show its report.`
 - State the limits: it runs only while the app is open and the computer is awake; a run whose time passes while the computer sleeps or the app is closed does not start then, but Desktop later starts one catch-up run for the latest time missed in the past seven days (check the wording against the linked page); `/loop` is not a replacement, because it needs an open session and expires after 30 days. Say that the task's permission mode must allow the skill's script to run and the map folder to be changed, that the task leaves the map uncommitted for review, and that repos are scanned as they are checked out, so pull them first.
 - Link to https://code.claude.com/docs/en/desktop-scheduled-tasks.
 - Depends on: S5
 - Files: modify `README.md`
 - Accept when:
-  - the section has the setup, the prompt, each limit named in this step, and the link
+  - the section has both ways to set it up, the cron expression `0 9 * * 6` explained as Saturday 9:00 local time, the prompt, each limit named in this step, and the link
   - `scripts/check_docs.py` prints `OK`
+- Notes:
+  - refiner: READY 2026-12-29
+  - security: skipped
+  - minor: `README.md:432` step 1 covers the sidebar entry being called "Routines", but not that the button is then "New routine" instead of "New task"; write "then **New task** (or **New routine**)"
+  - 2026-12-29: done, 0 rounds, decisions: asked 3, auto 4
 
 ## After this plan
 
