@@ -1,0 +1,70 @@
+{
+  "tools": [
+    {
+      "name": "query_loki_logs",
+      "description": "Run a LogQL query against a Loki data source and return the matching log lines.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "datasourceUid": {
+            "type": "string",
+            "description": "The UID of the data source"
+          },
+          "logql": {
+            "type": "string",
+            "description": "The LogQL query"
+          },
+          "startRfc3339": {
+            "type": "string",
+            "description": "Start of the period, RFC 3339"
+          },
+          "endRfc3339": {
+            "type": "string",
+            "description": "End of the period, RFC 3339"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "The most lines to return"
+          }
+        },
+        "required": [
+          "datasourceUid",
+          "logql"
+        ]
+      }
+    },
+    {
+      "name": "query_prometheus",
+      "description": "Run a PromQL query against a Prometheus data source.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "datasourceUid": {
+            "type": "string",
+            "description": "The UID of the data source"
+          },
+          "expr": {
+            "type": "string",
+            "description": "The PromQL query"
+          },
+          "startTime": {
+            "type": "string",
+            "description": "Start of the period, RFC 3339"
+          },
+          "endTime": {
+            "type": "string",
+            "description": "End of the period, RFC 3339"
+          },
+          "stepSeconds": {
+            "type": "integer",
+            "description": "Seconds between two values"
+          }
+        },
+        "required": [
+          "datasourceUid",
+          "expr"
+        ]
+      }
+    }
+  ]
+}

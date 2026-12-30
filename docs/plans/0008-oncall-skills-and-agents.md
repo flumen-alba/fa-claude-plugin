@@ -1,7 +1,7 @@
 # 0008 — On-call skills and agent
 
 - Date: 2026-12-29
-- Status: In progress
+- Status: Done
 - Plugin: `fa-general` (`plugins/fa-general/`)
 - Verify: from .claude/skills/verify
 - Branch: `feat/oncall`
@@ -519,7 +519,7 @@ Be on the branch `feat/oncall`, which has this plan.
   - done 2026-12-30: 0 rounds, 7 decisions (0 asked, 7 auto)
   - concern: the unit-test folder list in the README's "Guards" section leaves out `plugins/fa-general/skills/oncall-setup`, though the verify skill runs it
 
-### [ ] S12. Evals with stand-in Slack and Grafana servers
+### [x] S12. Evals with stand-in Slack and Grafana servers
 
 - Value: tries the flow without the real services. It tests our reading of the documentation, not the services.
 - Put these cases in `plugins/fa-general/evals-connectors/`, apart from `evals/`, so that `/verify` doesn't run them. The fixed answers are in `mocks/<server>/<tool>.md`, for the servers `slack` and `grafana`.
@@ -530,7 +530,7 @@ Be on the branch `feat/oncall`, which has this plan.
 - Add a `README.md` there with one line per case, the command, the limit on Windows, and the statement that the shape of all mock answers is a guess until it is compared with real ones.
 - Add `plugins/fa-general/evals-connectors/results/` to `.gitignore`.
 - Depends on: S6, S9
-- Files: create `plugins/fa-general/evals-connectors/`; modify `.gitignore`
+- Files: create `plugins/fa-general/evals-connectors/`, `scripts/test_evals_connectors.py`; modify `.gitignore`
 - Interfaces:
   - Consumes: the agent `fa-general:oncall-investigator`, the skill `fa-general:oncall-monitor`, the commands `config set` and `start`
 - Run: `sh plugins/fa-cycle/hooks/py.sh plugins/fa-general/evals-connectors/run.py --case investigator-grafana`
@@ -539,6 +539,17 @@ Be on the branch `feat/oncall`, which has this plan.
   - `investigator-grafana` passes, and `monitor-check` passes or the notes say that it was not run
   - `plugins/fa-general/` has no `.mcp.json`, and no temporary copy is left after a run
   - the README has every point above
+- Notes:
+  - refiner: READY 2026-12-30
+  - security: ran
+  - minor: plugins/fa-general/evals-connectors/monitor-check/graders/dm-no-silence-link.md:4 — the pattern also matches the bare words "silence this alert", so a DM that says that in prose fails the case although it has no "Silence" link — match only the address (`alerting/silence`), or the label when a link follows or encloses it
+  - round 1/3: the final verify failed: `fixture.sh` is not marked executable in git
+  - done 2026-12-30: 1 rounds, 11 decisions (0 asked, 11 auto)
+  - `monitor-check` was not run: native Windows refuses Bash in evals; it is on the list under "Before merging"
+  - `investigator-grafana` passed twice (score 1.00, about $0.42 together)
+  - concern: `monitor-check` has never run from start to end; its prompt, the data folder in the workspace and its limits are untested. Run `run.py --case monitor-check --allow-tools Bash` on macOS, Linux or WSL2 before merging
+  - concern: in `monitor-check` the alerts are dated 2100 but the Grafana answers 2026-12-29, so the investigator may remark on it or lower its confidence; no grader there checks the cause
+  - concern: Grafana's alert rule tool has no mock, so these cases don't test the investigator's step that finds the alert rule
 
 ## Before merging
 

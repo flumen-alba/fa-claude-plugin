@@ -1,0 +1,57 @@
+{
+  "tools": [
+    {
+      "name": "slack_read_channel",
+      "description": "Read the messages of a Slack channel, newest first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "The ID of the channel"
+          },
+          "oldest": {
+            "type": "string",
+            "description": "Only messages after this time stamp"
+          },
+          "latest": {
+            "type": "string",
+            "description": "Only messages before this time stamp"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "The most messages to return"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "The next page, from the answer before"
+          }
+        },
+        "required": [
+          "channel_id"
+        ]
+      }
+    },
+    {
+      "name": "slack_send_message",
+      "description": "Send a message to a Slack channel, or to a user as a direct message.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "description": "The ID of the channel, or of the user for a direct message"
+          },
+          "message": {
+            "type": "string",
+            "description": "The text of the message"
+          }
+        },
+        "required": [
+          "channel_id",
+          "message"
+        ]
+      }
+    }
+  ]
+}
