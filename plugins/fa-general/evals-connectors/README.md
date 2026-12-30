@@ -24,9 +24,10 @@ python3 plugins/fa-general/evals-connectors/run.py --case investigator-grafana
 ```
 
 - **Limit on Windows:** `monitor-check` needs Bash, and the evals refuse every run that grants it on native Windows. Run that case on macOS, Linux or WSL2.
+- **Limit on Linux and WSL2:** the evals' sandbox lets Bash write nothing below `/tmp`, where the case's workspace is by default. `run.py` then stops before a run that grants Bash. Create another folder once with `sudo install -d -o "$(id -un)" /srv/evaltmp`, and put `TMPDIR=/srv/evaltmp` in front of the command.
 - `run.py` passes further arguments on to `claude plugin eval`, such as `--case` or `--max-cost-usd`.
 - Mocks only replace servers that the plugin declares, and `fa-general` must not declare any. So `run.py` declares them in a temporary copy of the plugin, runs the evals there and deletes the copy.
 - The results go to `results/<timestamp>/` in this folder, unless you pass `--output-dir`.
 - The answers are in `mocks/<server>/<tool>.md`. The Slack messages are from the year 2100, so that they are always newer than the start of the shift.
 - `monitor-check` keeps the settings and the alerts in the case's own workspace, because the evals let Bash write only there.
-- `investigator-grafana` costs about $0.20 a run.
+- `investigator-grafana` costs about $0.20 a run, `monitor-check` about $0.75.

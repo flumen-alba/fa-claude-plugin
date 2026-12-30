@@ -23,10 +23,30 @@ SERVERS = ("slack", "grafana")
 NOT_COPIED = shutil.ignore_patterns("results", "__pycache__")
 STOP_WAIT = 15  # seconds that the evals get to end by themselves
 DELETE_TRIES = 10
+# On Linux the evals' sandbox lets Bash write nowhere below these, not even in the case's workspace.
+READ_ONLY = ("/tmp", "/var/tmp", "/dev/shm", "/run/shm")
 
 # Only the mocks may answer. If a server is started after all, it fails at once.
 NEVER_STARTED = {"command": sys.executable,
                  "args": ["-c", "raise SystemExit('this server must never be started')"]}
+
+
+def grants_bash(extra):
+    """Whether the arguments grant Bash, in any form: `Bash`, `Bash(git:*)`, `--allow-tools=Bash`."""
+    option = None
+    for arg in extra:
+        value = arg
+        if arg.startswith("--"):
+            option, _, value = arg.partition("=")
+        if option == "--allow-tools" and any(
+                tool.strip().split("(")[0] == "Bash" for tool in value.split(",")):
+            return True
+    return False
+
+
+def is_read_only(folder):
+    """Whether the evals' sandbox on Linux keeps Bash from writing in this folder."""
+    return any(folder == top or folder.startswith(top + "/") for top in READ_ONLY)
 
 
 def make_copy(folder):
@@ -73,6 +93,13 @@ def delete(folder):
 
 
 def main(extra, claude=None):
+    temp = os.path.realpath(tempfile.gettempdir())
+    if sys.platform.startswith("linux") and grants_bash(extra) and is_read_only(temp):
+        print(f"Not started: the evals' sandbox lets Bash write nothing below {temp}, so a case that\n"
+              "needs Bash can't pass. Create another temporary folder once:\n\n"
+              '  sudo install -d -o "$(id -un)" /srv/evaltmp\n\n'
+              "Then put this in front of the same command: TMPDIR=/srv/evaltmp", file=sys.stderr)
+        return 1
     if claude is None:
         path = shutil.which("claude")
         if path is None:
