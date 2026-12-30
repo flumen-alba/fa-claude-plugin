@@ -74,7 +74,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime, timezone
+import uuid
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from urllib.parse import urlsplit
 
@@ -83,6 +84,7 @@ STATE_FILE = "oncall-state.json"
 LOCK_FOLDER = "oncall.lock"
 LOCK_WAIT = 5  # seconds to wait for another command
 LOCK_STALE = 30  # seconds after which a lock was left behind by a crash
+RETRY_FOR = 1  # seconds in which a refused change of a file or folder is tried again
 REFIRED_WITHIN = 24 * 3600  # seconds in which the findings of an alert still hold
 KEEP_RESOLVED = 7 * 24 * 3600
 CLAIM_EXPIRES = 20 * 60  # seconds after which an investigation was left behind by a crash
@@ -92,6 +94,8 @@ NOTIFY_AGAIN = 60 * 60  # seconds between two messages about failing checks
 COMMIT_HOURS = 24
 COMMIT_LIMIT = 20  # commits per repo
 GIT_TIMEOUT = 60  # seconds
+PROGRAM_ENDINGS = (".exe", ".cmd", ".bat") if os.name == "nt" else ("",)
+EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 # All commands of this script; test_skills.py checks the skills against them.
 COMMANDS = ("config set", "config show", "start", "stop", "cursors", "ingest", "claim",
             "listed", "show", "record", "unsent", "sent", "failure", "status", "log",
@@ -120,32 +124,28 @@ class NoConfig(Exception):
     """There is no settings file yet."""
 
 
-class BadConfig(Exception):
-    """The settings are not valid. Carries one `<key>: <what is wrong>` per problem."""
+class Invalid(Exception):
+    """Something is not valid. Carries one text per problem."""
 
     def __init__(self, *problems):
         super().__init__("\n".join(problems))
         self.problems = problems
+
+
+class BadConfig(Invalid):
+    """The settings are not valid. Each problem is `<key>: <what is wrong>`."""
 
 
 class BadState(Exception):
     """The state file is damaged."""
 
 
-class BadInput(Exception):
-    """The messages for `ingest` are not valid. Carries one text per problem."""
-
-    def __init__(self, *problems):
-        super().__init__("\n".join(problems))
-        self.problems = problems
+class BadInput(Invalid):
+    """The messages for `ingest` are not valid."""
 
 
-class BadRecord(Exception):
-    """The findings are not valid. Carries one `<field>: <what is wrong>` per problem."""
-
-    def __init__(self, *problems):
-        super().__init__("\n".join(problems))
-        self.problems = problems
+class BadRecord(Invalid):
+    """The findings are not valid. Each problem is `<field>: <what is wrong>`."""
 
 
 class UnknownAlert(Exception):
@@ -164,13 +164,36 @@ class Locked(Exception):
     """Another command holds the lock."""
 
 
-class GitFailed(Exception):
-    """Git can't read a repo. The text is the reason, on one line."""
+class NoProgram(Exception):
+    """There is no such program that can be used. The text is the reason."""
+
+
+class ProgramFailed(Exception):
+    """A program failed. The text is the reason, on one line."""
 
 
 def emit(line):
     """Print one line; a line break in a value must not forge another one."""
     print(UNSAFE.sub(" ", line))
+
+
+def patiently(change, *paths, errors=PermissionError):
+    """Call `change` with the paths; on these errors try again for a moment.
+
+    Windows refuses to replace or remove what another process is looking at.
+    """
+    deadline = time.monotonic() + RETRY_FOR
+    while True:
+        try:
+            return change(*paths)
+        except errors:
+            if time.monotonic() >= deadline:
+                raise
+        time.sleep(0.02)
+
+
+def print_json(value):
+    print(json.dumps(value, ensure_ascii=False, indent=2))
 
 
 def write_json(path, value):
@@ -183,7 +206,7 @@ def write_json(path, value):
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, path)
+        patiently(os.replace, tmp, path)
     except BaseException:
         os.remove(tmp)
         raise
@@ -242,6 +265,8 @@ def _check_schedule(value):
     problems = _check_text(value)
     if problems:
         return problems
+    if re.search(r"[^\S ]", value):  # such as a no-break space, which cron doesn't split at
+        return ["must have only plain spaces between the fields"]
     fields = value.split()
     if len(fields) != len(CRON_FIELDS):
         return [f"must have 5 fields, not {len(fields)}"]
@@ -336,7 +361,7 @@ def cmd_config_set(args, stdin, now):
 
 
 def cmd_config_show(args, stdin, now):
-    print(json.dumps(load_config(args.data), ensure_ascii=False, indent=2))
+    print_json(load_config(args.data))
     return 0
 
 
@@ -361,6 +386,66 @@ def save_state(data, state):
     write_json(os.path.join(data, STATE_FILE), state)
 
 
+# The lock is a folder, and in it a folder with the name of its owner, a unique
+# text. To take over a lock that a crash left behind, a command first renames it.
+
+def _in_use(lock):
+    """Whether this lock has an owner and is not too old."""
+    try:
+        return time.time() - os.stat(lock).st_mtime <= LOCK_STALE and bool(os.listdir(lock))
+    except FileNotFoundError:
+        return False
+    except PermissionError:  # Windows, while the folder is being deleted
+        return True
+
+
+def _renamed_locks(lock):
+    folder, name = os.path.split(lock)
+    return [os.path.join(folder, x) for x in os.listdir(folder) if x.startswith(name + ".")]
+
+
+def _acquire(lock, owner):
+    """Create the lock; raises FileExistsError when another command has it."""
+    os.mkdir(lock)
+    try:
+        os.mkdir(os.path.join(lock, owner))
+        # A lock in use may have been renamed by `_take_over`, which puts it back.
+        if os.listdir(lock) != [owner] or any(map(_in_use, _renamed_locks(lock))):
+            raise FileExistsError(lock)
+    except OSError:
+        _release(lock, owner)
+        raise
+
+
+def _release(lock, owner):
+    """Remove the lock if it is still the owner's, whatever its name is now."""
+    with contextlib.suppress(OSError):  # the work is done; the lock goes stale
+        for folder in (lock, *_renamed_locks(lock)):
+            if os.path.isdir(os.path.join(folder, owner)):
+                patiently(os.rmdir, os.path.join(folder, owner))
+                # Windows may still see the owner's folder in it for a moment.
+                patiently(os.rmdir, folder, errors=OSError)
+                break
+
+
+def _take_over(lock):
+    """Remove a lock that is too old.
+
+    Since its age was read, another command may have done the same and created its
+    own lock. So look at the age again after the rename, which only one command can
+    do, and put a lock in use back. `_acquire` lets nobody in while it is renamed.
+    """
+    renamed = f"{lock}.{uuid.uuid4().hex}"
+    os.rename(lock, renamed)
+    while _in_use(renamed):
+        try:
+            os.rename(renamed, lock)
+            return
+        except OSError:  # a command that is about to give up has created the folder
+            time.sleep(0.01)
+    shutil.rmtree(renamed, ignore_errors=True)
+
+
 @contextlib.contextmanager
 def locked(data):
     """Hold the lock while the state is read, changed and saved; raises Locked.
@@ -368,28 +453,28 @@ def locked(data):
     Don't wait for input inside: a lock that is held for long is taken over.
     """
     lock = os.path.join(data, LOCK_FOLDER)
+    owner = uuid.uuid4().hex
     deadline = time.monotonic() + LOCK_WAIT
     while True:
         try:
-            os.mkdir(lock)
+            _acquire(lock, owner)
             break
-        except (FileExistsError, PermissionError) as e:
+        except (FileExistsError, FileNotFoundError, PermissionError) as e:
             # Windows refuses access for a moment while the folder is being deleted.
             error = e
         with contextlib.suppress(FileNotFoundError, PermissionError):  # just released
             if time.time() - os.stat(lock).st_mtime > LOCK_STALE:
-                os.rmdir(lock)
+                _take_over(lock)
                 continue
         if time.monotonic() >= deadline:
-            if isinstance(error, FileExistsError):
-                raise Locked()
-            raise error
+            if isinstance(error, PermissionError):
+                raise error
+            raise Locked()
         time.sleep(0.05)
     try:
         yield
     finally:
-        with contextlib.suppress(OSError):  # the work is done; the lock goes stale
-            os.rmdir(lock)
+        _release(lock, owner)
 
 
 def active_shift(state):
@@ -417,7 +502,8 @@ def iso_time(seconds):
 
 
 def utc_time(seconds):
-    return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # Unlike `fromtimestamp`, this takes a time before 1970 on Windows too.
+    return (EPOCH + timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _without_last_parentheses(title):
@@ -530,11 +616,14 @@ def take_alert(alerts, item, now):
     latest = {k: item[k] for k in ("text", "link", "monitor_url")}
     if entry is None:
         alerts[key] = dict(latest, key=key, title=title, channel=item["channel"],
-                           first_ts=item["ts"], last_ts=item["ts"], count=1, state="pending",
-                           resolved=False, claimed_at=None, investigated_at=None, analysis=None)
+                           first_ts=item["ts"], fired_ts=item["ts"], last_ts=item["ts"],
+                           count=1, state="pending", resolved=False, claimed_at=None,
+                           investigated_at=None, analysis=None)
         return f"NEW: {key} {title}"
     was_resolved = entry["resolved"]
     entry.update(latest, last_ts=item["ts"], count=entry["count"] + 1, resolved=False)
+    if was_resolved:  # state files of earlier versions don't have this field
+        entry["fired_ts"] = item["ts"]
     word = "REPEAT"
     if was_resolved and entry["state"] not in ("pending", "investigating"):
         investigated = entry["investigated_at"]
@@ -624,10 +713,6 @@ def find_alerts(state, keys):
 
 def oldest_first(entries):
     return sorted(entries, key=lambda entry: Decimal(entry["first_ts"]))
-
-
-def print_json(value):
-    print(json.dumps(value, ensure_ascii=False, indent=2))
 
 
 def cmd_claim(args, stdin, now):
@@ -823,35 +908,48 @@ def cmd_log(args, stdin, now):
     return 0
 
 
-def find_git():
-    path = shutil.which("git")
-    # Windows also looks in the current folder, which may be a repo with any content.
-    if path is None or not os.path.isabs(path):
-        raise GitFailed("git is not installed")
-    if path.lower().endswith((".cmd", ".bat")):  # Windows would run it through a shell
-        raise GitFailed("git is a .cmd file, install the git.exe binary")
-    return path
+def find_program(name, prefix=""):
+    """The path of a program; raises NoProgram. `prefix` starts the reason.
+
+    Only the absolute folders in PATH count. `shutil.which` also looks in the current
+    folder on Windows, which may be a repo with any content.
+    """
+    for folder in os.environ.get("PATH", os.defpath).split(os.pathsep):
+        for ending in PROGRAM_ENDINGS if os.path.isabs(folder) else ():
+            path = os.path.join(folder, name + ending)
+            if os.path.isfile(path) and os.access(path, os.X_OK):
+                if ending in (".cmd", ".bat"):  # Windows would run it through a shell
+                    raise NoProgram(f"{name} is a .cmd file, install the {name}.exe binary")
+                return path
+    raise NoProgram(prefix + "not installed")
+
+
+def run_program(command, timeout, prefix=""):
+    """The output, as bytes; raises ProgramFailed. `prefix` starts a reason of our own."""
+    try:
+        done = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise ProgramFailed(f"{prefix}timed out after {timeout} seconds") from None
+    except (OSError, ValueError) as e:  # ValueError: a null character in an argument
+        raise ProgramFailed(f"{prefix}can't be started: {e}") from None
+    if done.returncode != 0:
+        lines = done.stderr.decode("utf-8", "replace").splitlines()
+        raise ProgramFailed(next((line.strip() for line in lines if line.strip()),
+                                 f"{prefix}exit code {done.returncode}"))
+    return done.stdout
 
 
 def recent_commits(repo, since):
-    """One line per commit since this time (seconds), latest first; raises GitFailed."""
-    try:
-        done = subprocess.run(
-            [find_git(), "-C", repo, "log", "--exclude=refs/stash", "--all",
-             f"--since={utc_time(since)}",
-             f"--max-count={COMMIT_LIMIT}", "--no-show-signature", "--encoding=UTF-8",
-             "--format=%h %cI %s"],
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            timeout=GIT_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        raise GitFailed(f"git timed out after {GIT_TIMEOUT} seconds") from None
-    except OSError as e:
-        raise GitFailed(f"git can't be started: {e}") from None
-    if done.returncode != 0:
-        lines = done.stderr.decode("utf-8", "replace").splitlines()
-        raise GitFailed(next((line.strip() for line in lines if line.strip()),
-                             f"git exit code {done.returncode}"))
-    return [line for line in done.stdout.decode("utf-8", "replace").split("\n") if line]
+    """One line per commit since this time (seconds), latest first.
+
+    Raises NoProgram or ProgramFailed.
+    """
+    out = run_program(
+        [find_program("git", "git is "), "-C", repo, "log", "--exclude=refs/stash", "--all",
+         f"--since={utc_time(since)}", f"--max-count={COMMIT_LIMIT}", "--no-show-signature",
+         "--encoding=UTF-8", "--format=%h %cI %s"], GIT_TIMEOUT, "git ")
+    return [line for line in out.decode("utf-8", "replace").split("\n") if line]
 
 
 def cmd_commits(args, stdin, now):
@@ -859,7 +957,7 @@ def cmd_commits(args, stdin, now):
     for repo in load_config(args.data)["repos"]:
         try:
             commits = recent_commits(repo, since)
-        except GitFailed as e:
+        except (NoProgram, ProgramFailed) as e:
             emit(f"SKIPPED: {repo} {e}")
             continue
         emit(f"REPO: {repo}")

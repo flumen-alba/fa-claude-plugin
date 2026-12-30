@@ -1,6 +1,7 @@
 """Tests for datadog.py. Run: python3 -m unittest discover -s plugins/fa-general/skills/oncall-setup
 
-They never start the real `pup`: `subprocess.run` is always replaced.
+They never start the real `pup`: `subprocess.run` is always replaced, and PATH has
+only an empty file with this name.
 """
 import contextlib
 import io
@@ -17,12 +18,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from datadog import (LOGIN, log_query, main, metric_query, monitor_fields,  # noqa: E402
                      period, service_of)
-from oncall import main as oncall_main, write_json  # noqa: E402
+from oncall import PROGRAM_ENDINGS, main as oncall_main, write_json  # noqa: E402
 
 NOW = 1767000000.0  # 2025-12-29T09:20:00Z
 FIRST = NOW - 600
-PUP = os.path.abspath(os.path.join(HERE, "no-such-folder", "pup"))
-START = [PUP, "--read-only", "--enable-pii-redaction", "--output", "json"]
+START = ["--read-only", "--enable-pii-redaction", "--output", "json"]
 CHECK = ["logs", "search", "--query", "status:error", "--from", "1h", "--limit", "1"]
 LOGIN_TEXT = ("LOGIN: Datadog can't be queried. If your login has expired, run: "
               "pup auth login --read-only")
@@ -45,15 +45,20 @@ class DatadogTest(unittest.TestCase):
         self.data = tmp.name
         self.answers = {}  # the first word of a query -> an answer, bytes or an exception
         self.calls = []  # the arguments after the fixed start
-        self.found = PUP
-        for name, new in (("shutil.which", lambda name: self.found), ("subprocess.run", self.pup)):
-            patch = mock.patch("datadog." + name, new)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.program = os.path.join(folder.name, "pup" + PROGRAM_ENDINGS[0])
+        with open(self.program, "w"):
+            pass
+        os.chmod(self.program, 0o755)
+        for patch in (mock.patch.dict(os.environ, PATH=folder.name),
+                      mock.patch("oncall.subprocess.run", self.pup)):
             patch.start()
             self.addCleanup(patch.stop)
         self.alert(LINK + TIMES)
 
     def pup(self, command, **options):
-        self.assertEqual(command[:5], START)
+        self.assertEqual(command[:5], [self.program] + START)
         self.assertNotIn("shell", options)
         self.assertEqual((options["timeout"], options["stdin"]), (60, subprocess.DEVNULL))
         arguments = command[5:]
@@ -68,10 +73,11 @@ class DatadogTest(unittest.TestCase):
             answer = json.dumps(answer).encode("utf-8")
         return subprocess.CompletedProcess(command, 0, answer, b"a warning")
 
-    def alert(self, url, key="0123456789"):
+    def alert(self, url, key="0123456789", **changes):
         write_json(os.path.join(self.data, "oncall-state.json"), {
             "shift": None, "cursors": {},
-            "alerts": {key: {"key": key, "monitor_url": url, "first_ts": f"{FIRST:.6f}"}}})
+            "alerts": {key: dict({"key": key, "monitor_url": url, "first_ts": f"{FIRST:.6f}"},
+                                 **changes)}})
 
     def run_main(self, *args, stdin=""):
         out = io.StringIO()
@@ -97,6 +103,16 @@ class DatadogTest(unittest.TestCase):
         with open(self.path(name), encoding="utf-8") as f:
             return json.load(f)
 
+    def unusable(self):
+        """Put files that are no usable `pup` in its place: the ending and the reason."""
+        cmd = "pup is a .cmd file, install the pup.exe binary"
+        with mock.patch("oncall.PROGRAM_ENDINGS", (".exe", ".cmd", ".bat")):
+            for ending, reason in ((".txt", "not installed"), (".cmd", cmd), (".bat", cmd)):
+                path = os.path.join(os.path.dirname(self.program), "pup" + ending)
+                os.rename(self.program, path)
+                self.program = path
+                yield ending, reason
+
     # check
 
     def test_check_ok(self):
@@ -116,11 +132,8 @@ class DatadogTest(unittest.TestCase):
                 self.assertEqual(self.run_main("check"), (3, ["PUP: " + reason, LOGIN_TEXT]))
 
     def test_check_without_a_usable_pup(self):
-        cmd = "pup is a .cmd file, install the pup.exe binary"
-        for found, reason in ((None, "not installed"), (PUP + ".cmd", cmd), (PUP + ".BAT", cmd),
-                              (os.path.join(".", "pup.EXE"), "not installed")):
-            with self.subTest(found=found):
-                self.found = found
+        for ending, reason in self.unusable():
+            with self.subTest(ending=ending):
                 self.assertEqual(self.run_main("check"), (3, ["PUP: " + reason]))
         self.assertEqual(self.calls, [])
 
@@ -172,6 +185,22 @@ class DatadogTest(unittest.TestCase):
         self.fetch(METRIC)
         self.assertEqual(self.calls[1][-4:], ["--from", "2025-12-29T08:10:00Z",
                                               "--to", "2025-12-29T09:20:00Z"])
+
+    def test_link_without_times_of_an_alert_that_came_back(self):
+        self.alert(LINK, first_ts=f"{NOW - 5 * 24 * 3600:.6f}", fired_ts=f"{FIRST:.6f}")
+        self.fetch(METRIC)
+        self.assertEqual(self.calls[1][-4:], ["--from", "2025-12-29T08:10:00Z",
+                                              "--to", "2025-12-29T09:20:00Z"])
+
+    def test_link_with_escaped_ampersands(self):
+        link = LINK + TIMES.replace("&", "&amp;")
+        self.alert(link)
+        for key in ("0123456789", "manual"):
+            with self.subTest(key=key):
+                self.calls.clear()
+                self.fetch(METRIC, key=key, stdin=link)
+                self.assertEqual(self.calls[0], ["monitors", "get", "42"])
+                self.assertEqual(self.calls[1][-4:], PERIOD)
 
     def test_alert_stored_by_ingest(self):
         self.data = os.path.join(self.data, "real")  # without the state file of setUp
@@ -262,10 +291,8 @@ class DatadogTest(unittest.TestCase):
         self.assertNotIn(CHECK, self.calls)
 
     def test_fetch_without_a_usable_pup(self):
-        for found, reason in ((None, "not installed"),
-                              (PUP + ".CMD", "pup is a .cmd file, install the pup.exe binary")):
-            with self.subTest(found=found):
-                self.found = found
+        for ending, reason in self.unusable():
+            with self.subTest(ending=ending):
                 self.assertEqual(self.fetch(), [f"SKIPPED: {n} pup: {reason}" for n in
                                                 ("monitor", "metric", "logs", "changes")])
         self.assertEqual(self.calls, [])
@@ -305,11 +332,11 @@ class DatadogTest(unittest.TestCase):
             f.write("import json, sys\n"
                     "a = sys.argv[1:]\n"
                     f"print(json.dumps({json.dumps(monitor)} if 'monitors' in a else a))\n")
-        with mock.patch("datadog.subprocess.run", lambda command, **options: REAL_RUN(
+        with mock.patch("oncall.subprocess.run", lambda command, **options: REAL_RUN(
                 [sys.executable, "-I", fake] + command[1:], **options)):
             self.fetch()
         self.assertEqual(self.saved("metric"),
-                         START[1:] + ["metrics", "query", "--query", metric] + PERIOD)
+                         START + ["metrics", "query", "--query", metric] + PERIOD)
 
     def test_query_that_looks_like_an_option(self):
         self.fetch({"type": "log alert", "query": 'logs("-status:info").last("5m") > 1'})
@@ -359,6 +386,7 @@ class ParseTest(unittest.TestCase):
         for fields, expected in (
                 ("?from_ts=1766995200000", ("2025-12-29T07:00:00Z", "2025-12-29T09:20:00Z")),
                 ("?to_ts=1766998800000", ("2025-12-29T08:10:00Z", "2025-12-29T09:00:00Z")),
+                ("?from_ts=0000000000000", ("1969-12-31T23:00:00Z", "2025-12-29T09:20:00Z")),
                 ("?from_ts=1766995200", ("2025-12-29T08:10:00Z", "2025-12-29T09:20:00Z")),
                 ("?from_ts=9999999999999&to_ts=1766998800000",
                  ("2025-12-29T08:10:00Z", "2025-12-29T09:20:00Z"))):
