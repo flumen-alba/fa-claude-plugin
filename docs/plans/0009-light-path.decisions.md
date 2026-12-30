@@ -371,3 +371,15 @@
 - By: auto
 - Cost if wrong: edit one sentence
 - Date: 2026-12-29
+
+## Cleanup — fix three findings, render the diagram and rehearse once
+
+- Class: C3
+- Rule: rule 4 (adds work the plan does not decide; always asked)
+- Basis: none
+- Source: cleanup
+- Options: fix the `write-plan` mark; fix `verify.py` file names; wrap the README line; render the diagram; test leaving the light path; drop
+- Choice: fix the first three in S5; render the diagram once and rehearse leaving the light path once in a throwaway repo, neither added to the repo
+- By: user
+- Cost if wrong: revert one commit
+- Date: 2026-12-29
