@@ -2027,3 +2027,87 @@
 - By: auto
 - Cost if wrong: edit the form of the draft
 - Date: 2026-12-30
+
+## S11 — Subsections in the README section
+
+- Class: C2
+- Rule: rule 3 (layout of a text)
+- Basis: none
+- Source: assumption
+- Options: five subsections; one section without subheadings
+- Choice: "What to connect", "Schedule", "Limits of the monitor", "Permission rules", "Stored data"
+- By: auto
+- Cost if wrong: edit the headings
+- Date: 2026-12-30
+
+## S11 — The data folder's full path
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "where settings and state are stored"
+- Source: assumption
+- Options: the full path; only the file names
+- Choice: `~/.claude/plugins/data/fa-general-flumen-alba/`, the folder an installed copy uses
+- By: auto
+- Cost if wrong: edit one line
+- Date: 2026-12-30
+
+## S11 — Limits the step doesn't list
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-setup/oncall.py:89-90 (`CLAIM_LIMIT`, `STORM_OVER`); spec: "the monitor's limits"
+- Source: assumption
+- Options: name them; leave them out
+- Choice: 4 alerts per check, titles only for the rest of more than 5, nothing caught up after `stop`
+- By: auto
+- Cost if wrong: delete two bullets
+- Date: 2026-12-30
+
+## S11 — Direct messages without asking
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-monitor/SKILL.md:215
+- Source: assumption
+- Options: say it next to the rule for channels; only the rule for channels
+- Choice: say it next to the rule for channels
+- By: auto
+- Cost if wrong: edit one sentence
+- Date: 2026-12-30
+
+## S11 — How long Datadog answers are kept
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-setup/datadog.py:187-198 (old answers are removed by the next query)
+- Source: assumption
+- Options: removed at the next query after 7 days; "for 7 days" as in the plan
+- Choice: removed at the next query after 7 days, and delete the folder by hand after dropping Datadog
+- By: auto
+- Cost if wrong: edit one bullet
+- Date: 2026-12-30
+
+## S11 — Alerts from outside the hours
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-setup/oncall.py, `cmd_start` (a new shift reads from its start on)
+- Source: assumption
+- Options: with the condition that a shift is active; without it, as in the plan
+- Choice: with the condition that a shift is active
+- By: auto
+- Cost if wrong: edit one sentence
+- Date: 2026-12-30
+
+## S11 — Place of the note in Appendix 1
+
+- Class: C2
+- Rule: rule 3 (layout of a text)
+- Basis: convention
+- Source: assumption
+- Options: a bullet of its own; in the "Sounds." bullet
+- Choice: a bullet of its own after "Sounds."
+- By: auto
+- Cost if wrong: move one sentence
+- Date: 2026-12-30
