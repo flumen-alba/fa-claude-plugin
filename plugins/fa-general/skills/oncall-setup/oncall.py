@@ -7,6 +7,15 @@ Usage:
   python3 oncall.py --data FOLDER stop          end the shift, keep the alerts
   python3 oncall.py --data FOLDER cursors       print how far each channel was read
   python3 oncall.py --data FOLDER ingest        take in the Slack messages on stdin
+  python3 oncall.py --data FOLDER claim [--limit N]  give out alerts to investigate
+  python3 oncall.py --data FOLDER listed KEY...      the user has the titles of these alerts
+  python3 oncall.py --data FOLDER show KEY           print one alert
+  python3 oncall.py --data FOLDER record KEY         save the findings on stdin
+  python3 oncall.py --data FOLDER unsent             print the alerts with findings to send
+  python3 oncall.py --data FOLDER sent KEY...        the user has the findings of these alerts
+  python3 oncall.py --data FOLDER failure            a check failed, for the reason on stdin
+  python3 oncall.py --data FOLDER status             print the shift and the number of alerts
+  python3 oncall.py --data FOLDER log                print the shift log as Markdown
 
 FOLDER is the plugin's data folder; it is created when missing. The settings
 are in `oncall.json` there, the shift and the alerts in `oncall-state.json`.
@@ -25,8 +34,24 @@ with its input is one line `INGEST: <what is wrong>`, and nothing is saved.
 Without an active shift, `cursors` and `ingest` print `NO SHIFT`. When another
 command holds the lock for too long, a command prints `LOCKED`.
 
+`claim` prints a JSON list of the oldest alerts that wait for an investigation,
+or whose investigation began 20 minutes ago or more and left no findings. When
+more than 5 alerts wait, it prints `{"storm": [...], "alerts": [...]}`, where
+`storm` has the key and title of each alert that still waits. `listed` prints
+`LISTED: <key>` for each alert that was waiting, so nobody investigates it unasked.
+
+`record` reads a JSON object with `cause`, `confidence`, `evidence`, `impact`,
+`next_steps` and `not_checked`, and prints `RECORDED: <key>`. Each problem with
+it is one line `RECORD: <field>: <what is wrong>`, and nothing is saved. `sent`
+prints `SENT: <key>` for each alert that had findings to send, and leaves the
+others as they are. An unknown key prints `NO ALERT: <key>`, and nothing is saved.
+
+`failure` prints `NOTIFY` when the user must hear about it, at most once in 60
+minutes until an `ingest` succeeds, otherwise `QUIET`. `log` is about the active
+shift or the last one, and prints `NO SHIFT` when there was none.
+
 Exit codes: 0 done, 1 a file can't be read or written, 2 bad settings, input or
-usage, 3 no settings or no active shift, 4 locked.
+usage, or an unknown key, 3 no settings or no shift, 4 locked.
 """
 import argparse
 import contextlib
@@ -48,6 +73,12 @@ LOCK_WAIT = 5  # seconds to wait for another command
 LOCK_STALE = 30  # seconds after which a lock was left behind by a crash
 REFIRED_WITHIN = 24 * 3600  # seconds in which the findings of an alert still hold
 KEEP_RESOLVED = 7 * 24 * 3600
+CLAIM_EXPIRES = 20 * 60  # seconds after which an investigation was left behind by a crash
+CLAIM_LIMIT = 4
+STORM_OVER = 5  # more waiting alerts than this are a storm
+NOTIFY_AGAIN = 60 * 60  # seconds between two messages about failing checks
+STATES = ("pending", "investigating", "analyzed", "listed", "notified")
+CONFIDENCES = ("high", "medium", "low")
 NO_TEXT = "(no text)"  # the title of an alert without any text
 ALERT_SOURCES = ("grafana", "datadog")  # the tools the skills can query
 CRON_FIELDS = (("minute", 0, 59), ("hour", 0, 23), ("day of month", 1, 31),
@@ -90,8 +121,24 @@ class BadInput(Exception):
         self.problems = problems
 
 
+class BadRecord(Exception):
+    """The findings are not valid. Carries one `<field>: <what is wrong>` per problem."""
+
+    def __init__(self, *problems):
+        super().__init__("\n".join(problems))
+        self.problems = problems
+
+
+class UnknownAlert(Exception):
+    """There are no alerts with these keys."""
+
+    def __init__(self, *keys):
+        super().__init__("\n".join(keys))
+        self.keys = keys
+
+
 class NoShift(Exception):
-    """No shift is active."""
+    """No shift is active, or none was ever started."""
 
 
 class Locked(Exception):
@@ -532,10 +579,222 @@ def cmd_ingest(args, stdin, now):
             state["cursors"][channel] = item["ts"]
             if item["alert"]:
                 lines.append(take_alert(state["alerts"], item, now))
+        state.pop("failed_at", None)
         save_state(args.data, state)
     for line in filter(None, lines):
         emit(line)
     return 0
+
+
+def find_alerts(state, keys):
+    """The entries with these keys, each once; UnknownAlert when one doesn't exist."""
+    keys = list(dict.fromkeys(keys))
+    unknown = [key for key in keys if key not in state["alerts"]]
+    if unknown:
+        raise UnknownAlert(*unknown)
+    return [state["alerts"][key] for key in keys]
+
+
+def oldest_first(entries):
+    return sorted(entries, key=lambda entry: Decimal(entry["first_ts"]))
+
+
+def print_json(value):
+    print(json.dumps(value, ensure_ascii=False, indent=2))
+
+
+def cmd_claim(args, stdin, now):
+    with locked(args.data):
+        state = load_state(args.data)
+        waiting = oldest_first(
+            entry for entry in state["alerts"].values()
+            if entry["state"] == "pending" or (entry["state"] == "investigating"
+                                               and now - entry["claimed_at"] >= CLAIM_EXPIRES))
+        pending = [entry for entry in waiting if entry["state"] == "pending"]
+        claimed = waiting[:args.limit]
+        for entry in claimed:
+            entry.update(state="investigating", claimed_at=now)
+        if claimed:
+            save_state(args.data, state)
+    if len(pending) > STORM_OVER:
+        others = [{"key": entry["key"], "title": entry["title"]}
+                  for entry in pending if entry["state"] == "pending"]
+        print_json({"storm": others, "alerts": claimed})
+    else:
+        print_json(claimed)
+    return 0
+
+
+def cmd_listed(args, stdin, now):
+    with locked(args.data):
+        state = load_state(args.data)
+        entries = [entry for entry in find_alerts(state, args.keys) if entry["state"] == "pending"]
+        for entry in entries:
+            entry["state"] = "listed"
+        save_state(args.data, state)
+    for entry in entries:
+        emit(f"LISTED: {entry['key']}")
+    return 0
+
+
+def cmd_show(args, stdin, now):
+    entry, = find_alerts(load_state(args.data), [args.key])
+    print_json(entry)
+    return 0
+
+
+def _check_string(value):
+    return [] if isinstance(value, str) else ["must be a text"]
+
+
+def _check_strings(value):
+    if isinstance(value, list) and all(isinstance(x, str) for x in value):
+        return []
+    return ["must be a list of texts"]
+
+
+def _check_confidence(value):
+    return [] if value in CONFIDENCES else ["must be one of: " + ", ".join(CONFIDENCES)]
+
+
+ANALYSIS_KEYS = {
+    "cause": _check_string,
+    "confidence": _check_confidence,
+    "evidence": _check_strings,
+    "impact": _check_string,
+    "next_steps": _check_strings,
+    "not_checked": _check_strings,
+}
+
+
+def parse_analysis(data):
+    """The findings in `data` (bytes), without unknown fields; BadRecord otherwise."""
+    try:
+        found = json.loads(data.decode("utf-8-sig"))
+    except (ValueError, RecursionError) as e:
+        raise BadRecord(f"input: not JSON: {e}") from None
+    if not isinstance(found, dict):
+        raise BadRecord("input: must be a JSON object")
+    problems = [f"{key}: {problem}" for key, check in ANALYSIS_KEYS.items()
+                for problem in (check(found[key]) if key in found else ["is missing"])]
+    if problems:
+        raise BadRecord(*problems)
+
+    def clean(value):  # UTF-8 can't hold half an emoji
+        if isinstance(value, list):
+            return [clean(x) for x in value]
+        return SURROGATE.sub("\ufffd", value)
+    return {key: clean(found[key]) for key in ANALYSIS_KEYS}
+
+
+def cmd_record(args, stdin, now):
+    content = read_stdin(stdin)
+    with locked(args.data):
+        state = load_state(args.data)
+        entry, = find_alerts(state, [args.key])
+        entry.update(analysis=parse_analysis(content), state="analyzed", investigated_at=now)
+        save_state(args.data, state)
+    emit(f"RECORDED: {args.key}")
+    return 0
+
+
+def cmd_unsent(args, stdin, now):
+    alerts = load_state(args.data)["alerts"].values()
+    print_json(oldest_first(entry for entry in alerts if entry["state"] == "analyzed"))
+    return 0
+
+
+def cmd_sent(args, stdin, now):
+    with locked(args.data):
+        state = load_state(args.data)
+        # An alert that is still waiting must not be marked as sent.
+        entries = [entry for entry in find_alerts(state, args.keys) if entry["state"] == "analyzed"]
+        for entry in entries:
+            entry["state"] = "notified"
+        save_state(args.data, state)
+    for entry in entries:
+        emit(f"SENT: {entry['key']}")
+    return 0
+
+
+def cmd_failure(args, stdin, now):
+    read_stdin(stdin)  # the caller tells the user the reason; only the time is kept
+    with locked(args.data):
+        state = load_state(args.data)
+        failed_at = state.get("failed_at")
+        notify = failed_at is None or now - failed_at >= NOTIFY_AGAIN
+        if notify:
+            state["failed_at"] = now
+            save_state(args.data, state)
+    emit("NOTIFY" if notify else "QUIET")
+    return 0
+
+
+def cmd_status(args, stdin, now):
+    state = load_state(args.data)
+    shift = state["shift"]
+    if not shift:
+        emit("NO SHIFT")
+    elif active_shift(state):
+        emit(f"SHIFT: active since {iso_time(shift['started'])}")
+    else:
+        emit(f"SHIFT: stopped {iso_time(shift['stopped'])}")
+    alerts = state["alerts"].values()
+    for name in STATES:
+        count = sum(entry["state"] == name for entry in alerts)
+        if count:
+            emit(f"{name}: {count}")
+    emit(f"open: {sum(not entry['resolved'] for entry in alerts)}")
+    return 0
+
+
+def log_entry(entry):
+    """The Markdown lines about one alert."""
+    lines = ["", f"### {entry['title'] or '(no title)'}", "",
+             f"- Count: {entry['count']}",
+             f"- First: {iso_time(float(entry['first_ts']))}",
+             f"- Last: {iso_time(float(entry['last_ts']))}",
+             f"- Link: {entry['link'] or 'none'}"]
+    found = entry["analysis"]
+    if not found:
+        return lines + ["- Cause: not investigated"]
+    lines += [f"- Cause: {found['cause'] or 'none'}",
+              f"- Confidence: {found['confidence']}",
+              f"- Impact: {found['impact'] or 'none'}"]
+    if not found["next_steps"]:
+        return lines + ["- Next steps: none"]
+    return lines + ["- Next steps:"] + [f"  - {step}" for step in found["next_steps"]]
+
+
+def cmd_log(args, stdin, now):
+    state = load_state(args.data)
+    shift = state["shift"]
+    if not shift:
+        raise NoShift()
+    # Compared like the cursors, so that every alert of this shift is in.
+    started = Decimal(slack_ts(shift["started"]))
+    alerts = oldest_first(state["alerts"].values())
+    sections = (("Open", [e for e in alerts if not e["resolved"]]),
+                ("Resolved", [e for e in alerts
+                              if e["resolved"] and Decimal(e["last_ts"]) > started]))
+    end = "still active" if active_shift(state) else f"ended {iso_time(shift['stopped'])}"
+    lines = [f"Shift: started {iso_time(shift['started'])}, {end}"]
+    for name, entries in sections:
+        lines += ["", f"## {name}"]
+        for entry in entries:
+            lines += log_entry(entry)
+        if not entries:
+            lines += ["", "none"]
+    for line in lines:
+        emit(line)
+    return 0
+
+
+def at_least_one(text):
+    number = int(text)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
 
 
 def parser():
@@ -553,6 +812,28 @@ def parser():
                    ).set_defaults(run=cmd_cursors)
     sub.add_parser("ingest", help="take in the JSON list of messages on stdin"
                    ).set_defaults(run=cmd_ingest)
+    claim = sub.add_parser("claim", help="give out the oldest alerts to investigate")
+    claim.add_argument("--limit", type=at_least_one, default=CLAIM_LIMIT, metavar="N",
+                       help="how many alerts at most (default: %(default)s)")
+    claim.set_defaults(run=cmd_claim)
+    for name, run, text in (
+            ("listed", cmd_listed, "the user has the titles of these alerts"),
+            ("sent", cmd_sent, "the user has the findings of these alerts")):
+        command = sub.add_parser(name, help=text)
+        command.add_argument("keys", nargs="+", metavar="KEY")
+        command.set_defaults(run=run)
+    for name, run, text in (
+            ("show", cmd_show, "print one alert as JSON"),
+            ("record", cmd_record, "save the findings, a JSON object on stdin")):
+        command = sub.add_parser(name, help=text)
+        command.add_argument("key", metavar="KEY")
+        command.set_defaults(run=run)
+    for name, run, text in (
+            ("unsent", cmd_unsent, "print the alerts with findings to send"),
+            ("failure", cmd_failure, "a check failed, for the reason on stdin"),
+            ("status", cmd_status, "print the shift and the number of alerts"),
+            ("log", cmd_log, "print the shift log as Markdown")):
+        sub.add_parser(name, help=text).set_defaults(run=run)
     return p
 
 
@@ -575,6 +856,14 @@ def main(argv, stdin=None, now=None):
     except BadInput as e:
         for problem in e.problems:
             emit(f"INGEST: {problem}")
+        return 2
+    except BadRecord as e:
+        for problem in e.problems:
+            emit(f"RECORD: {problem}")
+        return 2
+    except UnknownAlert as e:
+        for key in e.keys:
+            emit(f"NO ALERT: {key}")
         return 2
     except NoShift:
         emit("NO SHIFT")

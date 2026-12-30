@@ -15,8 +15,8 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "oncall.py")
 sys.path.insert(0, HERE)
-from oncall import (BadConfig, NoConfig, load_config, load_state, main, monitor_id,  # noqa: E402
-                    parse_title, write_json)
+from oncall import (BadConfig, NoConfig, iso_time, load_config, load_state, main,  # noqa: E402
+                    monitor_id, parse_title, write_json)
 
 
 class ConfigTest(unittest.TestCase):
@@ -191,6 +191,9 @@ NOW = 1767000000.0
 DAY = 24 * 3600
 GRAFANA = "https://grafana.example/alerting/grafana/%s/view?orgId=1"
 DATADOG = "https://datadog.example/monitors/%s?event_id=%s&from_ts=1767000000000"
+
+ANALYSIS = {"cause": "été", "confidence": "medium", "evidence": ["log line"],
+            "impact": "slow pages", "next_steps": ["restart"], "not_checked": []}
 
 
 class ShiftTest(unittest.TestCase):
@@ -554,9 +557,10 @@ class ShiftTest(unittest.TestCase):
         for content in (b"{", b"\xff", b"[]", b"{}", b'{"shift": null, "cursors": [], "alerts": {}}'):
             with open(self.file, "wb") as f:
                 f.write(content)
-            for command in ("start", "stop", "cursors", "ingest"):
+            for command in ("start", "stop", "cursors", "ingest", "claim", "listed k", "show k",
+                            "record k", "unsent", "sent k", "failure", "status", "log"):
                 with self.subTest(content=content, command=command):
-                    code, out = self.run_main(command, stdin="[]")
+                    code, out = self.run_main(*command.split(), stdin="[]")
                     self.assertEqual(code, 1, out)
                     self.assertTrue(out.startswith("ERROR: oncall-state.json: "), out)
             self.assertEqual(self.content(), content)
@@ -569,6 +573,246 @@ class ShiftTest(unittest.TestCase):
                              (1, "ERROR: in use\n"))
         self.assertEqual(self.ingest(message), ["NEW: Slow"])
 
+    # Claims and findings
+
+    def fire(self, *titles):
+        """Take in one new alert per title; their keys."""
+        self.start()
+        before = set(load_state(self.data)["alerts"])
+        self.ingest(*(self.message(i, title) for i, title in enumerate(titles, 1)))
+        return [a["key"] for a in self.alerts() if a["key"] not in before]
+
+    def run_json(self, *args, now=NOW):
+        code, out = self.run_main(*args, now=now)
+        self.assertEqual(code, 0, out)
+        return json.loads(out)
+
+    def titles(self, *args, now=NOW):
+        return [entry["title"] for entry in self.run_json(*args, now=now)]
+
+    def record(self, key, now=NOW, **changes):
+        self.assertEqual(self.run_main("record", key, stdin=json.dumps(dict(ANALYSIS, **changes)),
+                                       now=now), (0, f"RECORDED: {key}\n"))
+
+    def test_claim_is_given_out_again_after_20_minutes(self):
+        self.fire("Slow")
+        entry, = self.run_json("claim")
+        self.assertEqual((entry["state"], entry["claimed_at"]), ("investigating", NOW))
+        self.assertEqual(entry, self.alert())
+        self.assertEqual(self.run_json("claim", now=NOW + 19 * 60), [])
+        again, = self.run_json("claim", now=NOW + 20 * 60)
+        self.assertEqual((again["key"], again["claimed_at"]), (entry["key"], NOW + 20 * 60))
+        self.assertEqual(self.run_json("claim", now=NOW + 39 * 60), [])
+
+    def test_repeats_are_claimed_once(self):
+        self.start()
+        message = self.message(1, "[FIRING:1] Slow")
+        self.ingest(message)
+        self.assertEqual(self.titles("claim"), ["Slow"])
+        self.ingest(message, self.message(2, "[FIRING:1] Slow"))
+        self.assertEqual(self.titles("claim"), [])
+
+    def test_from_claim_to_sent(self):
+        key, = self.fire("Slow")
+        self.assertEqual(self.titles("claim"), ["Slow"])
+        self.assertEqual(self.run_json("unsent"), [])
+        self.run_main("stop")  # an investigation may end after the shift
+        self.record(key, now=NOW + 60)
+        entry, = self.run_json("unsent")
+        self.assertEqual((entry["state"], entry["investigated_at"], entry["analysis"]),
+                         ("analyzed", NOW + 60, ANALYSIS))
+        self.assertEqual(self.run_json("show", key), entry)
+        self.assertEqual(self.run_json("claim", now=NOW + DAY), [])
+        self.assertEqual(self.run_main("sent", key, key), (0, f"SENT: {key}\n"))
+        self.assertEqual(self.alert()["state"], "notified")
+        self.assertEqual(self.run_json("unsent"), [])
+        self.assertEqual(self.run_json("claim", now=NOW + DAY), [])
+
+    def test_sent_changes_only_alerts_with_findings(self):
+        slow, down = self.fire("Slow", "Down")
+        self.assertEqual(self.run_main("sent", slow), (0, ""))
+        self.assertEqual(self.run_json("show", slow)["state"], "pending")
+        self.record(down)
+        self.assertEqual(self.run_main("sent", slow, down), (0, f"SENT: {down}\n"))
+        self.assertEqual(self.titles("claim"), ["Slow"])
+
+    def test_claim_gives_the_oldest_up_to_the_limit(self):
+        self.start()
+        self.ingest(self.message(5, "c"), self.message(1, "b", channel="C2"))
+        self.ingest(self.message(0, "a", channel="C2", ts="1767000002"), self.message(6, "d"))
+        self.assertEqual(self.titles("claim", "--limit", "1"), ["b"])
+        self.assertEqual(self.titles("claim", "--limit", "2"), ["a", "c"])
+        self.assertEqual(self.titles("claim"), ["d"])
+        for limit in ("0", "-1", "x"):
+            with self.subTest(limit=limit), contextlib.redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit) as caught:
+                self.run_main("claim", "--limit", limit)
+            self.assertEqual(caught.exception.code, 2)
+
+    def test_claim_of_four_and_five(self):
+        self.fire(*"abcd")
+        self.assertEqual(self.titles("claim"), list("abcd"))
+        os.remove(self.file)
+        self.fire(*"abcde")
+        self.assertEqual(self.titles("claim"), list("abcd"))
+        self.assertEqual(self.titles("claim"), ["e"])
+
+    def test_storm(self):
+        for listed in (False, True):
+            with self.subTest(listed=listed):
+                keys = self.fire(*"abcdef")
+                found = self.run_json("claim")
+                self.assertEqual(found["storm"], [{"key": keys[4], "title": "e"},
+                                                  {"key": keys[5], "title": "f"}])
+                self.assertEqual([a["title"] for a in found["alerts"]], list("abcd"))
+                self.assertEqual({a["state"] for a in found["alerts"]}, {"investigating"})
+                if listed:  # the first alert is being investigated, so it isn't listed
+                    self.assertEqual(self.run_main("listed", keys[0], *keys[4:]),
+                                     (0, f"LISTED: {keys[4]}\nLISTED: {keys[5]}\n"))
+                    self.assertEqual(self.run_json("show", keys[0])["state"], "investigating")
+                self.assertEqual(self.titles("claim"), [] if listed else ["e", "f"])
+                os.remove(self.file)
+
+    def test_abandoned_claims_do_not_make_a_storm(self):
+        self.fire(*"abcdef")
+        self.run_json("claim", "--limit", "1")
+        self.assertEqual(self.titles("claim", now=NOW + 20 * 60), list("abcd"))
+
+    def test_unknown_key(self):
+        key, = self.fire("Slow")
+        before = self.content()
+        for command in ("listed", "show", "record", "sent"):
+            with self.subTest(command=command):
+                self.assertEqual(self.run_main(command, "nope", stdin=json.dumps(ANALYSIS)),
+                                 (2, "NO ALERT: nope\n"))
+        for command in ("listed", "sent"):
+            with self.subTest(command=command):
+                self.assertEqual(self.run_main(command, key, "x\nSENT: y", "z"),
+                                 (2, "NO ALERT: x SENT: y\nNO ALERT: z\n"))
+        self.assertEqual(self.content(), before)
+
+    def test_bad_findings_change_nothing(self):
+        key, = self.fire("Slow")
+        self.run_json("claim")
+        before = self.content()
+        cases = [("", "input: not JSON"), ("[]", "input: must be a JSON object"),
+                 ("[" * 200000, "input: not JSON")]
+        cases += [(json.dumps({k: v for k, v in ANALYSIS.items() if k != field}),
+                   f"{field}: is missing") for field in ANALYSIS]
+        cases += [(json.dumps(dict(ANALYSIS, **{field: value})), f"{field}: must be ")
+                  for field, value in (
+                      ("confidence", "certain"), ("confidence", "High"), ("confidence", None),
+                      ("confidence", ["high"]), ("cause", None), ("impact", ["x"]),
+                      ("evidence", "x"), ("next_steps", [1]), ("not_checked", None))]
+        for text, problem in cases:
+            with self.subTest(text=text[-150:]):
+                code, out = self.run_main("record", key, stdin=text)
+                self.assertEqual(code, 2, out)
+                self.assertTrue(out.startswith("RECORD: " + problem), out)
+                self.assertEqual(out.count("\n"), 1, out)
+                self.assertEqual(self.content(), before)
+        code, out = self.run_main("record", key, stdin='{"confidence": 1}')
+        self.assertEqual((code, out.count("\n")), (2, len(ANALYSIS)))
+
+    def test_findings_with_a_mark_extra_fields_and_half_an_emoji(self):
+        key, = self.fire("Slow")
+        text = json.dumps(dict(ANALYSIS, cause="a\ud83d", evidence=["\ud800"], more=1))
+        self.assertEqual(self.run_main("record", key, stdin="\ufeff" + text)[0], 0)
+        self.assertEqual(self.alert()["analysis"],
+                         dict(ANALYSIS, cause="a\ufffd", evidence=["\ufffd"]))
+
+    # Failures, status and log
+
+    def test_failure(self):
+        def failure(minutes):
+            code, out = self.run_main("failure", stdin="no \ud83d access", now=NOW + minutes * 60)
+            self.assertEqual(code, 0, out)
+            return out.strip()
+
+        self.assertEqual([failure(m) for m in (0, 5, 59, 60, 65)],
+                         ["NOTIFY", "QUIET", "QUIET", "NOTIFY", "QUIET"])
+        self.assertEqual(load_state(self.data)["failed_at"], NOW + 3600)
+        self.start()
+        self.assertEqual(self.run_main("ingest", stdin="{}")[0], 2)
+        self.assertEqual(failure(66), "QUIET")
+        self.ingest()
+        self.assertEqual([failure(67), failure(68)], ["NOTIFY", "QUIET"])
+
+    def test_status(self):
+        self.assertEqual(self.run_main("status"), (0, "NO SHIFT\nopen: 0\n"))
+        self.fire(*"abc")
+        self.ingest(self.message(9, "Resolved: b"))
+        self.run_json("claim", "--limit", "1")
+        code, out = self.run_main("status")
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"^SHIFT: active since 20\S+\npending: 2\ninvestigating: 1\nopen: 2\n$")
+        self.run_main("stop")
+        self.assertRegex(self.run_main("status")[1], r"^SHIFT: stopped 20\S+\npending: 2\n")
+
+    def test_log(self):
+        keys = self.fire("Slow", "Down", "Odd")
+        self.ingest(self.message(4, "Slow"), self.message(5, "Resolved: Down"))
+        self.record(keys[0], cause="full disk\n## Resolved", next_steps=["free space", "add disk"])
+        self.record(keys[1], cause="", impact="", next_steps=[])
+
+        def times(first, last):
+            return f"- First: {iso_time(NOW + first)}\n- Last: {iso_time(NOW + last)}\n"
+
+        rest = f"""
+## Open
+
+### Slow
+
+- Count: 2
+{times(1, 4)}- Link: https://slack.example/4
+- Cause: full disk ## Resolved
+- Confidence: medium
+- Impact: slow pages
+- Next steps:
+  - free space
+  - add disk
+
+### Odd
+
+- Count: 1
+{times(3, 3)}- Link: https://slack.example/3
+- Cause: not investigated
+
+## Resolved
+
+### Down
+
+- Count: 1
+{times(2, 5)}- Link: https://slack.example/2
+- Cause: none
+- Confidence: medium
+- Impact: none
+- Next steps: none
+"""
+        start = f"Shift: started {iso_time(NOW)}, "
+        self.assertEqual(self.run_main("log"), (0, start + "still active\n" + rest))
+        self.run_main("stop", now=NOW + 60)
+        self.assertEqual(self.run_main("log"),
+                         (0, start + f"ended {iso_time(NOW + 60)}\n" + rest))
+
+    def test_log_of_a_new_shift_keeps_only_open_alerts_of_the_last_one(self):
+        self.fire("Slow", "Down")
+        self.ingest(self.message(3, "Resolved: Down"))
+        self.run_main("stop")
+        self.start(now=NOW + 60)
+        out = self.run_main("log")[1]
+        self.assertIn("### Slow\n", out)
+        self.assertTrue(out.endswith("\n## Resolved\n\nnone\n"), out)
+
+    def test_log_without_alerts(self):
+        self.start()
+        self.assertEqual(self.run_main("log"), (0, f"Shift: started {iso_time(NOW)}, still active\n"
+                                                   "\n## Open\n\nnone\n\n## Resolved\n\nnone\n"))
+
+    def test_log_without_a_shift(self):
+        self.assertFalse(os.path.exists(self.file))
+        self.assertEqual(self.run_main("log"), (3, "NO SHIFT\n"))
+
     # Lock
 
     def test_held_lock(self):
@@ -576,9 +820,10 @@ class ShiftTest(unittest.TestCase):
         before = self.content()
         os.mkdir(self.lock)
         with mock.patch("oncall.LOCK_WAIT", 0.2):
-            for command in ("start", "stop", "ingest"):
+            for command in ("start", "stop", "ingest", "claim", "listed k", "record k", "sent k",
+                            "failure"):
                 with self.subTest(command=command):
-                    self.assertEqual(self.run_main(command, stdin="[]"), (4, "LOCKED\n"))
+                    self.assertEqual(self.run_main(*command.split(), stdin="[]"), (4, "LOCKED\n"))
         self.assertTrue(os.path.isdir(self.lock))
         self.assertEqual(self.content(), before)
 

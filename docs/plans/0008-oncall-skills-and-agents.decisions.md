@@ -419,3 +419,255 @@
 - By: auto
 - Cost if wrong: edit one function and its test
 - Date: 2026-12-29
+
+## S3 — `sent` changes only analyzed alerts
+
+- Class: C3
+- Rule: rule 4
+- Basis: spec: "sets the state of these alerts to `notified`" (the concern is that this can lose an alert)
+- Source: concern
+- Options: only `analyzed` alerts; any alert
+- Choice: only `analyzed` alerts, and the plan's text is changed to say so
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — one unknown key among several
+
+- Class: C3
+- Rule: rule 4
+- Basis: spec: "An unknown key prints `NO ALERT: <key>` and exits 2" (does not settle the other keys)
+- Source: assumption
+- Options: change nothing; change the known ones
+- Choice: change nothing
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — the oldest alert is the one with the earliest `first_ts`
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: `first_ts`; `last_ts`
+- Choice: `first_ts`
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — `--limit` below 1
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: usage error; allow 0
+- Choice: usage error
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — Markdown characters in the `log`
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: leave them; escape them
+- Choice: leave them, line breaks become spaces
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — `claim` also gives out resolved alerts
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "the oldest alerts whose state is `pending`, or `investigating` since 20 minutes or more"
+- Source: assumption
+- Options: give them out; skip them
+- Choice: give them out
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — expired claims do not count towards a storm
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "When more than 5 alerts are `pending`, it gives out the oldest `<n>`, leaves the others `pending`"
+- Source: assumption
+- Options: count pending ones only; count both
+- Choice: count pending ones only
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — `listed` prints a line only for alerts it changed
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "sets those of the given alerts that are `pending` to `listed`"
+- Source: assumption
+- Options: changed ones; every given key
+- Choice: changed ones
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — a key given twice is handled once
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "Prints `SENT: <key>` for each" of "these alerts"
+- Source: assumption
+- Options: once; twice
+- Choice: once
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — `record` accepts an alert in any state
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "stores it as `analysis`, sets the state to `analyzed`"
+- Source: assumption
+- Options: any state; only `investigating`
+- Choice: any state
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — `record` ignores extra fields
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-setup/oncall.py, `_check_message`; the user chose the same for `ingest` in S2
+- Source: assumption
+- Options: ignore; refuse; store
+- Choice: ignore
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — `record` accepts empty texts and lists
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "`evidence`, `next_steps` and `not_checked` are lists of strings; the others are strings"
+- Source: assumption
+- Options: accept; refuse an empty cause
+- Choice: accept
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — one `RECORD:` line per problem, `RECORD: input:` for input that is not an object
+
+- Class: C2
+- Rule: rule 3
+- Basis: code: plugins/fa-general/skills/oncall-setup/oncall.py, `parse_config`
+- Source: assumption
+- Options: every problem; the first only
+- Choice: every problem
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — `record` accepts a byte order mark and replaces half an emoji
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-setup/oncall.py, `parse_messages`; the user chose both in S1 and S2
+- Source: assumption
+- Options: accept and replace; refuse
+- Choice: accept and replace
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — `record` reports an unknown key before problems with the input
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-setup/oncall.py, `cmd_ingest` checks the shift first
+- Source: assumption
+- Options: key first; input first
+- Choice: key first
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — `failure` reads the reason and does not keep it
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "The time of the last `NOTIFY` is kept in the state as `failed_at`"
+- Source: assumption
+- Options: do not keep it; store it; print it
+- Choice: do not keep it
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — `start` and `stop` do not clear `failed_at`
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "A successful `ingest` clears it"
+- Source: assumption
+- Options: keep it; clear it
+- Choice: keep it
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — `status` exits 0 without a shift and counts all stored alerts
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "Only `cursors` and `ingest` need an active shift"; "for each state that occurs"
+- Source: assumption
+- Options: exit 0, all alerts; exit 3; open alerts only
+- Choice: exit 0, all alerts
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — layout of `log`
+
+- Class: C2
+- Rule: rule 3
+- Basis: spec: "with title, count, first and last time, link, cause, confidence, impact and next steps"
+- Source: assumption
+- Options: a heading and bullets per alert; a table; one line
+- Choice: a heading and bullets per alert
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — empty values in `log`
+
+- Class: C2
+- Rule: rule 3
+- Basis: spec: "An alert without findings says `not investigated`"
+- Source: assumption
+- Options: show `none` or `(no title)`; leave them out
+- Choice: show `none` or `(no title)`
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S3 — "seen since the shift started" goes by `last_ts`
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "the alerts seen since the shift started"
+- Source: assumption
+- Options: `last_ts`; `first_ts`
+- Choice: `last_ts`
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30

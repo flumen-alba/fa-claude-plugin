@@ -165,7 +165,7 @@ Be on the branch `feat/oncall`, which has this plan.
   - minor: plugins/fa-general/skills/oncall-setup/oncall.py:512 — `cursors` reads the state file without the lock. On Windows, `os.replace` fails while another process has the target open, so a simultaneous `ingest` can end with `ERROR:` and exit 1. Nothing is lost, because the state is unchanged and the next check retries. — Read the state inside `locked(args.data)` in `cmd_cursors`, or retry `os.replace` briefly on `PermissionError`.
   - done 2026-12-30: 1 round, 20 decisions (10 asked, 10 auto)
 
-### [ ] S3. Claims, findings and the shift log
+### [x] S3. Claims, findings and the shift log
 
 - Value: findings survive a crash, and the handoff has its facts.
 - Add commands to `oncall.py`:
@@ -174,7 +174,7 @@ Be on the branch `feat/oncall`, which has this plan.
   - `show <key>`: prints the entry as JSON.
   - `record <key>`: reads `{"cause", "confidence", "evidence", "impact", "next_steps", "not_checked"}` from stdin, stores it as `analysis`, sets the state to `analyzed` and `investigated_at` to `now`. `confidence` is `high`, `medium` or `low`; `evidence`, `next_steps` and `not_checked` are lists of strings; the others are strings. Prints `RECORDED: <key>`.
   - `unsent`: prints a JSON list of the entries with state `analyzed`.
-  - `sent <key>...`: sets the state of these alerts to `notified`. Prints `SENT: <key>` for each.
+  - `sent <key>...`: sets those of the given alerts that are `analyzed` to `notified`, so that an alert that is still waiting is never marked as sent. Prints `SENT: <key>` for each.
   - `failure`: reads a reason from stdin. Prints `NOTIFY` the first time and again when 60 minutes have passed since the last `NOTIFY`, otherwise `QUIET`. A successful `ingest` clears it. The time of the last `NOTIFY` is kept in the state as `failed_at`.
   - `status`: prints the shift line (`SHIFT: active since <ISO time>`, `SHIFT: stopped <ISO time>` or `NO SHIFT`), then `<state>: <n>` for each state that occurs, then `open: <n>` for the alerts that are not resolved.
   - `log`: prints Markdown for the active shift, or the last one after `stop`: a line with start and end, then `## Open` and `## Resolved`. Each section lists the alerts seen since the shift started, plus older ones that are still open, with title, count, first and last time, link, cause, confidence, impact and next steps. An alert without findings says `not investigated`; an empty section says `none`. When no shift was ever started, it prints `NO SHIFT` and exits 3.
@@ -194,6 +194,13 @@ Be on the branch `feat/oncall`, which has this plan.
   - tests cover `failure` at 0, 5 and 60 minutes (`NOTIFY`, `QUIET`, `NOTIFY`) and after a successful `ingest` (`NOTIFY`)
   - tests cover `log` with an open alert, a resolved one, one that was not investigated and no alerts at all, `log` after `stop`, and `NO SHIFT` with exit code 3 in a data folder without a state file
   - tests cover an unknown key and a bad `confidence`
+- Notes:
+  - refiner: READY 2026-12-30
+  - concern: the reason given to `failure` has no effect in the script, so the skill that calls `failure` must put the reason in its own message to the user
+  - round 1/3: `sent` changes only alerts that are `analyzed`
+  - minor: plugins/fa-general/skills/oncall-setup/oncall.py:641 — `show`, `unsent` (702), `status` (734) and `log` (770) read the state file without the lock. This widens the race already noted for `cursors`: on Windows, `os.replace` fails while another process has the file open. A `record` that runs at the same moment as one of these reads can end with `ERROR:` and exit 1. The state stays intact, but the findings are not saved unless the caller retries; otherwise the alert is investigated again after 20 minutes. — Retry `os.replace` briefly on `PermissionError` in `write_json`, which covers all the readers at once, or read inside `locked(args.data)`.
+  - done 2026-12-30: 1 round, 21 decisions (5 asked, 16 auto)
+  - security: ran
 
 ### [ ] S13. Datadog queries with `pup`
 
