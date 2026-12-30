@@ -14,12 +14,16 @@ order from the repo root; each must exit 0.
 - Test: `sh plugins/fa-cycle/hooks/py.sh scripts/check_versions.py`
 - Test: `sh plugins/fa-cycle/hooks/py.sh scripts/check_docs.py`
 - Test: `claude plugin eval plugins/fa-cycle --ablation none --runs 1 --trust-plugin --no-publish --scaffold --allow-tools Write Edit -j 5`
+- Test: `claude plugin eval plugins/fa-general --ablation none --runs 1 --trust-plugin --no-publish --scaffold -j 2`
 
 The unit tests start Python through `plugins/fa-cycle/hooks/py.sh`, which picks
 `python3` or `python`, so these lines work on macOS, Linux and Windows.
 
-The eval run costs about $2 and takes a few minutes; see
-`plugins/fa-cycle/evals/README.md`. `scripts/check_versions.py` fails when a plugin changed since `main` but its
+The `fa-cycle` eval run costs about $2 and takes a few minutes; see
+`plugins/fa-cycle/evals/README.md`. The `fa-general` run has three cases; see
+`plugins/fa-general/evals/README.md`.
+
+`scripts/check_versions.py` fails when a plugin changed since `main` but its
 version was not bumped. `scripts/check_docs.py` fails when the README or its
 diagram no longer matches the plugin, or was not checked for its current
 version (see `CLAUDE.md`). No lint or format tool is set up for this repo yet.

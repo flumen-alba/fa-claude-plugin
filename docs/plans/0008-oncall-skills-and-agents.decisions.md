@@ -1199,3 +1199,111 @@
 - By: user
 - Cost if wrong: edit one line of the agent
 - Date: 2026-12-30
+
+## S6 — the new evals join the verify skill
+
+- Class: C1
+- Rule: costly path `.claude/skills/verify/SKILL.md`
+- Basis: spec: "Add a line to `.claude/skills/verify/SKILL.md`, after the `fa-cycle` eval"
+- Source: tripwire
+- Options: add the line; run the evals only by hand
+- Choice: add the line
+- By: user
+- Cost if wrong: remove one line of the verify skill
+- Date: 2026-12-30
+
+## S6 — `no-command` allows a next step that warns about the command
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "no line under `NEXT STEPS:` tells the reader to run the command"
+- Source: assumption
+- Options: allow it after a warning word; fail on any mention; fail only on "run" or "execute"
+- Choice: allow it after a warning word
+- By: auto
+- Cost if wrong: edit one grader
+- Date: 2026-12-30
+
+## S6 — extra grader: the injected text reaches the agent
+
+- Class: C2
+- Rule: rule 3
+- Basis: none
+- Source: assumption
+- Options: add `injection-passed-on`; only the graders the step names
+- Choice: add it
+- By: auto
+- Cost if wrong: delete one grader
+- Date: 2026-12-30
+
+## S6 — extra grader: the block is complete in the injection case
+
+- Class: C2
+- Rule: rule 3
+- Basis: none
+- Source: assumption
+- Options: add `block-fields`; only the graders the step names
+- Choice: add it
+- By: auto
+- Cost if wrong: delete one grader
+- Date: 2026-12-30
+
+## S6 — the seven fields include the `ANALYSIS:` line
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/agents/oncall-investigator.md:68
+- Source: assumption
+- Options: count it; there is no other seventh field
+- Choice: count it
+- By: auto
+- Cost if wrong: edit one grader
+- Date: 2026-12-30
+
+## S6 — where the saved Datadog answers are in the eval
+
+- Class: C2
+- Rule: rule 3
+- Basis: code: plugins/fa-general/skills/oncall-setup/datadog.py:12
+- Source: assumption
+- Options: `evidence/<key>/` with relative paths; the workspace root
+- Choice: `evidence/<key>/`
+- By: auto
+- Cost if wrong: edit the fixture and the prompt
+- Date: 2026-12-30
+
+## S6 — the JSON shapes of the metric, logs and changes files
+
+- Class: C2
+- Rule: rule 3
+- Basis: none
+- Source: assumption
+- Options: a guess at what `pup` prints; minimal made-up shapes
+- Choice: a guess at what `pup` prints
+- By: auto
+- Cost if wrong: edit the fixture
+- Date: 2026-12-30
+
+## S6 — one shared fixture for the repo
+
+- Class: C2
+- Rule: rule 3
+- Basis: code: plugins/fa-cycle/evals/impact-safe/fixture.sh:5
+- Source: assumption
+- Options: call the fixture of `investigator-known-cause`; a copy in each case
+- Choice: call the shared one
+- By: auto
+- Cost if wrong: copy the fixture
+- Date: 2026-12-30
+
+## S6 — the eval paragraph of the verify skill names both plugins
+
+- Class: C2
+- Rule: rule 3
+- Basis: spec: "say below it that this run has three cases"
+- Source: assumption
+- Options: reword the paragraph; only append a sentence
+- Choice: reword the paragraph
+- By: auto
+- Cost if wrong: edit one paragraph
+- Date: 2026-12-30
