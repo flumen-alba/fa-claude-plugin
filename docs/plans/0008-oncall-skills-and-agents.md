@@ -299,6 +299,10 @@ Be on the branch `feat/oncall`, which has this plan.
 
 ## Phase 2 — Investigating an alert
 
+- Phase review: 2026-12-30 2503a29e86ef..dbf2ab2bc1a5 — 2 findings, added none
+  - [Minor] plugins/fa-general/skills/oncall-setup/oncall.py:819 — `find_git` and `recent_commits` (S7) repeat `find_pup` and `run_pup` from `datadog.py:64-88` (S13): the `which` lookup with the absolute-path and `.cmd` checks, the time-out, and the first line of stderr as the reason. `utc_time` (`oncall.py:417`) also repeats `rfc3339` (`datadog.py:115`). A later fix to the lookup would have to be made twice — put one "find a program" and one "run it" helper in `oncall.py`, and let `datadog.py` import them and `utc_time`; `oncall.py` still never imports `datadog.py` — minor
+  - [Minor] plugins/fa-general/agents/oncall-investigator.md:51 — S7 gives the agent the raw lines of `commits` (`REPO: <path>`, `<hash> <time> <subject>`, `SKIPPED: <path> <reason>`) and its own `SKIPPED: commits <reason>`. S5 describes `SKIPPED:` only for Datadog queries, and the S6 prompts give commits as a hand-written list without hashes. So nothing tells the agent directly to put a repo that git couldn't read under `NOT CHECKED:`, and no eval uses the real form — name these lines in the agent's Input, say that any `SKIPPED:` line goes under `NOT CHECKED:`, and use the real `commits` form in the eval prompts — minor
+
 ### [x] S5. The `oncall-investigator` agent
 
 - Value: finds the cause in its own context, so logs don't fill the monitor's session.
