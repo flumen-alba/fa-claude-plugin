@@ -77,6 +77,9 @@ CLAIM_EXPIRES = 20 * 60  # seconds after which an investigation was left behind 
 CLAIM_LIMIT = 4
 STORM_OVER = 5  # more waiting alerts than this are a storm
 NOTIFY_AGAIN = 60 * 60  # seconds between two messages about failing checks
+# All commands of this script; test_skills.py checks the skills against them.
+COMMANDS = ("config set", "config show", "start", "stop", "cursors", "ingest", "claim",
+            "listed", "show", "record", "unsent", "sent", "failure", "status", "log")
 STATES = ("pending", "investigating", "analyzed", "listed", "notified")
 CONFIDENCES = ("high", "medium", "low")
 NO_TEXT = "(no text)"  # the title of an alert without any text

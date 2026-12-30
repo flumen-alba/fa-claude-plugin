@@ -875,3 +875,171 @@
 - By: auto
 - Cost if wrong: edit one function and its test
 - Date: 2026-12-30
+
+## S4 — permission rules for the local repos
+
+- Class: C1
+- Rule: rule 1 (security behaviour)
+- Basis: none
+- Source: concern
+- Options: offer `Read(<repo>/**)` per repo; leave it out
+- Choice: offer a rule per repo, and the plan's text is changed to say so
+- By: user
+- Cost if wrong: edit the text of the skill
+- Date: 2026-12-30
+
+## S4 — permission rules have the exact path of this plugin version
+
+- Class: C1
+- Rule: rule 1 (security behaviour)
+- Basis: none
+- Source: assumption
+- Options: exact path; `*` for the version
+- Choice: exact path; setup renews the rules after an update
+- By: user
+- Cost if wrong: edit the text of the skill
+- Date: 2026-12-30
+
+## S4 — the permission rule for `sounds.sh` allows only `hush`
+
+- Class: C1
+- Rule: rule 1 (security behaviour)
+- Basis: spec: "running `oncall.py`, `datadog.py` and `sounds.sh` of this plugin" (allows more)
+- Source: assumption
+- Options: only `hush`; every action
+- Choice: only `hush`
+- By: user
+- Cost if wrong: edit the text of the skill
+- Date: 2026-12-30
+
+## S4 — a pasted token
+
+- Class: C1
+- Rule: rule 1 (security behaviour)
+- Basis: spec: "never to ask for or store a token or a password" (does not settle the advice)
+- Source: assumption
+- Options: do not use it and advise to revoke it; only refuse it
+- Choice: do not use it and advise to revoke it
+- By: user
+- Cost if wrong: edit the text of the skill
+- Date: 2026-12-30
+
+## S4 — damaged settings
+
+- Class: C1
+- Rule: rule 1 (rewrites user data)
+- Basis: none
+- Source: assumption
+- Options: ask again and replace the file; stop, repair by hand
+- Choice: ask again and replace the file
+- By: user
+- Cost if wrong: edit the text of the skill
+- Date: 2026-12-30
+
+## S4 — an alert channel that can't be read
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: do not save it; save it with a warning
+- Choice: do not save it
+- By: user
+- Cost if wrong: edit the text of the skill
+- Date: 2026-12-30
+
+## S4 — `COMMANDS` is a tuple by hand, compared with the parser by a test
+
+- Class: C2
+- Rule: rule 3
+- Basis: spec: "the names of all its commands"
+- Source: assumption
+- Options: with `config set` and `config show`; only `config`; from the parser
+- Choice: with `config set` and `config show`
+- By: auto
+- Cost if wrong: edit one line and its test
+- Date: 2026-12-30
+
+## S4 — `test_skills.py` accepts `<command>` and `*)` for a command
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "The skill runs the script as `python3 ... <command>`"
+- Source: assumption
+- Options: accept; refuse
+- Choice: accept
+- By: auto
+- Cost if wrong: edit one line and its test
+- Date: 2026-12-30
+
+## S4 — with saved settings, only what changes is asked and checked
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "show them and ask what to change; keep the rest"
+- Source: assumption
+- Options: only the changes; everything
+- Choice: only the changes
+- By: auto
+- Cost if wrong: edit the text of the skill
+- Date: 2026-12-30
+
+## S4 — no permission rule for a whole server or a Grafana tool that writes
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "the exact names of the Slack tools that read a channel and send a message, and of the Grafana tools that only read"
+- Source: assumption
+- Options: exact names; a wildcard
+- Choice: exact names
+- By: auto
+- Cost if wrong: edit the text of the skill
+- Date: 2026-12-30
+
+## S4 — a `settings.local.json` that is not valid JSON is left alone
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "keep its other content"
+- Source: assumption
+- Options: leave it and show the rules; repair it
+- Choice: leave it and show the rules
+- By: auto
+- Cost if wrong: edit the text of the skill
+- Date: 2026-12-30
+
+## S4 — setup sends no Slack message and opens no link
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: the five parts of the flow have no message; plan header: "the skills and the agent never open a link from an alert"
+- Source: assumption
+- Options: send none; send a test message
+- Choice: send none
+- By: auto
+- Cost if wrong: edit the text of the skill
+- Date: 2026-12-30
+
+## S4 — which repo permission rules setup may remove
+
+- Class: C1
+- Rule: rule 1 (security behaviour)
+- Basis: none
+- Source: assumption
+- Options: only the rule of a repo taken out in this run; every read rule without a repo; none
+- Choice: only the rule of a repo taken out in this run
+- By: user
+- Cost if wrong: edit the text of the skill
+- Date: 2026-12-30
+
+## S4 — rules to be removed are shown with the rules to add
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "only after a yes, and keep its other content"
+- Source: assumption
+- Options: show them before the yes; mention them afterwards
+- Choice: show them before the yes
+- By: auto
+- Cost if wrong: edit the text of the skill
+- Date: 2026-12-30

@@ -240,7 +240,7 @@ Be on the branch `feat/oncall`, which has this plan.
   - the flags, from "What the documentation says": `monitors get <id>`, `metrics query --query --from --to`, `logs search --query --from --to --limit`, `change-stories list --service --from --to`
   - done 2026-12-30: 0 rounds, 17 decisions (3 asked, 14 auto)
 
-### [ ] S4. The `oncall-setup` skill
+### [x] S4. The `oncall-setup` skill
 
 - Value: the user answers the questions once.
 - Write `plugins/fa-general/skills/oncall-setup/SKILL.md`. Its description says to use it when the user runs `/fa-general:oncall-setup`, wants to change the on-call settings, or when another on-call skill finds `NO CONFIG`. It has no `disable-model-invocation`, because the other skills call it.
@@ -250,7 +250,7 @@ Be on the branch `feat/oncall`, which has this plan.
   2. Ask which tools send the alerts: Grafana, Datadog or both. Look for the MCP tools of Slack, and of Grafana if it was chosen, with ToolSearch if it is there. Choose them by what they do, from their descriptions: read a channel, read a thread, send a message, find a user; query metrics, logs and alert rules. Browser tools don't count. Never rely on an exact tool name. If a connector is missing, say which and tell the user to connect it (`/mcp`, or claude.ai connectors). For Datadog, run `python3 "${CLAUDE_PLUGIN_ROOT}/skills/oncall-setup/datadog.py" --data "${CLAUDE_PLUGIN_DATA}" check`; if it doesn't print `PUP: ok`, give the reason and tell the user to install `pup`, or show `pup auth login --read-only` in a code block of its own for them to run. Without Slack, or without any of the alert tools, stop without saving. If one of two alert tools is missing, offer to go on with the other alone.
   3. Ask for the alert channels, the handoff channel (or none), how often and between which hours and days to check, and the local repos to look into. Turn the answer into a cron expression, or take one as typed; the default is `*/5 7-18 * * *`. Show it with its first and last check of the day (07:00 and 18:55) for a yes, and say that hours are whole and that alerts from outside them are reported at the first check of the day. Find the channel IDs and the user's own Slack ID with the Slack tools, and show the names found so that the user can correct them. Read the latest messages of each alert channel. If they come without a time stamp (`ts`) or without the title and text that Slack shows, say which is missing and that the monitor can't work with this connector, and stop without saving. If a channel is empty, say that this could not be checked.
   4. Save with `config set`. Fix what a `CONFIG:` line names by asking again.
-  5. Offer permission rules so that checks don't stop at a prompt while the user is away: the exact names of the Slack tools that read a channel and send a message, and of the Grafana tools that only read; running `oncall.py`, `datadog.py` and `sounds.sh` of this plugin; and reading `${CLAUDE_PLUGIN_DATA}/evidence/`. Say that the rule for sending lets sessions in this project send any Slack message without asking. Add them to `.claude/settings.local.json` of the current project only after a yes, and keep its other content.
+  5. Offer permission rules so that checks don't stop at a prompt while the user is away: the exact names of the Slack tools that read a channel and send a message, and of the Grafana tools that only read; running `oncall.py`, `datadog.py` and `sounds.sh` of this plugin; reading `${CLAUDE_PLUGIN_DATA}/evidence/`; and reading each repo in `repos`, because the investigator reads them. Say that the rule for sending lets sessions in this project send any Slack message without asking. Add them to `.claude/settings.local.json` of the current project only after a yes, and keep its other content.
 - The skill says never to ask for or store a token or a password.
 - Create `test_skills.py`, which checks every `plugins/fa-general/skills/oncall-*/SKILL.md`: each `oncall.py` call uses a command the script has, no line has a bare `python` command, and the frontmatter has `name` (the folder's name) and `description`.
 - Files: create `plugins/fa-general/skills/oncall-setup/SKILL.md`, `plugins/fa-general/skills/oncall-setup/test_skills.py`; modify `plugins/fa-general/skills/oncall-setup/oncall.py` if it has no list of its commands yet
@@ -263,6 +263,15 @@ Be on the branch `feat/oncall`, which has this plan.
 - Accept when:
   - the skill has the five parts of the flow in this order, the check of `ts` and attachments, and the rule about tokens
   - `test_skills.py` fails on a sample text with `oncall.py ... frobnicate` and on one with a bare `python` command, each shown by a test
+- Notes:
+  - refiner: READY 2026-12-30
+  - security: ran
+  - concern: the permission rules were not tried in a live session; Windows paths with backslashes are the likeliest mismatch, and the 30-minute check under "Before merging" would show it
+  - round 1/3: setup also offers a read rule for each local repo
+  - minor: plugins/fa-general/skills/oncall-setup/SKILL.md:123 — The user is told separately that sessions may send any Slack message and may read everything in the repos without asking, but not what the two allow together: if text in an alert or log steers an unattended session, it could send repo contents (including an untracked `.env`) to any Slack channel with no prompt. — Add one sentence to the "Tell the user before they answer" list naming this combined risk, and say that the sending rule or the repo rules can be declined on their own.
+  - minor: plugins/fa-general/skills/oncall-setup/SKILL.md:97 — "`alert_sources` has only the tools that passed part 2" conflicts with part 1, which skips checks for settings that don't change; on a schedule-only change, a literal reading could drop the saved sources — say "the saved tools, or, if they were asked about in this run, only those that passed part 2"
+  - minor: plugins/fa-general/skills/oncall-setup/SKILL.md:71 — "`7-18` runs until 18:55" is true only for a check every 5 minutes, but the skill tells Claude to say it for every schedule; with `*/15` the last check is 18:45 — say "with a check every 5 minutes, `7-18` runs until 18:55"
+  - done 2026-12-30: 1 round, 14 decisions (7 asked, 7 auto)
 
 ## Phase 2 — Investigating an alert
 
