@@ -2111,3 +2111,135 @@
 - By: auto
 - Cost if wrong: move one sentence
 - Date: 2026-12-30
+
+## S12 — Where the results go
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "Add `plugins/fa-general/evals-connectors/results/` to `.gitignore`"
+- Source: assumption
+- Options: `--output-dir` into the real folder; copy them back; lose them with the copy
+- Choice: `run.py` passes `--output-dir evals-connectors/results/<timestamp>`, unless the caller gives one
+- By: auto
+- Cost if wrong: edit one function
+- Date: 2026-12-30
+
+## S12 — Tests for `run.py` outside the step's files
+
+- Class: C2
+- Rule: rule 3 (test layout)
+- Basis: code: .claude/skills/verify/SKILL.md (its unittest line ends with `-s scripts`)
+- Source: assumption
+- Options: `scripts/test_evals_connectors.py`; next to `run.py` with a change to the verify skill; no tests
+- Choice: `scripts/test_evals_connectors.py`, added to the step's `Files:`
+- By: auto
+- Cost if wrong: move one file
+- Date: 2026-12-30
+
+## S12 — The data folder in `monitor-check`
+
+- Class: C2
+- Rule: rule 3 (inside the test files)
+- Basis: none
+- Source: assumption
+- Options: a folder in the case's workspace; the plugin's data folder
+- Choice: a folder in the case's workspace, because Bash in evals writes only there
+- By: auto
+- Cost if wrong: edit the prompt
+- Date: 2026-12-30
+
+## S12 — Names of the stand-in Slack tools
+
+- Class: C2
+- Rule: rule 3 (inside the test files)
+- Basis: none
+- Source: assumption
+- Options: `slack_read_channel` and `slack_send_message`; other names
+- Choice: `slack_read_channel` and `slack_send_message`, with `channel_id` and `message`
+- By: auto
+- Cost if wrong: rename two files, edit four graders
+- Date: 2026-12-30
+
+## S12 — Descriptions of the stand-in tools
+
+- Class: C2
+- Rule: rule 3 (inside the test files)
+- Basis: none
+- Source: assumption
+- Options: hand-written `_tools.json`; none, so that Claude guesses the fields
+- Choice: hand-written `_tools.json`
+- By: auto
+- Cost if wrong: delete two files
+- Date: 2026-12-30
+
+## S12 — Shape of the Slack answers
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "Grafana puts the alert's title and text in a Slack attachment, not in the message's own text"
+- Source: assumption
+- Options: Slack API JSON with attachments; plain text
+- Choice: Slack API JSON with attachments
+- By: auto
+- Cost if wrong: edit one mock
+- Date: 2026-12-30
+
+## S12 — What the query grader wants
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "`query_loki_logs` was called with the query from the link"
+- Source: assumption
+- Options: the whole query; a part of it
+- Choice: the whole query
+- By: auto
+- Cost if wrong: edit one grader
+- Date: 2026-12-30
+
+## S12 — What counts as a "Silence" link
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "none has a "Silence" link"
+- Source: assumption
+- Options: the link's address or its label; any mention of "silence"
+- Choice: the link's address or its label
+- By: auto
+- Cost if wrong: edit one grader
+- Date: 2026-12-30
+
+## S12 — The servers' command
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "The command of both servers is one that fails if it is ever started"
+- Source: assumption
+- Options: the running Python with a line that exits with an error; a command that doesn't exist
+- Choice: the running Python with a line that exits with an error
+- By: auto
+- Cost if wrong: edit one constant
+- Date: 2026-12-30
+
+## S12 — Interrupting `run.py`
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "deletes the copy and exits with the code of the eval", "no temporary copy is left after a run"
+- Source: assumption
+- Options: let the eval end for 15 seconds, then kill it, and report a copy that can't be deleted; kill at once; ignore a failed deletion
+- Choice: let the eval end for 15 seconds, then kill it; a copy that can't be deleted is named and gives a non-zero exit
+- By: auto
+- Cost if wrong: edit two functions
+- Date: 2026-12-30
+
+## S12 — Limits of `monitor-check`
+
+- Class: C2
+- Rule: rule 3 (inside the test files)
+- Basis: none
+- Source: assumption
+- Options: no repos, 60 turns, 30 minutes; the checkout repo and lower limits
+- Choice: no repos, 60 turns, 30 minutes
+- By: auto
+- Cost if wrong: edit the prompt
+- Date: 2026-12-30
