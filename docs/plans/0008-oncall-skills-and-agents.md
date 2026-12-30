@@ -399,6 +399,9 @@ Be on the branch `feat/oncall`, which has this plan.
 
 ## Phase 3 — Monitor and handoff
 
+- Phase review: 2026-12-30 f69224e14f82..ad1d4b018fa5 — 1 findings, added none
+  - [Minor] plugins/fa-general/skills/oncall-handoff/SKILL.md:38 — S9 (`oncall-monitor/SKILL.md:106-107`) and S10 each write out the Grafana and Datadog title prefixes that `GRAFANA_PREFIX` and `DATADOG_PREFIX` in `oncall.py:112-114` define. They agree today, but no test compares them, so a correction in one place could leave the monitor or the handoff judging alerts differently from the script. Add a test to `test_skills.py` that takes the prefixes listed in both skills and checks that `grafana_title` or `datadog_title` recognises each one with the right status — minor
+
 ### [x] S8. A one-time silence for the "finished" sound
 
 - Value: without it, the monitor chimes at every check that finds nothing.
