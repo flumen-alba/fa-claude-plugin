@@ -16,6 +16,7 @@ Usage:
   python3 oncall.py --data FOLDER failure            a check failed, for the reason on stdin
   python3 oncall.py --data FOLDER status             print the shift and the number of alerts
   python3 oncall.py --data FOLDER log                print the shift log as Markdown
+  python3 oncall.py --data FOLDER commits [--hours N]  print the recent commits of the repos
 
 FOLDER is the plugin's data folder; it is created when missing. The settings
 are in `oncall.json` there, the shift and the alerts in `oncall-state.json`.
@@ -39,6 +40,8 @@ or whose investigation began 20 minutes ago or more and left no findings. When
 more than 5 alerts wait, it prints `{"storm": [...], "alerts": [...]}`, where
 `storm` has the key and title of each alert that still waits. `listed` prints
 `LISTED: <key>` for each alert that was waiting, so nobody investigates it unasked.
+`show` prints the stored alert as JSON, and with it `first_seen` and `last_seen`:
+`first_ts` and `last_ts` as times in UTC, which are not stored.
 
 `record` reads a JSON object with `cause`, `confidence`, `evidence`, `impact`,
 `next_steps` and `not_checked`, and prints `RECORDED: <key>`. Each problem with
@@ -50,6 +53,11 @@ others as they are. An unknown key prints `NO ALERT: <key>`, and nothing is save
 minutes until an `ingest` succeeds, otherwise `QUIET`. `log` is about the active
 shift or the last one, and prints `NO SHIFT` when there was none.
 
+`commits` prints `REPO: <path>` for each repo in the settings, then its latest
+commits of the last 24 hours (or N) on all branches, without stashes, at most 20,
+as `<short hash> <time> <subject>`, or `none`. A repo that git can't read is one
+line `SKIPPED: <path> <reason>`.
+
 Exit codes: 0 done, 1 a file can't be read or written, 2 bad settings, input or
 usage, or an unknown key, 3 no settings or no shift, 4 locked.
 """
@@ -59,10 +67,12 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from urllib.parse import urlsplit
 
@@ -77,9 +87,13 @@ CLAIM_EXPIRES = 20 * 60  # seconds after which an investigation was left behind 
 CLAIM_LIMIT = 4
 STORM_OVER = 5  # more waiting alerts than this are a storm
 NOTIFY_AGAIN = 60 * 60  # seconds between two messages about failing checks
+COMMIT_HOURS = 24
+COMMIT_LIMIT = 20  # commits per repo
+GIT_TIMEOUT = 60  # seconds
 # All commands of this script; test_skills.py checks the skills against them.
 COMMANDS = ("config set", "config show", "start", "stop", "cursors", "ingest", "claim",
-            "listed", "show", "record", "unsent", "sent", "failure", "status", "log")
+            "listed", "show", "record", "unsent", "sent", "failure", "status", "log",
+            "commits")
 STATES = ("pending", "investigating", "analyzed", "listed", "notified")
 CONFIDENCES = ("high", "medium", "low")
 NO_TEXT = "(no text)"  # the title of an alert without any text
@@ -146,6 +160,10 @@ class NoShift(Exception):
 
 class Locked(Exception):
     """Another command holds the lock."""
+
+
+class GitFailed(Exception):
+    """Git can't read a repo. The text is the reason, on one line."""
 
 
 def emit(line):
@@ -396,6 +414,10 @@ def iso_time(seconds):
     return datetime.fromtimestamp(seconds).astimezone().isoformat(timespec="seconds")
 
 
+def utc_time(seconds):
+    return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _without_last_parentheses(title):
     """The title without the parentheses it ends with, unless nothing would be left."""
     depth = 0
@@ -642,7 +664,8 @@ def cmd_listed(args, stdin, now):
 
 def cmd_show(args, stdin, now):
     entry, = find_alerts(load_state(args.data), [args.key])
-    print_json(entry)
+    print_json(dict(entry, first_seen=utc_time(float(entry["first_ts"])),
+                    last_seen=utc_time(float(entry["last_ts"]))))
     return 0
 
 
@@ -793,6 +816,51 @@ def cmd_log(args, stdin, now):
     return 0
 
 
+def find_git():
+    path = shutil.which("git")
+    # Windows also looks in the current folder, which may be a repo with any content.
+    if path is None or not os.path.isabs(path):
+        raise GitFailed("git is not installed")
+    if path.lower().endswith((".cmd", ".bat")):  # Windows would run it through a shell
+        raise GitFailed("git is a .cmd file, install the git.exe binary")
+    return path
+
+
+def recent_commits(repo, since):
+    """One line per commit since this time (seconds), latest first; raises GitFailed."""
+    try:
+        done = subprocess.run(
+            [find_git(), "-C", repo, "log", "--exclude=refs/stash", "--all",
+             f"--since={utc_time(since)}",
+             f"--max-count={COMMIT_LIMIT}", "--no-show-signature", "--encoding=UTF-8",
+             "--format=%h %cI %s"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            timeout=GIT_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise GitFailed(f"git timed out after {GIT_TIMEOUT} seconds") from None
+    except OSError as e:
+        raise GitFailed(f"git can't be started: {e}") from None
+    if done.returncode != 0:
+        lines = done.stderr.decode("utf-8", "replace").splitlines()
+        raise GitFailed(next((line.strip() for line in lines if line.strip()),
+                             f"git exit code {done.returncode}"))
+    return [line for line in done.stdout.decode("utf-8", "replace").split("\n") if line]
+
+
+def cmd_commits(args, stdin, now):
+    since = max(int(now) - args.hours * 3600, 0)
+    for repo in load_config(args.data)["repos"]:
+        try:
+            commits = recent_commits(repo, since)
+        except GitFailed as e:
+            emit(f"SKIPPED: {repo} {e}")
+            continue
+        emit(f"REPO: {repo}")
+        for line in commits or ["none"]:
+            emit(line)
+    return 0
+
+
 def at_least_one(text):
     number = int(text)
     if number < 1:
@@ -837,6 +905,10 @@ def parser():
             ("status", cmd_status, "print the shift and the number of alerts"),
             ("log", cmd_log, "print the shift log as Markdown")):
         sub.add_parser(name, help=text).set_defaults(run=run)
+    commits = sub.add_parser("commits", help="print the recent commits of the repos")
+    commits.add_argument("--hours", type=at_least_one, default=COMMIT_HOURS, metavar="N",
+                         help="how far back to look (default: %(default)s)")
+    commits.set_defaults(run=cmd_commits)
     return p
 
 
