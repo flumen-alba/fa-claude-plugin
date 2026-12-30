@@ -13,7 +13,7 @@ Usage:
   python3 oncall.py --data FOLDER record KEY         save the findings on stdin
   python3 oncall.py --data FOLDER unsent             print the alerts with findings to send
   python3 oncall.py --data FOLDER sent KEY...        the user has the findings of these alerts
-  python3 oncall.py --data FOLDER failure            a check failed, for the reason on stdin
+  python3 oncall.py --data FOLDER failure [--dm]     a check failed, for the reason on stdin
   python3 oncall.py --data FOLDER status             print the shift and the number of alerts
   python3 oncall.py --data FOLDER log                print the shift log as Markdown
   python3 oncall.py --data FOLDER commits [--hours N]  print the recent commits of the repos
@@ -50,8 +50,10 @@ prints `SENT: <key>` for each alert that had findings to send, and leaves the
 others as they are. An unknown key prints `NO ALERT: <key>`, and nothing is saved.
 
 `failure` prints `NOTIFY` when the user must hear about it, at most once in 60
-minutes until an `ingest` succeeds, otherwise `QUIET`. `log` is about the active
-shift or the last one, and prints `NO SHIFT` when there was none.
+minutes until an `ingest` succeeds, otherwise `QUIET`. `failure --dm` is for a DM
+that can't be sent. It has a limit of its own, which holds until `sent` or `listed`
+marks an alert. `log` is about the active shift or the last one, and prints
+`NO SHIFT` when there was none.
 
 `commits` prints `REPO: <path>` for each repo in the settings, then its latest
 commits of the last 24 hours (or N) on all branches, without stashes, at most 20,
@@ -656,6 +658,8 @@ def cmd_listed(args, stdin, now):
         entries = [entry for entry in find_alerts(state, args.keys) if entry["state"] == "pending"]
         for entry in entries:
             entry["state"] = "listed"
+        if entries:  # a DM worked
+            state.pop("dm_failed_at", None)
         save_state(args.data, state)
     for entry in entries:
         emit(f"LISTED: {entry['key']}")
@@ -737,6 +741,8 @@ def cmd_sent(args, stdin, now):
         entries = [entry for entry in find_alerts(state, args.keys) if entry["state"] == "analyzed"]
         for entry in entries:
             entry["state"] = "notified"
+        if entries:  # a DM worked
+            state.pop("dm_failed_at", None)
         save_state(args.data, state)
     for entry in entries:
         emit(f"SENT: {entry['key']}")
@@ -745,12 +751,13 @@ def cmd_sent(args, stdin, now):
 
 def cmd_failure(args, stdin, now):
     read_stdin(stdin)  # the caller tells the user the reason; only the time is kept
+    field = "dm_failed_at" if args.dm else "failed_at"
     with locked(args.data):
         state = load_state(args.data)
-        failed_at = state.get("failed_at")
+        failed_at = state.get(field)
         notify = failed_at is None or now - failed_at >= NOTIFY_AGAIN
         if notify:
-            state["failed_at"] = now
+            state[field] = now
             save_state(args.data, state)
     emit("NOTIFY" if notify else "QUIET")
     return 0
@@ -901,10 +908,13 @@ def parser():
         command.set_defaults(run=run)
     for name, run, text in (
             ("unsent", cmd_unsent, "print the alerts with findings to send"),
-            ("failure", cmd_failure, "a check failed, for the reason on stdin"),
             ("status", cmd_status, "print the shift and the number of alerts"),
             ("log", cmd_log, "print the shift log as Markdown")):
         sub.add_parser(name, help=text).set_defaults(run=run)
+    failure = sub.add_parser("failure", help="a check failed, for the reason on stdin")
+    failure.add_argument("--dm", action="store_true",
+                         help="a DM can't be sent; has a limit of its own")
+    failure.set_defaults(run=cmd_failure)
     commits = sub.add_parser("commits", help="print the recent commits of the repos")
     commits.add_argument("--hours", type=at_least_one, default=COMMIT_HOURS, metavar="N",
                          help="how far back to look (default: %(default)s)")

@@ -1571,3 +1571,219 @@
 - By: auto
 - Cost if wrong: edit one test helper
 - Date: 2026-12-30
+
+## S9 — a DM that can't be sent
+
+- Class: C1
+- Rule: rule 1 (stored data format)
+- Basis: none
+- Source: concern
+- Options: a push at most once an hour, with a second time in the state file; a push at every check; no push
+- Choice: at most once an hour
+- By: user
+- Cost if wrong: remove an option, a state field and a paragraph of the skill
+- Date: 2026-12-30
+
+## S9 — a script command that keeps failing
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: treat it like an unreadable channel; only say it in the session
+- Choice: like an unreadable channel
+- By: user
+- Cost if wrong: edit one paragraph of the skill
+- Date: 2026-12-30
+
+## S9 — the state file is damaged, so there is no limit
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: a push at every check; stay silent
+- Choice: a push at every check
+- By: user
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
+
+## S9 — other reasons why Datadog can't be queried
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: show them first, like a needed login; only a needed login
+- Choice: show them first
+- By: user
+- Cost if wrong: edit two lines of the skill
+- Date: 2026-12-30
+
+## S9 — an unknown argument
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: name the valid words and do nothing; treat it as `start`
+- Choice: name the valid words
+- By: user
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
+
+## S9 — damaged settings stop `start`
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-alert-analyze/SKILL.md:28 (the user's choice in S7)
+- Source: assumption
+- Options: show the lines and stop; run the setup
+- Choice: show and stop
+- By: auto
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
+
+## S9 — the job can't be created
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-setup/oncall.py `cmd_start` (a new shift clears the cursors, so alerts would be lost)
+- Source: assumption
+- Options: say so and keep the shift active; run the script's `stop`
+- Choice: keep the shift active
+- By: auto
+- Cost if wrong: edit one paragraph of the skill
+- Date: 2026-12-30
+
+## S9 — one retry on `LOCKED` and `INGEST:`
+
+- Class: C2
+- Rule: rule 3
+- Basis: code: plugins/fa-general/skills/oncall-alert-analyze/SKILL.md:103
+- Source: assumption
+- Options: run once more; no retry
+- Choice: run once more
+- By: auto
+- Cost if wrong: edit two lines of the skill
+- Date: 2026-12-30
+
+## S9 — `ingest` with an empty list
+
+- Class: C2
+- Rule: rule 3
+- Basis: code: plugins/fa-general/skills/oncall-setup/oncall.py `cmd_ingest` (clears the time of the last failure)
+- Source: assumption
+- Options: run it with `[]`; skip it
+- Choice: run it with `[]`
+- By: auto
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
+
+## S9 — the check inside `start` runs `hush` too
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "so that permission questions come while the user is there"
+- Source: assumption
+- Options: all six parts; skip part 6
+- Choice: all six parts
+- By: auto
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
+
+## S9 — `check` reads the settings
+
+- Class: C2
+- Rule: rule 3
+- Basis: none
+- Source: assumption
+- Options: run `config show`; rely on what the session remembers
+- Choice: run `config show`
+- By: auto
+- Cost if wrong: remove one line of the skill
+- Date: 2026-12-30
+
+## S9 — the layout of the DM
+
+- Class: C2
+- Rule: rule 3 (wording)
+- Basis: spec: "with "fired again" in the first line"
+- Source: assumption
+- Options: title line below the warning line, one link, no repeated `LOGIN:` line; another layout
+- Choice: title line below the warning line
+- By: auto
+- Cost if wrong: edit the template in the skill
+- Date: 2026-12-30
+
+## S9 — only the push notification failed
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "If the DM fails, don't run `sent`"
+- Source: assumption
+- Options: run `sent`; try both again, which repeats the DM
+- Choice: run `sent`
+- By: auto
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
+
+## S9 — the text of the push for a failed check
+
+- Class: C2
+- Rule: rule 3 (wording)
+- Basis: none
+- Source: assumption
+- Options: `On-call check failed: <reason>`; other wording
+- Choice: `On-call check failed: <reason>`
+- By: auto
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
+
+## S9 — two more tests of the skill
+
+- Class: C2
+- Rule: rule 3
+- Basis: none
+- Source: assumption
+- Options: also test `hush` against its permission rule and the `ingest` example; only the frontmatter
+- Choice: test them too
+- By: auto
+- Cost if wrong: remove two tests
+- Date: 2026-12-30
+
+## S9 — the state field for failed DMs
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "the same once-an-hour limit, with a time of its own in the state" (the user approved the field itself, see "a DM that can't be sent")
+- Source: assumption
+- Options: `dm_failed_at` next to `failed_at`, absent until the first failure; a nested object with both times
+- Choice: `dm_failed_at` next to `failed_at`
+- By: auto
+- Cost if wrong: rename one field; an old value is only a time stamp
+- Date: 2026-12-30
+
+## S9 — when the push for failed DMs is sent
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: at the end of the check, after all DMs were tried; right after the first failed DM
+- Choice: at the end of the check
+- By: user
+- Cost if wrong: move one paragraph of the skill
+- Date: 2026-12-30
+
+## S9 — the text of the push for failed DMs
+
+- Class: C2
+- Rule: rule 3 (wording; it carries what the step asks for)
+- Basis: spec: "send one PushNotification that says so and why"
+- Source: assumption
+- Options: `On-call DMs can't be sent: <reason>`; other wording
+- Choice: `On-call DMs can't be sent: <reason>`
+- By: auto
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
