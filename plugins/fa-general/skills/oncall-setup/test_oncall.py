@@ -621,12 +621,26 @@ class ShiftTest(unittest.TestCase):
         entry, = self.run_json("unsent")
         self.assertEqual((entry["state"], entry["investigated_at"], entry["analysis"]),
                          ("analyzed", NOW + 60, ANALYSIS))
-        self.assertEqual(self.run_json("show", key), entry)
+        before = self.content()
+        shown = self.run_json("show", key)
+        self.assertEqual({k: shown[k] for k in entry}, entry)
+        self.assertEqual(self.content(), before)
         self.assertEqual(self.run_json("claim", now=NOW + DAY), [])
         self.assertEqual(self.run_main("sent", key, key), (0, f"SENT: {key}\n"))
         self.assertEqual(self.alert()["state"], "notified")
         self.assertEqual(self.run_json("unsent"), [])
         self.assertEqual(self.run_json("claim", now=NOW + DAY), [])
+
+    def test_show_gives_utc_times_that_are_not_stored(self):
+        self.start()
+        self.ingest(self.message(1.9, "Slow"), self.message(3600, "Slow"))
+        key = self.alert()["key"]
+        shown = self.run_json("show", key)
+        self.assertEqual((shown["first_seen"], shown["last_seen"]),
+                         ("2025-12-29T09:20:01Z", "2025-12-29T10:20:00Z"))
+        self.record(key)
+        for entry in self.run_json("unsent") + self.alerts():
+            self.assertFalse({"first_seen", "last_seen"} & set(entry), entry)
 
     def test_sent_changes_only_alerts_with_findings(self):
         slow, down = self.fire("Slow", "Down")
@@ -864,6 +878,138 @@ class ShiftTest(unittest.TestCase):
             self.assertEqual(job.wait(), 0, out)
             self.assertIn(f"été {i}", out)
         self.assertEqual(len(self.alerts()), 6)
+
+
+class CommitsTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = tmp.name
+        self.data = os.path.join(tmp.name, "data")
+        # Git must not find a repo above the test folders, nor read the user's settings.
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_CEILING_DIRECTORIES=tmp.name, GIT_CONFIG_NOSYSTEM="1",
+                   GIT_CONFIG_GLOBAL=os.devnull)
+        patch = mock.patch.dict(os.environ, env, clear=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def git(self, repo, *args, **env):
+        r = subprocess.run(("git",) + args, cwd=repo, capture_output=True,
+                           env=dict(os.environ, **env))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.decode("utf-8").strip()
+
+    def repo(self, name):
+        path = os.path.join(self.folder, name)
+        os.mkdir(path)
+        self.git(path, "init", "-q", "-b", "main")
+        for k, v in (("user.name", "Me"), ("user.email", "me@example.com"),
+                     ("commit.gpgsign", "false")):
+            self.git(path, "config", k, v)
+        return path
+
+    def commit(self, repo, subject, hours_ago):
+        """The line that `commits` prints for this new commit."""
+        date = f"{int(NOW) - hours_ago * 3600} +0200"
+        self.git(repo, "commit", "-q", "--allow-empty", "-m", subject,
+                 GIT_AUTHOR_DATE="1700000000 +0000", GIT_COMMITTER_DATE=date)
+        return self.git(repo, "log", "-1", "--format=%h %cI") + " " + subject
+
+    def commits(self, *repos, args=()):
+        os.makedirs(self.data, exist_ok=True)
+        write_json(os.path.join(self.data, "oncall.json"), {
+            "version": 1,
+            "alert_channels": [{"id": "C1", "name": "alerts"}],
+            "dm_user": {"id": "U1", "name": "Ann"},
+            "handoff_channel": None,
+            "schedule": "*/5 7-18 * * *",
+            "alert_sources": ["grafana"],
+            "repos": list(repos),
+        })
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(["--data", self.data, "commits", *args], stdin=io.StringIO(), now=NOW)
+        self.assertEqual(code, 0, out.getvalue())
+        return out.getvalue().splitlines()
+
+    def test_recent_commits_of_all_branches(self):
+        repo = self.repo("a & b $(x)")
+        self.commit(repo, "old", 25)
+        first = self.commit(repo, "fix été", 23)
+        self.git(repo, "checkout", "-q", "-b", "other")
+        second = self.commit(repo, 'say "hi" & $(x)', 1)
+        self.git(repo, "checkout", "-q", "main")
+        self.assertRegex(first, r"^[0-9a-f]{7,} 20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d\+02:00 fix été$")
+        self.assertEqual(self.commits(repo), [f"REPO: {repo}", second, first])
+
+    def test_only_older_commits(self):
+        repo = self.repo("repo")
+        line = self.commit(repo, "old", 25)
+        self.assertEqual(self.commits(repo), [f"REPO: {repo}", "none"])
+        for hours in ("26", "9" * 30):
+            with self.subTest(hours=hours):
+                self.assertEqual(self.commits(repo, args=("--hours", hours)),
+                                 [f"REPO: {repo}", line])
+
+    def test_at_most_20_commits(self):
+        repo = self.repo("repo")
+        lines = [self.commit(repo, f"c{i}", 22 - i) for i in range(21)]
+        self.assertEqual(self.commits(repo), [f"REPO: {repo}"] + lines[:0:-1])
+
+    def test_stashes_are_left_out(self):
+        repo = self.repo("repo")
+        path = os.path.join(repo, "file")
+        for text in ("one", "two"):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            if text == "one":
+                self.git(repo, "add", "file")
+                line = self.commit(repo, "new", 2)
+        date = f"{int(NOW) - 3600} +0000"
+        self.git(repo, "stash", GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
+        self.assertIn("WIP on main", self.git(repo, "log", "--all", "--format=%s"))
+        self.assertEqual(self.commits(repo), [f"REPO: {repo}", line])
+
+    def test_repo_without_commits(self):
+        repo = self.repo("repo")
+        self.assertEqual(self.commits(repo), [f"REPO: {repo}", "none"])
+
+    def test_no_repos(self):
+        self.assertEqual(self.commits(), [])
+
+    def test_skipped_folders_do_not_stop_the_others(self):
+        plain, gone = (os.path.join(self.folder, name) for name in ("plain", "gone"))
+        os.mkdir(plain)
+        repo = self.repo("repo")
+        line = self.commit(repo, "new", 1)
+        out = self.commits(plain, gone, repo)
+        self.assertEqual(len(out), 4, out)
+        self.assertTrue(out[0].startswith(f"SKIPPED: {plain} fatal: not a git repository"), out)
+        self.assertTrue(out[1].startswith(f"SKIPPED: {gone} fatal: "), out)
+        self.assertEqual(out[2:], [f"REPO: {repo}", line])
+
+    def test_git_that_can_not_be_used(self):
+        repo = self.repo("repo")
+        for found, reason in ((None, "git is not installed"),
+                              (os.path.join(".", "git.exe"), "git is not installed"),
+                              (os.path.join(self.folder, "git.cmd"),
+                               "git is a .cmd file, install the git.exe binary")):
+            with self.subTest(found=found), mock.patch("oncall.shutil.which", return_value=found):
+                self.assertEqual(self.commits(repo), [f"SKIPPED: {repo} {reason}"])
+        for error, reason in ((OSError("denied"), "git can't be started: denied"),
+                              (subprocess.TimeoutExpired("git", 60),
+                               "git timed out after 60 seconds")):
+            with self.subTest(error=error), \
+                    mock.patch("oncall.subprocess.run", side_effect=error):
+                self.assertEqual(self.commits(repo), [f"SKIPPED: {repo} {reason}"])
+
+    def test_bad_hours(self):
+        for hours in ("0", "-1", "x"):
+            with self.subTest(hours=hours), contextlib.redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit) as e:
+                main(["--data", self.data, "commits", "--hours", hours])
+            self.assertEqual(e.exception.code, 2)
 
 
 if __name__ == "__main__":

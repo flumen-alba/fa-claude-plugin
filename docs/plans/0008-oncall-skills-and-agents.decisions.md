@@ -1307,3 +1307,219 @@
 - By: auto
 - Cost if wrong: edit one paragraph
 - Date: 2026-12-30
+
+## S7 — `commits` leaves out stashes
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: concern
+- Options: `--exclude=refs/stash` before `--all`; `--all` as the plan said
+- Choice: leave stashes out
+- By: user
+- Cost if wrong: remove one git option
+- Date: 2026-12-30
+
+## S7 — `show` also prints UTC times
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: concern
+- Options: the script adds `first_seen` and `last_seen`; Claude converts the seconds
+- Choice: the script adds them
+- By: user
+- Cost if wrong: remove two output fields
+- Date: 2026-12-30
+
+## S7 — which alerts carry the `LOGIN:` line
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: only the alerts whose query printed it; every alert of the run
+- Choice: only the affected alerts
+- By: user
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
+
+## S7 — commits for an alert older than a day
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: reach back to one day before the alert with `--hours`; always 24 hours
+- Choice: reach back further
+- By: user
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
+
+## S7 — damaged settings stop the skill
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: show the lines, name the setup skill and stop; start setup right away by hand
+- Choice: show and stop
+- By: user
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
+
+## S7 — findings that can't be saved
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: correct the form or retry once, then report and go on; stop at the first failure
+- Choice: retry, then go on
+- By: user
+- Cost if wrong: edit one paragraph of the skill
+- Date: 2026-12-30
+
+## S7 — a skipped repo is one line
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "A folder that isn't a git repo, or a git error, prints `SKIPPED: <path> <reason>`"
+- Source: assumption
+- Options: only `SKIPPED:`; `REPO:` followed by `SKIPPED:`
+- Choice: only `SKIPPED:`
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S7 — the reason for a skipped repo
+
+- Class: C2
+- Rule: rule 3 (wording)
+- Basis: code: plugins/fa-general/skills/oncall-setup/datadog.py:85
+- Source: assumption
+- Options: git's first error line; a fixed text; all of the error output
+- Choice: git's first error line
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S7 — how `git` is found
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-setup/datadog.py:64
+- Source: assumption
+- Options: `shutil.which`, refusing relative paths and `.cmd` files; call `git` by name
+- Choice: as for `pup`
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S7 — git gets 60 seconds per repo
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-setup/datadog.py:39
+- Source: assumption
+- Options: 60 seconds as for `pup`; no limit; a shorter one
+- Choice: 60 seconds
+- By: auto
+- Cost if wrong: edit one constant
+- Date: 2026-12-30
+
+## S7 — which commit time is printed
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "from `git log --all --since`" (`--since` filters on the committer date)
+- Source: assumption
+- Options: committer date with its offset; author date; local time
+- Choice: committer date
+- By: auto
+- Cost if wrong: edit one format string and its test
+- Date: 2026-12-30
+
+## S7 — no thread replies with `--keys`
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "`show <key>` for each key; for a link, read the message and its thread"
+- Source: assumption
+- Options: tell the agent `not read`; read each thread with the Slack tools
+- Choice: tell the agent `not read`
+- By: auto
+- Cost if wrong: edit one part of the skill
+- Date: 2026-12-30
+
+## S7 — one alert at a time by hand
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "The argument is a Slack link, the alert's text"; code: plugins/fa-general/skills/oncall-setup/datadog.py:37 (one key `manual`)
+- Source: assumption
+- Options: ask which alert; investigate all
+- Choice: ask which alert
+- By: auto
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
+
+## S7 — findings by hand are not saved
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "With `--keys`, save each block with `record <key>`"
+- Source: assumption
+- Options: save nothing; offer to record them
+- Choice: save nothing
+- By: auto
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
+
+## S7 — a failed `commits` or `fetch` does not stop the investigation
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/agents/oncall-investigator.md:28 ("go on with the rest and say so")
+- Source: assumption
+- Options: go on and tell the agent the reason; stop
+- Choice: go on
+- By: auto
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
+
+## S7 — the other fields of a failed agent
+
+- Class: C2
+- Rule: rule 3 (wording)
+- Basis: code: plugins/fa-general/skills/oncall-setup/oncall.py `ANALYSIS_KEYS`
+- Source: assumption
+- Options: `impact` as `unknown`, lists empty; a text on the failure in each field
+- Choice: `unknown` and empty lists
+- By: auto
+- Cost if wrong: edit one line of the skill
+- Date: 2026-12-30
+
+## S7 — the skill has an `argument-hint`
+
+- Class: C2
+- Rule: rule 3 (wording)
+- Basis: convention
+- Source: assumption
+- Options: a hint; no hint
+- Choice: a hint
+- By: auto
+- Cost if wrong: remove one line
+- Date: 2026-12-30
+
+## S7 — the form of `first_seen` and `last_seen`
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-setup/datadog.py `rfc3339`
+- Source: assumption
+- Options: whole seconds with `Z`; `+00:00`; keep the fraction
+- Choice: whole seconds with `Z`
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
