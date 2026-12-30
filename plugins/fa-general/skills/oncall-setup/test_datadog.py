@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -16,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from datadog import (LOGIN, log_query, main, metric_query, monitor_fields,  # noqa: E402
                      period, service_of)
-from oncall import write_json  # noqa: E402
+from oncall import main as oncall_main, write_json  # noqa: E402
 
 NOW = 1767000000.0  # 2025-12-29T09:20:00Z
 FIRST = NOW - 600
@@ -169,6 +170,36 @@ class DatadogTest(unittest.TestCase):
     def test_link_without_times(self):
         self.alert(LINK)
         self.fetch(METRIC)
+        self.assertEqual(self.calls[1][-4:], ["--from", "2025-12-29T08:10:00Z",
+                                              "--to", "2025-12-29T09:20:00Z"])
+
+    def test_alert_stored_by_ingest(self):
+        self.data = os.path.join(self.data, "real")  # without the state file of setUp
+
+        def oncall(*args, now, stdin=None):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = oncall_main(["--data", self.data] + list(args),
+                                   stdin=io.StringIO(json.dumps(stdin)), now=now)
+            self.assertEqual(code, 0, out.getvalue())
+            return out.getvalue()
+
+        oncall("config", "set", now=FIRST - 60, stdin={
+            "version": 1, "alert_channels": [{"id": "C1", "name": "alerts"}],
+            "dm_user": {"id": "U1", "name": "Ann"}, "handoff_channel": None,
+            "schedule": "*/5 7-18 * * *", "alert_sources": ["datadog"], "repos": []})
+        oncall("start", now=FIRST - 60)
+        out = oncall("ingest", now=NOW, stdin=[{
+            "channel": "C1", "ts": f"{FIRST:.6f}", "text": "Triggered: High CPU\nweb-1 is busy",
+            "link": "https://slack.example/1", "monitor_url": LINK, "alert": True}])
+        new = re.fullmatch(r"NEW: ([0-9a-f]{10}) High CPU\n", out)
+        self.assertIsNotNone(new, out)
+        key = new.group(1)
+
+        lines = self.fetch(METRIC, key=key)
+        self.assertEqual(lines[0], self.file_line("monitor", key))
+        self.assertTrue(os.path.isfile(self.path("monitor", key)))
+        self.assertEqual(self.calls[0], ["monitors", "get", "42"])
         self.assertEqual(self.calls[1][-4:], ["--from", "2025-12-29T08:10:00Z",
                                               "--to", "2025-12-29T09:20:00Z"])
 

@@ -279,7 +279,7 @@ Be on the branch `feat/oncall`, which has this plan.
   - minor: plugins/fa-general/skills/oncall-setup/SKILL.md:71 — "`7-18` runs until 18:55" is true only for a check every 5 minutes, but the skill tells Claude to say it for every schedule; with `*/15` the last check is 18:45 — say "with a check every 5 minutes, `7-18` runs until 18:55"
   - done 2026-12-30: 1 round, 14 decisions (7 asked, 7 auto)
 
-### [ ] S14. Test `fetch` on an alert stored by `ingest`
+### [x] S14. Test `fetch` on an alert stored by `ingest`
 
 - Value: phase 1 review: [Important] `fetch` reads the state file that `ingest` writes, but no test runs the two together; `test_datadog.py` builds its own state with a partial entry, so a later change to a field would break `fetch` while its tests still pass
 - Add a test that runs `start` and `ingest` with a `Triggered:` message through `oncall.main`, then `fetch <key>` with the fake `pup`.
@@ -293,6 +293,9 @@ Be on the branch `feat/oncall`, which has this plan.
   - the test writes no state file by hand, and all tests in the folder pass
 - Notes:
   - from phase 1 review 2026-12-30
+  - refiner: READY 2026-12-30
+  - security: ran
+  - done 2026-12-30: 0 rounds, 3 decisions (0 asked, 3 auto)
 
 ## Phase 2 — Investigating an alert
 
