@@ -399,7 +399,7 @@ Be on the branch `feat/oncall`, which has this plan.
 
 ## Phase 3 — Monitor and handoff
 
-### [ ] S8. A one-time silence for the "finished" sound
+### [x] S8. A one-time silence for the "finished" sound
 
 - Value: without it, the monitor chimes at every check that finds nothing.
 - Add `sounds.sh hush`: it creates the empty file `hush-<session>` in the data folder, where `<session>` is `CLAUDE_CODE_SESSION_ID`, which Claude Code sets for both Bash commands and hooks. It prints nothing.
@@ -417,6 +417,10 @@ Be on the branch `feat/oncall`, which has this plan.
   - a test shows that with sounds off, `play done` still deletes the file
   - tests cover a missing session ID and the ID `../x`: `hush` exits 2 and creates no file
   - the existing tests pass, changed only where they need a session ID
+- Notes:
+  - refiner: READY 2026-12-30
+  - security: skipped
+  - done 2026-12-30: 0 rounds, 4 decisions (1 asked, 3 auto)
 
 ### [ ] S9. The `oncall-monitor` skill
 

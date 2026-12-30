@@ -1523,3 +1523,51 @@
 - By: auto
 - Cost if wrong: edit one function and its test
 - Date: 2026-12-30
+
+## S8 — a hush file that can't be deleted
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: play as usual; stay silent; exit with an error
+- Choice: play as usual
+- By: user
+- Cost if wrong: edit one line of the script
+- Date: 2026-12-30
+
+## S8 — the error for a bad session ID
+
+- Class: C2
+- Rule: rule 3 (wording)
+- Basis: code: plugins/fa-general/skills/sounds/sounds.sh:33
+- Source: assumption
+- Options: one message; one each for missing and invalid; print the bad ID
+- Choice: one message
+- By: auto
+- Cost if wrong: edit one message
+- Date: 2026-12-30
+
+## S8 — `hush` when sounds are off
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "it creates the empty file `hush-<session>` in the data folder"
+- Source: assumption
+- Options: create the file anyway; do nothing
+- Choice: create the file anyway
+- By: auto
+- Cost if wrong: add one check
+- Date: 2026-12-30
+
+## S8 — the session ID in the tests
+
+- Class: C2
+- Rule: rule 3
+- Basis: code: plugins/fa-general/skills/sounds/test_sounds.py:38
+- Source: assumption
+- Options: drop the real ID in the test helper; set a fixed ID for every test
+- Choice: drop the real ID
+- By: auto
+- Cost if wrong: edit one test helper
+- Date: 2026-12-30
