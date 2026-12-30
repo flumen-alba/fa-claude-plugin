@@ -71,8 +71,9 @@ def side_files(plan):
 
 def changed(root):
     """Uncommitted changes: (tracked modified/added, untracked), relative paths."""
-    tracked = set(git("diff", "--name-only", "--diff-filter=d", "HEAD", cwd=root, check=False).split("\n"))
-    untracked = set(git("ls-files", "--others", "--exclude-standard", cwd=root, check=False).split("\n"))
+    # -z: without it git quotes and escapes names with non-ASCII characters.
+    tracked = git("diff", "--name-only", "--diff-filter=d", "-z", "HEAD", cwd=root, check=False).split("\0")
+    untracked = git("ls-files", "--others", "--exclude-standard", "-z", cwd=root, check=False).split("\0")
     return {p for p in tracked if p}, {p for p in untracked if p}
 
 

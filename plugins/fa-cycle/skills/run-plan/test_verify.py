@@ -104,6 +104,27 @@ class Check(unittest.TestCase):
         self.assertIn("boom", report)
         self.assertNotIn("- lint", report)
 
+    def test_non_ascii_names_reach_lint_and_format(self):
+        name = "src/\u00e9.py"
+        for state in ("tracked", "untracked"):
+            with self.subTest(state):
+                repo = make_repo(SKILL)
+                plan = os.path.join(repo, "plan.md")
+                os.makedirs(os.path.join(repo, "src"))
+                if state == "tracked":
+                    write(repo, name, "y = 1\n")
+                    sh(repo, "git", "add", "-A")
+                    sh(repo, "git", "commit", "-qm", "add")
+                write(repo, name, "y = 2   \n")
+                self.assertEqual(verify.step_files(repo, plan), [name])
+                code, report = verify.check(repo, plan)
+                self.assertEqual(code, 1)
+                self.assertIn("trailing whitespace:", report)  # lint opened the file
+                code, report = verify.fix(repo, plan)
+                self.assertEqual(code, 0, report)
+                self.assertEqual(read(repo, name), "y = 2\n")
+                self.assertEqual(verify.check(repo, plan)[0], 0)
+
 
 class Fix(unittest.TestCase):
     def test_formats_step_files_and_then_check_passes(self):

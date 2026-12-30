@@ -1,7 +1,7 @@
 # 0009 — Light path for docs and small steps
 
 - Date: 2026-12-29
-- Status: In progress
+- Status: Done
 - Source: `docs/plans/0007-META-plan.md`, part 2
 - Verify: from .claude/skills/verify
 - Branch: `feat/light-path`
@@ -112,7 +112,7 @@ Left out: parts 3–5 of the roadmap, and any change to models, reviewers or the
   - S4 concern: the changed Mermaid diagram was not rendered — dropped as a code change; rendered once outside the repo (user, 2026-12-29)
   - S4 minor: README.md:189 was not re-wrapped — fix S5
 
-### [ ] S5. Clean up the open findings
+### [x] S5. Clean up the open findings
 
 - Value: the findings set aside during the plan are fixed before it ends
 - `write-plan`, section 5: after the second refiner pass, remove `- Size: light` from every step that is still not READY, so that `run-plan` refines it again before the build.
@@ -123,3 +123,6 @@ Left out: parts 3–5 of the roadmap, and any change to models, reviewers or the
 - Accept when: each listed finding is fixed or shown to be already fixed, and Verify passes
 - Notes:
   - from cleanup 2026-12-29
+  - refiner: READY 2026-12-29
+  - security: skipped
+  - 2026-12-29: done, 0 rounds, decisions: asked 0, auto 3
