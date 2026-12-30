@@ -3,16 +3,20 @@ import contextlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "oncall.py")
 sys.path.insert(0, HERE)
-from oncall import BadConfig, NoConfig, load_config, main, write_json  # noqa: E402
+from oncall import (BadConfig, NoConfig, load_config, load_state, main, monitor_id,  # noqa: E402
+                    parse_title, write_json)
 
 
 class ConfigTest(unittest.TestCase):
@@ -181,6 +185,440 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual((code, out), (1, "ERROR: in use\n"))
         self.assertEqual(self.content(), before)
         self.assertEqual(os.listdir(self.data), ["oncall.json"])
+
+
+NOW = 1767000000.0
+DAY = 24 * 3600
+GRAFANA = "https://grafana.example/alerting/grafana/%s/view?orgId=1"
+DATADOG = "https://datadog.example/monitors/%s?event_id=%s&from_ts=1767000000000"
+
+
+class ShiftTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.data = tmp.name
+        self.file = os.path.join(self.data, "oncall-state.json")
+        self.lock = os.path.join(self.data, "oncall.lock")
+        self.configure("C1", "C2")
+
+    def configure(self, *channels):
+        write_json(os.path.join(self.data, "oncall.json"), {
+            "version": 1,
+            "alert_channels": [{"id": c, "name": c} for c in channels],
+            "dm_user": {"id": "U1", "name": "Ann"},
+            "handoff_channel": None,
+            "schedule": "*/5 7-18 * * *",
+            "alert_sources": ["grafana"],
+            "repos": [],
+        })
+
+    def run_main(self, *args, stdin="", now=NOW):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(["--data", self.data] + list(args), stdin=io.StringIO(stdin), now=now)
+        return code, out.getvalue()
+
+    def start(self, now=NOW):
+        code, out = self.run_main("start", now=now)
+        self.assertEqual(code, 0, out)
+        return out
+
+    def message(self, after, text, url="", **changes):
+        """A message `after` seconds after NOW."""
+        return dict({"channel": "C1", "ts": f"{NOW + after:.6f}", "text": text,
+                     "link": f"https://slack.example/{after}", "monitor_url": url,
+                     "alert": True}, **changes)
+
+    def ingest(self, *messages, now=NOW):
+        """The printed lines, each without its key."""
+        code, out = self.run_main("ingest", stdin=json.dumps(messages), now=now)
+        self.assertEqual(code, 0, out)
+        return [re.sub(r"^(\w+:) [0-9a-f]{10} ", r"\1 ", line) for line in out.splitlines()]
+
+    def alerts(self):
+        return list(load_state(self.data)["alerts"].values())
+
+    def alert(self):
+        entry, = self.alerts()
+        return entry
+
+    def change_alert(self, **changes):
+        """Stand in for the commands that investigate an alert."""
+        state = load_state(self.data)
+        entry, = state["alerts"].values()
+        entry.update(changes)
+        write_json(self.file, state)
+
+    def content(self):
+        with open(self.file, "rb") as f:
+            return f.read()
+
+    def cursors(self):
+        code, out = self.run_main("cursors")
+        self.assertEqual(code, 0, out)
+        return out.splitlines()
+
+    # Shift
+
+    def test_start_continue_stop(self):
+        self.assertRegex(self.start(), r"^SHIFT: started 20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d\n$")
+        self.assertEqual(self.cursors(), ["CURSOR: C1 1767000000.000000",
+                                          "CURSOR: C2 1767000000.000000"])
+        started = self.start(now=NOW + 60)
+        self.assertTrue(started.startswith("SHIFT: continued "), started)
+        self.assertEqual(self.cursors()[0], "CURSOR: C1 1767000000.000000")
+        self.assertEqual(load_state(self.data)["shift"], {"started": NOW, "stopped": None})
+        for after in (70, 80):  # stopping twice keeps the first time
+            self.assertEqual(self.run_main("stop", now=NOW + after), (0, "SHIFT: stopped\n"))
+            self.assertEqual(load_state(self.data)["shift"],
+                             {"started": NOW, "stopped": NOW + 70})
+        self.assertTrue(self.start(now=NOW + 90).startswith("SHIFT: started "))
+        self.assertEqual(self.cursors(), ["CURSOR: C1 1767000090.000000",
+                                          "CURSOR: C2 1767000090.000000"])
+
+    def test_channel_added_during_a_shift(self):
+        self.start()
+        self.configure("C1", "C3")
+        self.assertEqual(self.cursors()[1], "CURSOR: C3 1767000000.000000")
+        self.start(now=NOW + 60)
+        self.assertEqual(self.cursors(), ["CURSOR: C1 1767000000.000000",
+                                          "CURSOR: C3 1767000060.000000"])
+
+    def test_channel_added_without_start_misses_nothing(self):
+        self.start()
+        self.configure("C1", "C3")
+        self.assertEqual(self.ingest(self.message(-1, "old", channel="C3"),
+                                     self.message(1, "fresh", channel="C3")), ["NEW: fresh"])
+
+    def test_new_shift_removes_old_resolved_alerts(self):
+        self.start()
+        self.ingest(self.message(1, "[FIRING:1] old"), self.message(2, "[RESOLVED] old"),
+                    self.message(3, "[FIRING:1] open"),
+                    self.message(DAY, "[FIRING:1] recent"), self.message(DAY + 1, "[RESOLVED] recent"))
+        self.start(now=NOW + 7 * DAY + 60)
+        self.assertEqual(len(self.alerts()), 3)  # not while a shift is active
+        self.run_main("stop")
+        self.start(now=NOW + 7 * DAY + 60)
+        self.assertEqual([a["title"] for a in self.alerts()], ["open", "recent"])
+
+    def test_no_shift(self):
+        for command in ("cursors", "ingest"):
+            self.assertEqual(self.run_main(command, stdin="[]"), (3, "NO SHIFT\n"))
+        self.start()
+        self.run_main("stop")
+        for command in ("cursors", "ingest"):
+            self.assertEqual(self.run_main(command, stdin="[]"), (3, "NO SHIFT\n"))
+
+    def test_no_config(self):
+        os.remove(os.path.join(self.data, "oncall.json"))
+        for command in ("start", "cursors", "ingest"):
+            self.assertEqual(self.run_main(command, stdin="[]"), (3, "NO CONFIG\n"))
+
+    # Messages
+
+    def test_new_alert(self):
+        self.start()
+        text = "\n[FIRING:1] High CPU (web-1 prod)\nCPU is above 90 %"
+        message = self.message(1, text, GRAFANA % "r1")
+        code, out = self.run_main("ingest", stdin="\ufeff" + json.dumps([message]))
+        self.assertEqual(code, 0, out)
+        entry = self.alert()
+        self.assertRegex(entry["key"], r"^[0-9a-f]{10}$")
+        self.assertEqual(out, f"NEW: {entry['key']} High CPU\n")
+        self.assertEqual(entry, {
+            "key": entry["key"], "title": "High CPU", "text": text, "channel": "C1",
+            "link": message["link"], "monitor_url": message["monitor_url"],
+            "first_ts": message["ts"], "last_ts": message["ts"], "count": 1, "state": "pending",
+            "resolved": False, "claimed_at": None, "investigated_at": None, "analysis": None})
+        self.assertEqual(list(load_state(self.data)["alerts"]), [entry["key"]])
+
+    def test_key_is_the_documented_hash(self):
+        self.start()
+        self.ingest(self.message(1, "Triggered: Slow  Checkout", DATADOG % (42, 1)))
+        # printf 'datadog:42\nslow checkout' | sha1sum
+        self.assertEqual(self.alert()["key"], "d33a57463a")
+
+    def test_same_message_twice(self):
+        self.start()
+        message = self.message(1, "Slow")
+        self.assertEqual(self.ingest(message, message), ["NEW: Slow"])
+        self.assertEqual(self.ingest(message), [])
+        self.assertEqual(self.alert()["count"], 1)
+
+    def test_alert_without_text(self):
+        self.start()
+        messages = [self.message(1, "", GRAFANA % "r1"), self.message(2, " \n\t", GRAFANA % "r2"),
+                    self.message(3, "Slow"), self.message(4, "\n", GRAFANA % "r1")]
+        self.assertEqual(self.ingest(*messages),
+                         ["NEW: (no text)", "NEW: (no text)", "NEW: Slow", "REPEAT: (no text)"])
+        self.assertEqual([(a["title"], a["text"], a["count"]) for a in self.alerts()],
+                         [("(no text)", "\n", 2), ("(no text)", " \n\t", 1), ("Slow", "Slow", 1)])
+        self.assertEqual(self.cursors()[0], "CURSOR: C1 1767000004.000000")
+        self.assertEqual(self.ingest(*messages), [])
+
+    def test_repeat_keeps_the_latest_text(self):
+        self.start()
+        self.ingest(self.message(1, "[FIRING:1] Slow (a)", GRAFANA % "r1"))
+        self.change_alert(state="notified", claimed_at=NOW, investigated_at=NOW)
+        latest = self.message(2, "[FIRING:2] Slow (b)\nmore", GRAFANA % "r1" + "&x=2")
+        self.assertEqual(self.ingest(latest), ["REPEAT: Slow"])
+        entry = self.alert()
+        for key in ("text", "link", "monitor_url"):
+            self.assertEqual(entry[key], latest[key])
+        self.assertEqual((entry["count"], entry["state"], entry["first_ts"], entry["last_ts"]),
+                         (2, "notified", "1767000001.000000", "1767000002.000000"))
+
+    def test_resolved_keeps_the_state(self):
+        self.start()
+        self.assertEqual(self.ingest(self.message(1, "[RESOLVED] Slow")), [])
+        self.assertEqual(self.alerts(), [])
+        self.ingest(self.message(2, "[FIRING:1] Slow"))
+        self.assertEqual(self.ingest(self.message(3, "[RESOLVED] Slow")), ["RESOLVED: Slow"])
+        entry = self.alert()
+        self.assertEqual((entry["resolved"], entry["state"], entry["count"], entry["text"],
+                          entry["last_ts"]),
+                         (True, "pending", 1, "[FIRING:1] Slow", "1767000003.000000"))
+        self.assertEqual(self.ingest(self.message(4, "[RESOLVED] Slow")), [])
+        self.assertEqual(self.alert(), entry)
+
+    def test_firing_again_before_it_was_investigated(self):
+        for state in ("pending", "investigating"):
+            with self.subTest(state=state):
+                self.start()
+                self.ingest(self.message(1, "[FIRING:1] Slow"), self.message(2, "[RESOLVED] Slow"))
+                self.change_alert(state=state, claimed_at=5.0)
+                self.assertEqual(self.ingest(self.message(3, "[FIRING:1] Slow")), ["REPEAT: Slow"])
+                entry = self.alert()
+                self.assertEqual((entry["resolved"], entry["state"], entry["count"],
+                                  entry["claimed_at"]), (False, state, 2, 5.0))
+                os.remove(self.file)
+
+    def test_firing_again_after_it_was_investigated(self):
+        analysis = {"cause": "x"}
+        for state, investigated, word, new_state in (
+                ("notified", NOW - DAY + 1, "REFIRED", "analyzed"),
+                ("analyzed", NOW - DAY + 1, "REFIRED", "analyzed"),
+                ("notified", NOW - DAY, "NEW", "pending"),
+                ("listed", None, "NEW", "pending")):
+            with self.subTest(state=state, investigated=investigated):
+                self.start()
+                self.ingest(self.message(1, "[FIRING:1] Slow"), self.message(2, "[RESOLVED] Slow"))
+                self.change_alert(state=state, claimed_at=5.0, investigated_at=investigated,
+                                  analysis=analysis)
+                self.assertEqual(self.ingest(self.message(3, "[FIRING:1] Slow")), [word + ": Slow"])
+                entry = self.alert()
+                self.assertEqual((entry["resolved"], entry["state"], entry["count"]),
+                                 (False, new_state, 2))
+                kept = (5.0, investigated, analysis) if word == "REFIRED" else (None, None, None)
+                self.assertEqual((entry["claimed_at"], entry["investigated_at"],
+                                  entry["analysis"]), kept)
+                os.remove(self.file)
+
+    def test_messages_in_any_order(self):
+        self.start()
+        self.assertEqual(self.ingest(self.message(9, "[RESOLVED] Slow"),
+                                     self.message(1, "[FIRING:1] Slow")),
+                         ["NEW: Slow", "RESOLVED: Slow"])
+        self.assertTrue(self.alert()["resolved"])
+
+    def test_ts_is_compared_as_a_number(self):
+        self.start(now=999999999.0)
+        self.assertEqual(self.ingest(self.message(0, "b", ts="1000000000.0"), self.message(0, "a", ts="999999999.5")),
+                         ["NEW: a", "NEW: b"])
+        # As floats these two are the same.
+        self.ingest(self.message(0, "c", ts="1767000000.000000001"))
+        self.assertEqual(self.ingest(self.message(0, "d", ts="1767000000.000000002")), ["NEW: d"])
+
+    def test_cursor_moves_past_messages_that_are_not_alerts(self):
+        self.start()
+        self.assertEqual(self.ingest(self.message(5, "hello", alert=False),
+                                     self.message(3, "", alert=False)), [])
+        self.assertEqual(self.alerts(), [])
+        self.assertEqual(self.cursors(), ["CURSOR: C1 1767000005.000000",
+                                          "CURSOR: C2 1767000000.000000"])
+        self.assertEqual(self.ingest(self.message(4, "late"),
+                                     self.message(4, "other channel", channel="C2")),
+                         ["NEW: other channel"])
+
+    # Recognising the same alert
+
+    def keys(self, *alerts):
+        """The keys of (text, monitor url) pairs, taken in one after the other."""
+        write_json(self.file, {"shift": None, "cursors": {}, "alerts": {}})
+        self.start()
+        found = []
+        for after, (text, url) in enumerate(alerts, 1):
+            code, out = self.run_main("ingest", stdin=json.dumps([self.message(after, text, url)]))
+            self.assertEqual(code, 0, out)
+            found.append(out.split()[1])
+        return found
+
+    def test_group_changes_share_one_key(self):
+        url = GRAFANA % "r1"
+        keys = self.keys(("[FIRING:1] High  CPU (web-1 prod)", url),
+                         ("[FIRING:2, RESOLVED:1] high CPU (prod)", url),
+                         ("[RESOLVED] High CPU", url))
+        self.assertEqual(len(set(keys)), 1)
+        self.assertTrue(self.alert()["resolved"])
+
+    def test_datadog_pairs(self):
+        for word in ("Resolved", "Recovered"):
+            with self.subTest(word=word):
+                keys = self.keys(("Triggered: Slow checkout", DATADOG % (42, 1)),
+                                 (word + ": Slow checkout", DATADOG % (42, 2)))
+                self.assertEqual(len(set(keys)), 1)
+                self.assertTrue(self.alert()["resolved"])
+
+    def test_different_alerts_have_different_keys(self):
+        for alerts in (
+                (("[FIRING:1] Slow", GRAFANA % "r1"), ("[FIRING:1] Slow", GRAFANA % "r2")),
+                (("Triggered: Slow on a", DATADOG % (42, 1)), ("Triggered: Slow on b", DATADOG % (42, 1))),
+                (("[FIRING:1] Errors (prod)", GRAFANA % "r1"),
+                 ("[FIRING:1] Errors (staging)", GRAFANA % "r2")),
+                (("High CPU (prod)", ""), ("High CPU (staging)", ""))):
+            with self.subTest(alerts=alerts):
+                self.assertEqual(len(set(self.keys(*alerts))), 2)
+
+    def test_parse_title(self):
+        for line, expected in {
+            "[FIRING:1] High CPU (db) (prod (eu))": ("firing", "High CPU (db)"),
+            "[FIRING:1] (prod)": ("firing", "(prod)"),
+            "[firing:2, resolved:1] a": ("firing", "a"),
+            "[Resolved] a (b)": ("resolved", "a"),
+            "[RESOLVED:3]": ("resolved", ""),
+            "[FIRING:1] a b)": ("firing", "a b)"),
+            "[FIRING:1] a (b) c": ("firing", "a (b) c"),
+            "[FIRINGS] a (b)": ("firing", "[FIRINGS] a (b)"),
+            "[URGENT] a (b)": ("firing", "[URGENT] a (b)"),
+            "Triggered: a (b)": ("firing", "a (b)"),
+            "re-triggered: a": ("firing", "a"),
+            "Warn: a": ("firing", "a"),
+            "No data: a": ("firing", "a"),
+            "RESOLVED: a (b)": ("resolved", "a (b)"),
+            "Recovered: a": ("resolved", "a"),
+            "Resolved a": ("firing", "Resolved a"),
+            "  Disk full: Resolved: a ": ("firing", "Disk full: Resolved: a"),
+        }.items():
+            with self.subTest(line=line):
+                self.assertEqual(parse_title(line), expected)
+
+    def test_monitor_id(self):
+        for url, expected in {
+            GRAFANA % "ab-1_x": "grafana:ab-1_x",
+            "https://example.com/sub/alerting/grafana/r1/view": "grafana:r1",
+            DATADOG % (42, 1): "datadog:42",
+            "https://example.com/monitors/42/edit": "datadog:42",
+            "https://example.com/monitors/42x": "",
+            "https://example.com/alerting/grafana/r1/edit": "",
+            "https://example.com/?next=/monitors/42": "",
+            "http://[broken/monitors/42": "",
+            "": "",
+        }.items():
+            with self.subTest(url=url):
+                self.assertEqual(monitor_id(url), expected)
+
+    # Bad input
+
+    def test_bad_input_changes_nothing(self):
+        self.start()
+        before = self.content()
+        good = self.message(1, "Slow")
+        cases = [("", "not JSON"), ("{}", "must be a JSON list"), ("[" * 200000, "not JSON"),
+                 ("[5]", "item 1 must be an object")]
+        cases += [(json.dumps([good, {k: v for k, v in good.items() if k != key}]),
+                   f"item 2 {key} is missing") for key in good]
+        cases += [(json.dumps([good, dict(good, **{key: value})]), f"item 2 {key} ")
+                  for key, value in (
+                      ("ts", 1767000001.5), ("ts", "soon"), ("ts", "NaN"), ("ts", "-1"), ("ts", ""),
+                      ("ts", "1e9"), ("ts", "1767000001000"), ("ts", "1767000001.5\n"),
+                      ("channel", "C9"), ("channel", ["C1"]), ("text", None),
+                      ("link", None), ("monitor_url", 5), ("alert", "true"))]
+        for text, problem in cases:
+            with self.subTest(text=text[-150:]):
+                code, out = self.run_main("ingest", stdin=text)
+                self.assertEqual(code, 2, out)
+                self.assertTrue(out.startswith("INGEST: " + problem), out)
+                self.assertEqual(out.count("\n"), 1, out)
+                self.assertEqual(self.content(), before)
+        self.assertFalse(os.path.exists(self.lock))
+
+    def test_text_that_could_forge_a_line_or_break_the_file(self):
+        self.start()
+        code, out = self.run_main("ingest", stdin=json.dumps([
+            self.message(1, "a\x1bNEW: b\ud83d\nNEW: c", "https://x/\ud800")]))
+        self.assertEqual((code, out), (0, f"NEW: {self.alert()['key']} a NEW: b\ufffd\n"))
+        self.assertEqual(self.alert()["text"], "a\x1bNEW: b\ufffd\nNEW: c")
+
+    def test_damaged_state_file(self):
+        for content in (b"{", b"\xff", b"[]", b"{}", b'{"shift": null, "cursors": [], "alerts": {}}'):
+            with open(self.file, "wb") as f:
+                f.write(content)
+            for command in ("start", "stop", "cursors", "ingest"):
+                with self.subTest(content=content, command=command):
+                    code, out = self.run_main(command, stdin="[]")
+                    self.assertEqual(code, 1, out)
+                    self.assertTrue(out.startswith("ERROR: oncall-state.json: "), out)
+            self.assertEqual(self.content(), content)
+
+    def test_failed_write_prints_no_alert(self):
+        self.start()
+        message = self.message(1, "Slow")
+        with mock.patch("oncall.os.replace", side_effect=PermissionError("in use")):
+            self.assertEqual(self.run_main("ingest", stdin=json.dumps([message])),
+                             (1, "ERROR: in use\n"))
+        self.assertEqual(self.ingest(message), ["NEW: Slow"])
+
+    # Lock
+
+    def test_held_lock(self):
+        self.start()
+        before = self.content()
+        os.mkdir(self.lock)
+        with mock.patch("oncall.LOCK_WAIT", 0.2):
+            for command in ("start", "stop", "ingest"):
+                with self.subTest(command=command):
+                    self.assertEqual(self.run_main(command, stdin="[]"), (4, "LOCKED\n"))
+        self.assertTrue(os.path.isdir(self.lock))
+        self.assertEqual(self.content(), before)
+
+    def test_old_lock_is_taken_over(self):
+        os.mkdir(self.lock)
+        old = time.time() - 31
+        os.utime(self.lock, (old, old))
+        with mock.patch("oncall.LOCK_WAIT", 0):
+            self.start()
+        self.assertFalse(os.path.exists(self.lock))
+
+    def test_lock_that_is_released_in_time(self):
+        os.mkdir(self.lock)
+        timer = threading.Timer(0.3, os.rmdir, [self.lock])
+        timer.start()
+        self.addCleanup(timer.join)
+        self.start()
+
+    def test_no_access_to_the_folder_is_an_error(self):
+        with mock.patch("oncall.LOCK_WAIT", 0.1), \
+                mock.patch("oncall.os.mkdir", side_effect=PermissionError("denied")):
+            self.assertEqual(self.run_main("stop"), (1, "ERROR: denied\n"))
+
+    def test_processes_at_the_same_time_lose_nothing(self):
+        # Without `now`, so the shift starts before these messages, in the year 2100.
+        run = [sys.executable, SCRIPT, "--data", self.data]
+        subprocess.run(run + ["start"], check=True, capture_output=True)
+        self.configure(*(f"C{i}" for i in range(6)))
+        jobs = [subprocess.Popen(run + ["ingest"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT) for _ in range(6)]
+        for i, job in enumerate(jobs):
+            message = self.message(0, f"été {i}", channel=f"C{i}", ts="4102444800.000100")
+            job.stdin.write(json.dumps([message], ensure_ascii=False).encode("utf-8"))
+            job.stdin.close()
+        for i, job in enumerate(jobs):
+            out = job.stdout.read().decode("utf-8")
+            job.stdout.close()
+            self.assertEqual(job.wait(), 0, out)
+            self.assertIn(f"été {i}", out)
+        self.assertEqual(len(self.alerts()), 6)
 
 
 if __name__ == "__main__":
