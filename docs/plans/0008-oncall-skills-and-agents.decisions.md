@@ -671,3 +671,207 @@
 - By: auto
 - Cost if wrong: edit one function and its test
 - Date: 2026-12-30
+
+## S13 — `pup` is expected in `PATH`
+
+- Class: C1
+- Rule: rule 1 (security behaviour)
+- Basis: spec: "Find `pup` with `shutil.which`" (does not settle a copy in the current folder)
+- Source: assumption
+- Options: never run one found through a relative path; run it
+- Choice: never run it: `pup` is expected in `PATH` (the user asked "Can it be assumed that `pup` is available in PATH env var?")
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — a folder of saved answers that can't be deleted
+
+- Class: C1
+- Rule: rule 1 (deletes user data)
+- Basis: spec: "removes folders in `evidence/` that are older than 7 days, and the old files of the same key"
+- Source: assumption
+- Options: stop only for the same alert; never stop; always stop
+- Choice: stop only for the same alert; an unknown key deletes nothing
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — form of the saved answers
+
+- Class: C3
+- Rule: rule 4
+- Basis: spec: "saves each answer" (does not settle the form)
+- Source: assumption
+- Options: checked, indented JSON; as printed
+- Choice: checked, indented JSON
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — a value that starts with `-` is passed as `--query=<value>`
+
+- Class: C2
+- Rule: rule 3
+- Basis: convention
+- Source: assumption
+- Options: one argument for such values; always two; always `=`
+- Choice: one argument for such values
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — without a usable `pup`, `fetch` prints four `SKIPPED:` lines
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "For each query it prints `FILE: <name> <path>` or `SKIPPED: <name> <reason>`"
+- Source: assumption
+- Options: one line per query; one line in all
+- Choice: one line per query
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — reasons that come from `pup` start with `pup: `
+
+- Class: C2
+- Rule: rule 3
+- Basis: none
+- Source: assumption
+- Options: with the prefix; the bare reason
+- Choice: with the prefix
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — when `monitors get` fails, the other queries are skipped
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "The service is the first `service:<name>` in the monitor's tags, otherwise in its query"
+- Source: assumption
+- Options: skip them; guess the service from the alert text
+- Choice: skip them
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — wording of the other reasons
+
+- Class: C2
+- Rule: rule 3
+- Basis: none
+- Source: assumption
+- Options: as built; other wording
+- Choice: as built
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — a log monitor without `logs("...")` gets no log search
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "For a monitor of type `log alert`, the query is the first quoted text in `logs("...")`; otherwise it is `service:<service> status:error`"
+- Source: assumption
+- Options: no search; search by service
+- Choice: no search
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — escaped quotes in `logs("...")` are unescaped
+
+- Class: C2
+- Rule: rule 3
+- Basis: none
+- Source: assumption
+- Options: unescape; pass as written
+- Choice: unescape
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — times in a link need exactly 13 digits
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "the `_ts` values are Epoch times in milliseconds (13 digits)"
+- Source: assumption
+- Options: 13 digits, each end on its own; any number of digits; both or none
+- Choice: 13 digits, each end on its own
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — `&amp;` in a link is not decoded
+
+- Class: C2
+- Rule: rule 3
+- Basis: none
+- Source: assumption
+- Options: leave it, and use the default period; decode it
+- Choice: leave it
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — a Datadog alert without a monitor link is `not a Datadog alert`
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "If the alert is not from Datadog, it prints `SKIPPED: all not a Datadog alert`"; "Only the number after `/monitors/`"
+- Source: assumption
+- Options: that line, exit 0; a reason of its own; exit 2
+- Choice: that line, exit 0
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — excluded services and wildcards do not count as the service
+
+- Class: C2
+- Rule: rule 3
+- Basis: none
+- Source: assumption
+- Options: leave them out; take the first match of any kind
+- Choice: leave them out
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — a monitor wrapped in `data` is found
+
+- Class: C2
+- Rule: rule 3
+- Basis: none (the source of `pup` shows this wrapper is its default)
+- Source: assumption
+- Options: both forms; top level only
+- Choice: both forms
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — file errors, a damaged state and an unknown key
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-setup/oncall.py, error handling in `main`; the user chose it in S1 and S2
+- Source: assumption
+- Options: the same lines and exit codes as `oncall.py`; exit 0
+- Choice: the same as `oncall.py`
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30
+
+## S13 — `FILE:` prints the absolute path
+
+- Class: C2
+- Rule: rule 3
+- Basis: code: plugins/fa-general/skills/oncall-setup/oncall.py, `cmd_config_set`
+- Source: assumption
+- Options: absolute; as given
+- Choice: absolute
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2026-12-30

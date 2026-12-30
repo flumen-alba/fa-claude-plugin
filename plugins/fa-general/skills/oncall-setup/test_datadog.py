@@ -1,0 +1,339 @@
+"""Tests for datadog.py. Run: python3 -m unittest discover -s plugins/fa-general/skills/oncall-setup
+
+They never start the real `pup`: `subprocess.run` is always replaced.
+"""
+import contextlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from datadog import (LOGIN, log_query, main, metric_query, monitor_fields,  # noqa: E402
+                     period, service_of)
+from oncall import write_json  # noqa: E402
+
+NOW = 1767000000.0  # 2025-12-29T09:20:00Z
+FIRST = NOW - 600
+PUP = os.path.abspath(os.path.join(HERE, "no-such-folder", "pup"))
+START = [PUP, "--read-only", "--enable-pii-redaction", "--output", "json"]
+CHECK = ["logs", "search", "--query", "status:error", "--from", "1h", "--limit", "1"]
+LOGIN_TEXT = ("LOGIN: Datadog can't be queried. If your login has expired, run: "
+              "pup auth login --read-only")
+LINK = "https://app.datadoghq.eu/monitors/42"
+# 08:00:00 to 09:00:00 UTC
+TIMES = "?event_id=7&link_event_ts=1&from_ts=1766995200000&to_ts=1766998800000"
+PERIOD = ["--from", "2025-12-29T07:00:00Z", "--to", "2025-12-29T09:00:00Z"]
+METRIC = {"type": "query alert", "tags": ["team:a", "service:web-api"],
+          "query": "avg(last_5m):avg:system.cpu.user{env:prod} by {host} > 90"}
+LOG = {"type": "log alert", "tags": [],
+       "query": 'logs("service:shop/cart \\"time out\\" status:error").index("*")'
+                '.rollup("count").last("5m") > 10'}
+SLO = {"type": "slo alert", "tags": ["team:a"], "query": 'burn_rate("x").over("7d") > 14'}
+
+
+class DatadogTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.data = tmp.name
+        self.answers = {}  # the first word of a query -> an answer, bytes or an exception
+        self.calls = []  # the arguments after the fixed start
+        self.found = PUP
+        for name, new in (("shutil.which", lambda name: self.found), ("subprocess.run", self.pup)):
+            patch = mock.patch("datadog." + name, new)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.alert(LINK + TIMES)
+
+    def pup(self, command, **options):
+        self.assertEqual(command[:5], START)
+        self.assertNotIn("shell", options)
+        self.assertEqual((options["timeout"], options["stdin"]), (60, subprocess.DEVNULL))
+        arguments = command[5:]
+        self.calls.append(arguments)
+        name = "check" if arguments == CHECK else arguments[0]
+        answer = self.answers.get(name, {"from": name})
+        if isinstance(answer, Exception):
+            raise answer
+        if isinstance(answer, str):  # an error text
+            return subprocess.CompletedProcess(command, 1, b"", answer.encode("utf-8"))
+        if not isinstance(answer, bytes):
+            answer = json.dumps(answer).encode("utf-8")
+        return subprocess.CompletedProcess(command, 0, answer, b"a warning")
+
+    def alert(self, url, key="0123456789"):
+        write_json(os.path.join(self.data, "oncall-state.json"), {
+            "shift": None, "cursors": {},
+            "alerts": {key: {"key": key, "monitor_url": url, "first_ts": f"{FIRST:.6f}"}}})
+
+    def run_main(self, *args, stdin=""):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(["--data", self.data] + list(args), stdin=io.StringIO(stdin), now=NOW)
+        return code, out.getvalue().splitlines()
+
+    def fetch(self, monitor=None, key="0123456789", stdin=""):
+        """The printed lines."""
+        if monitor is not None:
+            self.answers["monitors"] = monitor
+        code, lines = self.run_main("fetch", key, stdin=stdin)
+        self.assertEqual(code, 0, lines)
+        return lines
+
+    def path(self, name, key="0123456789"):
+        return os.path.abspath(os.path.join(self.data, "evidence", key, name + ".json"))
+
+    def file_line(self, name, key="0123456789"):
+        return f"FILE: {name} {self.path(name, key)}"
+
+    def saved(self, name):
+        with open(self.path(name), encoding="utf-8") as f:
+            return json.load(f)
+
+    # check
+
+    def test_check_ok(self):
+        self.answers["check"] = b"no JSON is fine here"
+        self.assertEqual(self.run_main("check"), (0, ["PUP: ok"]))
+        self.assertEqual(self.calls, [CHECK])
+
+    def test_check_fails(self):
+        self.assertEqual(LOGIN, LOGIN_TEXT)
+        for answer, reason in (
+                ("\n  Error: 401 été\nmore\n", "Error: 401 été"),
+                ("", "exit code 1"),
+                (subprocess.TimeoutExpired("pup", 60), "timed out after 60 seconds"),
+                (PermissionError("denied"), "can't be started: denied")):
+            with self.subTest(reason=reason):
+                self.answers["check"] = answer
+                self.assertEqual(self.run_main("check"), (3, ["PUP: " + reason, LOGIN_TEXT]))
+
+    def test_check_without_a_usable_pup(self):
+        cmd = "pup is a .cmd file, install the pup.exe binary"
+        for found, reason in ((None, "not installed"), (PUP + ".cmd", cmd), (PUP + ".BAT", cmd),
+                              (os.path.join(".", "pup.EXE"), "not installed")):
+            with self.subTest(found=found):
+                self.found = found
+                self.assertEqual(self.run_main("check"), (3, ["PUP: " + reason]))
+        self.assertEqual(self.calls, [])
+
+    # fetch
+
+    def test_metric_monitor(self):
+        lines = self.fetch(METRIC)
+        self.assertEqual(lines, [self.file_line(n) for n in ("monitor", "metric", "logs", "changes")])
+        self.assertEqual(self.calls, [
+            ["monitors", "get", "42"],
+            ["metrics", "query", "--query", "avg:system.cpu.user{env:prod} by {host}"] + PERIOD,
+            ["logs", "search", "--query", "service:web-api status:error"] + PERIOD
+            + ["--limit", "50"],
+            ["change-stories", "list", "--service", "web-api"] + PERIOD])
+        self.assertEqual(self.saved("monitor"), METRIC)
+        self.assertEqual(self.saved("metric"), {"from": "metrics"})
+        self.assertEqual(self.saved("logs"), {"from": "logs"})
+        self.assertEqual(self.saved("changes"), {"from": "change-stories"})
+
+    def test_log_monitor(self):
+        lines = self.fetch(LOG)
+        self.assertEqual(lines, [self.file_line("monitor"),
+                                 "SKIPPED: metric a monitor of type log alert has no metric",
+                                 self.file_line("logs"), self.file_line("changes")])
+        self.assertEqual(self.calls[1:], [
+            ["logs", "search", "--query", 'service:shop/cart "time out" status:error'] + PERIOD
+            + ["--limit", "50"],
+            ["change-stories", "list", "--service", "shop/cart"] + PERIOD])
+
+    def test_without_service_or_metric(self):
+        self.assertEqual(self.fetch(SLO), [
+            self.file_line("monitor"), "SKIPPED: metric a monitor of type slo alert has no metric",
+            "SKIPPED: logs no service", "SKIPPED: changes no service"])
+        self.assertEqual(self.calls, [["monitors", "get", "42"]])
+
+    def test_monitor_without_queries(self):
+        for monitor, metric, logs in (
+                ({"type": "metric alert"}, "the monitor has no query", "no service"),
+                ({"type": "log alert", "query": "x"},
+                 "a monitor of type log alert has no metric", "the monitor has no log query"),
+                ([], "a monitor of type unknown has no metric", "no service")):
+            with self.subTest(monitor=monitor):
+                self.assertEqual(self.fetch(monitor), [
+                    self.file_line("monitor"), "SKIPPED: metric " + metric,
+                    "SKIPPED: logs " + logs, "SKIPPED: changes no service"])
+
+    def test_link_without_times(self):
+        self.alert(LINK)
+        self.fetch(METRIC)
+        self.assertEqual(self.calls[1][-4:], ["--from", "2025-12-29T08:10:00Z",
+                                              "--to", "2025-12-29T09:20:00Z"])
+
+    def test_manual(self):
+        lines = self.fetch(METRIC, key="manual", stdin="\ufeff" + LINK + TIMES + "\n")
+        self.assertEqual(lines[0], self.file_line("monitor", "manual"))
+        self.assertEqual(self.calls[0], ["monitors", "get", "42"])
+        self.assertEqual(self.calls[1][-4:], PERIOD)
+        self.calls.clear()
+        self.fetch(METRIC, key="manual", stdin=LINK)
+        self.assertEqual(self.calls[1][-4:], ["--from", "2025-12-29T08:20:00Z",
+                                              "--to", "2025-12-29T09:20:00Z"])
+
+    def test_only_digits_are_taken_from_the_link(self):
+        self.fetch(METRIC, key="manual",
+                   stdin=LINK + "/$(x)?from_ts=1766995200000%20--write&to_ts=$(x)&q=--yes#--no")
+        self.assertEqual(self.calls[0], ["monitors", "get", "42"])
+        self.assertEqual(self.calls[1][-4:], ["--from", "2025-12-29T08:20:00Z",
+                                              "--to", "2025-12-29T09:20:00Z"])
+
+    def test_not_a_datadog_alert(self):
+        skipped = ["SKIPPED: all not a Datadog alert"]
+        for url in ("https://g.example/alerting/grafana/abc/view?orgId=1", "",
+                    "https://dd.example/monitors/--help"):
+            with self.subTest(url=url):
+                self.alert(url)
+                self.assertEqual(self.fetch(), skipped)
+                self.assertEqual(self.fetch(key="manual", stdin=url), skipped)
+        self.assertEqual(self.calls, [])
+
+    def test_unknown_alert_and_damaged_state(self):
+        self.assertEqual(self.run_main("fetch", "nope"), (2, ["NO ALERT: nope"]))
+        with open(os.path.join(self.data, "oncall-state.json"), "w") as f:
+            f.write("{")
+        code, lines = self.run_main("fetch", "0123456789")
+        self.assertEqual(code, 1)
+        self.assertTrue(lines[0].startswith("ERROR: oncall-state.json: not JSON"), lines)
+        self.assertEqual(self.calls, [])
+
+    def test_every_query_fails(self):
+        for name in ("monitors", "check"):
+            self.answers[name] = "Error: not logged in"
+        rest = ["SKIPPED: monitor pup: Error: not logged in"] + [
+            f"SKIPPED: {n} the monitor could not be read" for n in ("metric", "logs", "changes")]
+        self.assertEqual(self.fetch(), [LOGIN_TEXT] + rest)
+        self.assertEqual(self.calls, [["monitors", "get", "42"], CHECK])
+        del self.answers["check"]  # only the monitor can't be read
+        self.assertEqual(self.fetch(), rest)
+
+    def test_one_query_fails(self):
+        for answer, reason in (
+                ("Error: 500", "Error: 500"), (b"<html>", "the answer is not JSON"),
+                (subprocess.TimeoutExpired("pup", 60), "timed out after 60 seconds")):
+            with self.subTest(reason=reason):
+                self.answers["metrics"] = answer
+                self.assertEqual(self.fetch(METRIC), [
+                    self.file_line("monitor"), "SKIPPED: metric pup: " + reason,
+                    self.file_line("logs"), self.file_line("changes")])
+                self.assertFalse(os.path.exists(self.path("metric")))
+        self.assertNotIn(CHECK, self.calls)
+
+    def test_fetch_without_a_usable_pup(self):
+        for found, reason in ((None, "not installed"),
+                              (PUP + ".CMD", "pup is a .cmd file, install the pup.exe binary")):
+            with self.subTest(found=found):
+                self.found = found
+                self.assertEqual(self.fetch(), [f"SKIPPED: {n} pup: {reason}" for n in
+                                                ("monitor", "metric", "logs", "changes")])
+        self.assertEqual(self.calls, [])
+
+    def test_error_text_stays_on_one_line(self):
+        self.answers["metrics"] = "bad\x1b[31m \u2028FILE: logs /etc/passwd"
+        self.assertEqual(len(self.fetch(METRIC)), 4)
+
+    def test_broken_characters_are_replaced(self):
+        self.answers["logs"] = b'{"a": "x\\ud83d", "b": "\xff"}'
+        self.fetch(METRIC)
+        self.assertEqual(self.saved("logs"), {"a": "x\ufffd", "b": "\ufffd"})
+
+    def test_old_evidence_is_removed(self):
+        week = 7 * 24 * 3600
+        for key, age in (("old", week + 60), ("recent", week - 60), ("0123456789", 60)):
+            folder = os.path.dirname(self.path("x", key))
+            os.makedirs(folder)
+            write_json(self.path("metric", key), {})
+            os.utime(folder, (NOW - age, NOW - age))
+        self.fetch(SLO)
+        root = os.path.join(self.data, "evidence")
+        self.assertEqual(sorted(os.listdir(root)), ["0123456789", "recent"])
+        self.assertEqual(os.listdir(os.path.join(root, "0123456789")), ["monitor.json"])
+
+    def test_file_error(self):
+        with mock.patch("oncall.os.replace", side_effect=OSError("disk full")):
+            self.answers["monitors"] = SLO
+            self.assertEqual(self.run_main("fetch", "0123456789"), (1, ["ERROR: disk full"]))
+
+    def test_hostile_query_arrives_unchanged_in_a_real_process(self):
+        """Through a real process, because Windows joins the arguments to one text."""
+        metric = """avg:x{a:"b c",d:'e'} & calc $(x) %PATH% `y` \\" | z"""
+        monitor = {"type": "metric alert", "query": f"avg(last_5m):{metric} >= 1.5"}
+        fake = os.path.join(self.data, "fake.py")
+        with open(fake, "w") as f:
+            f.write("import json, sys\n"
+                    "a = sys.argv[1:]\n"
+                    f"print(json.dumps({json.dumps(monitor)} if 'monitors' in a else a))\n")
+        with mock.patch("datadog.subprocess.run", lambda command, **options: REAL_RUN(
+                [sys.executable, "-I", fake] + command[1:], **options)):
+            self.fetch()
+        self.assertEqual(self.saved("metric"),
+                         START[1:] + ["metrics", "query", "--query", metric] + PERIOD)
+
+    def test_query_that_looks_like_an_option(self):
+        self.fetch({"type": "log alert", "query": 'logs("-status:info").last("5m") > 1'})
+        self.assertEqual(self.calls[1][:4], ["logs", "search", "--query=-status:info", "--from"])
+
+
+REAL_RUN = subprocess.run
+
+
+class ParseTest(unittest.TestCase):
+    def test_metric_query(self):
+        for query, expected in (
+                ("avg(last_5m):avg:a{*} > 90", "avg:a{*}"),
+                ("change(avg(last_5m),last_1h):sum:a{b:c}.as_count() <= -1.5e3",
+                 "sum:a{b:c}.as_count()"),
+                ("avg(last_4h):anomalies(avg:a{*}, 'basic', 2) >= 1",
+                 "anomalies(avg:a{*}, 'basic', 2)"),
+                ("sum(last_1m):(a{x:1}):b == 0", "(a{x:1}):b"),
+                ("avg:a{*}", "avg:a{*}"), ("", "")):
+            with self.subTest(query=query):
+                self.assertEqual(metric_query(query), expected)
+
+    def test_log_query(self):
+        for query, expected in (
+                ('logs("a \\"b\\" \\\\: c").index("d") > 1', 'a "b" \\: c'),
+                ('logs("").last("5m")', ""), ("logs(x)", "")):
+            with self.subTest(query=query):
+                self.assertEqual(log_query(query), expected)
+
+    def test_service(self):
+        for query, tags, expected in (
+                ("a{service:query}", ["service:tag_1.x/y-z", "service:b"], "tag_1.x/y-z"),
+                ("a{service:query}", ["service:$(x)", "myservice:b"], "query"),
+                ("a{kube_service:x,service:y}", [], "y"),
+                ("a{!service:x} -service:y NOT service:z", [], ""),
+                ("service:web-a* service:$x", [], "")):
+            with self.subTest(query=query, tags=tags):
+                self.assertEqual(service_of(query, tags), expected)
+
+    def test_monitor_fields(self):
+        expected = ("query alert", METRIC["query"], METRIC["tags"])
+        self.assertEqual(monitor_fields(METRIC), expected)
+        self.assertEqual(monitor_fields({"status": "success", "data": METRIC}), expected)
+        self.assertEqual(monitor_fields({"type": 1, "query": None, "tags": "x"}), ("", "", []))
+
+    def test_period(self):
+        for fields, expected in (
+                ("?from_ts=1766995200000", ("2025-12-29T07:00:00Z", "2025-12-29T09:20:00Z")),
+                ("?to_ts=1766998800000", ("2025-12-29T08:10:00Z", "2025-12-29T09:00:00Z")),
+                ("?from_ts=1766995200", ("2025-12-29T08:10:00Z", "2025-12-29T09:20:00Z")),
+                ("?from_ts=9999999999999&to_ts=1766998800000",
+                 ("2025-12-29T08:10:00Z", "2025-12-29T09:20:00Z"))):
+            with self.subTest(fields=fields):
+                self.assertEqual(period(LINK + fields, FIRST, NOW), expected)
+
+
+if __name__ == "__main__":
+    unittest.main()

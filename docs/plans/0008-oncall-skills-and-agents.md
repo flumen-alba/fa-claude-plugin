@@ -202,7 +202,7 @@ Be on the branch `feat/oncall`, which has this plan.
   - done 2026-12-30: 1 round, 21 decisions (5 asked, 16 auto)
   - security: ran
 
-### [ ] S13. Datadog queries with `pup`
+### [x] S13. Datadog queries with `pup`
 
 - Value: without it, a Datadog alert is investigated from its text and the code alone.
 - Create `datadog.py`, called as `python3 datadog.py --data <folder> <command>`. It imports what it needs from `oncall.py`; `oncall.py` never imports it.
@@ -231,6 +231,14 @@ Be on the branch `feat/oncall`, which has this plan.
   - tests show that every call has `--read-only`, and that a monitor query with quotes, `&` and `$(x)` arrives as one unchanged argument
   - tests cover `check` with a query that works and one that fails, and show that the `LOGIN:` line appears in `check` and `fetch` when every query fails, but not when only `monitors get` fails or `pup` is not installed
   - tests cover `pup` missing, a `.cmd` file, a time-out, and one failing query among good ones
+- Notes:
+  - refiner: READY 2026-12-30
+  - security: ran
+  - concern: when a repo has its own pup.exe and Claude Code runs in that folder on Windows, `shutil.which` finds that one first, so the script says `not installed` even if a good `pup` is in `PATH`; searching only the absolute folders of `PATH` would find the good one
+  - concern: if the Slack connector gives links with `&amp;` instead of `&`, the times in a Datadog link are ignored and the default period is used
+  - concern: the form of real `pup` answers was only checked in its source: JSON comes as `{status, data, metadata}` and errors as `Error: <text>`; the check with a real login is under "Before merging"
+  - the flags, from "What the documentation says": `monitors get <id>`, `metrics query --query --from --to`, `logs search --query --from --to --limit`, `change-stories list --service --from --to`
+  - done 2026-12-30: 0 rounds, 17 decisions (3 asked, 14 auto)
 
 ### [ ] S4. The `oncall-setup` skill
 
