@@ -383,3 +383,39 @@
 - By: user
 - Cost if wrong: revert one commit
 - Date: 2026-12-29
+
+## S5 — one test with a tracked and an untracked subtest
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: spec: "Add a test for both."
+- Source: assumption
+- Options: one test with subtests; two tests; test only `changed()`
+- Choice: one test with subtests
+- By: auto
+- Cost if wrong: edit one test
+- Date: 2026-12-29
+
+## S5 — write-plan's report doesn't call out a removed mark
+
+- Class: C2
+- Rule: rule 3 (message wording)
+- Basis: none
+- Source: assumption
+- Options: leave `LIGHT:` and `OPEN:` as they are; list removed marks
+- Choice: leave them
+- By: auto
+- Cost if wrong: edit one line of write-plan
+- Date: 2026-12-29
+
+## S5 — the README does not mention the mark removal
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "Change no words."
+- Source: assumption
+- Options: leave it out; add a sentence
+- Choice: leave it out
+- By: auto
+- Cost if wrong: add one sentence
+- Date: 2026-12-29

@@ -186,8 +186,9 @@ step, and the `Interfaces:` of the steps it depends on) to
 `.git/fa-cycle/S<n>-brief.md`, so it is never committed. Except on the
 [light path](#light-path-fa-cycle), the `explorer` agent (Sonnet, read-only)
 then searches the repo for that one step and returns at most 25 lines: files to
-read or change, patterns to follow, pitfalls, and the test command. `brief.py --context -` writes that block into the brief, and the
-developer starts from it. On a 3-step plan in a mid-sized library this cut the
+read or change, patterns to follow, pitfalls, and the test command.
+`brief.py --context -` writes that block into the brief, and the developer
+starts from it. On a 3-step plan in a mid-sized library this cut the
 developer's input tokens by 17%; the explorer read about as many tokens as it
 saved, on a cheaper model. Its main value is pointing the developer at code to
 reuse.

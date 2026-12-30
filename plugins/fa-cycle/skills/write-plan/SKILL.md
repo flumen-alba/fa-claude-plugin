@@ -58,7 +58,7 @@ Call `fa-cycle:plan-refiner` once for every step, with the plan path and the ste
 - `SPLIT` → apply the proposed steps in place of the step. The plan has not run yet, so renumber all steps `S1`, `S2`, ... in file order and update every `Depends on:` and `S<n>` reference to match.
 - `UNCLEAR` → answer each question from the goal, the PRD or the repo when they answer it, and write the answer into the step. Ask the user (one AskUserQuestion call for all of them) only for questions that are costly in the plan-refiner's sense; otherwise decide and say so in the step.
 
-Run `plan_check.py` again, then call the refiner again on the changed steps only. Stop after this second pass: report whatever is still not READY rather than looping.
+Run `plan_check.py` again, then call the refiner again on the changed steps only. Stop after this second pass: report whatever is still not READY rather than looping. Remove the `- Size: light` line from every step that is still not READY, so that `run-plan` runs the refiner on it again before the build.
 
 ## 6. Report
 
