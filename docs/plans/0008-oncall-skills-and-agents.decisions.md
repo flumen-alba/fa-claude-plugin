@@ -2243,3 +2243,15 @@
 - By: auto
 - Cost if wrong: edit the prompt
 - Date: 2026-12-30
+
+## Cleanup — Which open findings to fix
+
+- Class: C3
+- Rule: rule 4 (adds work the plan does not decide; always asked)
+- Basis: none
+- Source: cleanup
+- Options: any of the 30 open findings; fix none
+- Choice: fix 20 findings in S15 (all Minor ones, and the concerns on the stale lock, `pup.exe`, `&amp;` and the README list); drop the other 10, and add a check of a real handoff to "Before merging"
+- By: user
+- Cost if wrong: revert the commit of S15
+- Date: 2026-12-30
