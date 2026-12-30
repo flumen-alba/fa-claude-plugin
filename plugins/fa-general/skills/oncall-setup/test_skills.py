@@ -9,7 +9,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from oncall import COMMANDS, parser  # noqa: E402
+from oncall import COMMANDS, parse_messages, parser  # noqa: E402
 
 # A bare `python` command, as in fa-cycle's test_portability.py: macOS has only
 # python3. Text that only names `python` is fine.
@@ -64,6 +64,29 @@ class SkillsTest(unittest.TestCase):
         with open(os.path.join(HERE, "SKILL.md"), encoding="utf-8") as f:
             calls = [m[1] for m in CALL.finditer(f.read())]
         self.assertEqual(calls, ["config show", "config set <<'JSON'", "*)"])
+
+
+class MonitorTest(unittest.TestCase):
+    def read(self, folder):
+        with open(os.path.join(SKILLS, folder, "SKILL.md"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_the_schedule_can_run_the_skills(self):
+        """Claude Code doesn't run a skill with `disable-model-invocation` from a schedule."""
+        for folder in ("oncall-monitor", "oncall-setup", "oncall-alert-analyze"):
+            with self.subTest(skill=folder):
+                head = frontmatter(self.read(folder))
+                self.assertEqual(head.get("name"), folder)
+                self.assertNotIn("disable-model-invocation", head)
+
+    def test_hush_matches_its_permission_rule(self):
+        rule = re.search(r"`Bash\((CLAUDE_PLUGIN_DATA=.* hush)\)`", self.read("oncall-setup"))
+        self.assertIn("\n" + rule[1] + "\n", self.read("oncall-monitor"))
+
+    def test_ingest_example_is_valid(self):
+        example = re.search(r" ingest <<'JSON'\n(.*)\nJSON\n", self.read("oncall-monitor"))
+        message, = parse_messages(example[1].encode("utf-8"), ["C0123456789"])
+        self.assertIs(message["alert"], True)
 
 
 class ProblemsTest(unittest.TestCase):

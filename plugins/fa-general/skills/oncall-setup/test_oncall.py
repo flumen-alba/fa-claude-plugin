@@ -752,6 +752,37 @@ class ShiftTest(unittest.TestCase):
         self.ingest()
         self.assertEqual([failure(67), failure(68)], ["NOTIFY", "QUIET"])
 
+    def test_failure_of_a_dm(self):
+        def failure(minutes, *args):
+            code, out = self.run_main("failure", *args, stdin="no access", now=NOW + minutes * 60)
+            self.assertEqual(code, 0, out)
+            return out.strip()
+
+        self.start()
+        self.assertNotIn("dm_failed_at", load_state(self.data))  # like a file of an older version
+        self.assertEqual([failure(0), failure(1, "--dm"), failure(2), failure(3, "--dm")],
+                         ["NOTIFY", "NOTIFY", "QUIET", "QUIET"])
+        self.ingest()  # resets only the limit without --dm
+        self.assertEqual([failure(4, "--dm"), failure(5)], ["QUIET", "NOTIFY"])
+        self.assertEqual([failure(60, "--dm"), failure(61, "--dm")], ["QUIET", "NOTIFY"])
+
+    def test_a_dm_that_worked_resets_only_its_own_limit(self):
+        self.start()
+        found, waiting = self.fire("found", "waiting")
+        for command, key in (("sent", found), ("listed", waiting)):
+            with self.subTest(command=command):
+                if command == "sent":
+                    self.assertEqual(self.run_main(command, key), (0, ""))  # no findings yet
+                    self.record(key)
+                for args in ((), ("--dm",)):
+                    self.run_main("failure", *args)
+                other = waiting if command == "sent" else found
+                self.assertEqual(self.run_main(command, other), (0, ""))  # marks nothing
+                self.assertEqual(self.run_main("failure", "--dm"), (0, "QUIET\n"))
+                self.assertEqual(self.run_main(command, key), (0, f"{command.upper()}: {key}\n"))
+                self.assertEqual(self.run_main("failure"), (0, "QUIET\n"))
+                self.assertEqual(self.run_main("failure", "--dm"), (0, "NOTIFY\n"))
+
     def test_status(self):
         self.assertEqual(self.run_main("status"), (0, "NO SHIFT\nopen: 0\n"))
         self.fire(*"abc")
