@@ -1,7 +1,7 @@
 # 0008 — On-call skills and agent
 
 - Date: 2026-12-29
-- Status: Not started
+- Status: In progress
 - Plugin: `fa-general` (`plugins/fa-general/`)
 - Verify: from .claude/skills/verify
 - Branch: `feat/oncall`
@@ -71,7 +71,7 @@ Be on the branch `feat/oncall`, which has this plan.
 
 ## Phase 1 — Settings and state
 
-### [ ] S1. Settings commands in `oncall.py`
+### [x] S1. Settings commands in `oncall.py`
 
 - Value: every other step reads the settings.
 - Create `oncall.py`, called as `python3 oncall.py --data <folder> <command>`. `<folder>` is the plugin's data folder; create it when missing. Stdin and output are UTF-8 on every platform, also on Windows, where Python's default differs.
@@ -104,6 +104,12 @@ Be on the branch `feat/oncall`, which has this plan.
   - tests accept `*/5 7-18 * * *`, `*/10 7-18 * * 1-5` and `0,30 8 * * *`, and reject four fields, `*/0 * * * *`, `60 * * * *`, `* 18-7 * * *` and `* * * * MON`
   - a test gets `NO CONFIG` and exit code 3 from an empty folder
   - the plugin version is `0.4.0`, and the verify skill's unit test line has the new folder
+- Notes:
+  - refiner: READY 2026-12-29
+  - security: ran
+  - round 1/3: missing repo folders are not reported with the other problems
+  - minor: plugins/fa-general/skills/oncall-setup/oncall.py:120 — `value.split()` splits on any Unicode whitespace, so a schedule pasted with a no-break space (U+00A0) between fields passes validation and is saved as is; a cron parser that splits on ASCII spaces would then refuse it — split on ASCII spaces only (`re.split(" +", value.strip(" "))`) and add such a schedule to the rejected ones in `test_schedules`
+  - done 2026-12-29: 1 round, 15 decisions (5 asked, 10 auto)
 
 ### [ ] S2. Shift and alert intake
 
