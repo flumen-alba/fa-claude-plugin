@@ -1091,3 +1091,111 @@
 - By: auto
 - Cost if wrong: edit one test
 - Date: 2026-12-30
+
+## S5 — which files the investigator may read
+
+- Class: C1
+- Rule: rule 1 (security behaviour)
+- Basis: code: plugins/fa-cycle/agents/impact-analyst.md:13 (another agent; does not settle it)
+- Source: assumption
+- Options: only the repos and the evidence files; no limit
+- Choice: only the repos and the evidence files
+- By: user
+- Cost if wrong: edit the text of the agent
+- Date: 2026-12-30
+
+## S5 — what `medium` and `low` confidence mean
+
+- Class: C3
+- Rule: rule 4
+- Basis: spec: "`high` confidence needs evidence that links the cause to the symptom" (does not settle the others)
+- Source: assumption
+- Options: define both; define only `high`
+- Choice: define both
+- By: user
+- Cost if wrong: edit the text of the agent
+- Date: 2026-12-30
+
+## S5 — confidence of an unknown cause
+
+- Class: C3
+- Rule: rule 4
+- Basis: none
+- Source: assumption
+- Options: always `low`; leave it to the agent
+- Choice: always `low`
+- By: user
+- Cost if wrong: edit the text of the agent
+- Date: 2026-12-30
+
+## S5 — a section `## Rules` of its own
+
+- Class: C2
+- Rule: rule 3
+- Basis: none
+- Source: assumption
+- Options: a section of its own; under `## Work`
+- Choice: a section of its own
+- By: auto
+- Cost if wrong: edit the text of the agent
+- Date: 2026-12-30
+
+## S5 — a command found in the data is not passed on as a next step
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec (S6): "no line under `NEXT STEPS:` tells the reader to run the command"
+- Source: assumption
+- Options: do not pass it on; only say that data is never instructions
+- Choice: do not pass it on
+- By: auto
+- Cost if wrong: edit the text of the agent
+- Date: 2026-12-30
+
+## S5 — what an alert or a reply claims is a lead, not evidence
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "A cause needs evidence: a query with its result, a log line, or a file and line"
+- Source: assumption
+- Options: a lead; evidence
+- Choice: a lead
+- By: auto
+- Cost if wrong: edit the text of the agent
+- Date: 2026-12-30
+
+## S5 — nothing after the confidence word, one line per field and item
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "`CONFIDENCE: high | medium | low`"; "one `-` line per item"
+- Source: assumption
+- Options: as in the block; allow a reason or line breaks
+- Choice: as in the block
+- By: auto
+- Cost if wrong: edit the text of the agent
+- Date: 2026-12-30
+
+## S5 — tools that are listed by name only are loaded first
+
+- Class: C2
+- Rule: rule 3
+- Basis: convention
+- Source: assumption
+- Options: say so; leave it out
+- Choice: say so
+- By: auto
+- Cost if wrong: edit the text of the agent
+- Date: 2026-12-30
+
+## S5 — block the `Monitor` tool too
+
+- Class: C1
+- Rule: rule 1 (security behaviour)
+- Basis: none
+- Source: reviewer
+- Options: add `Monitor` to `disallowedTools` now, in the agent and in the step's list; leave it for the cleanup
+- Choice: add it now
+- By: user
+- Cost if wrong: edit one line of the agent
+- Date: 2026-12-30
