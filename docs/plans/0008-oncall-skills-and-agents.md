@@ -71,6 +71,12 @@ Be on the branch `feat/oncall`, which has this plan.
 
 ## Phase 1 — Settings and state
 
+- Phase review: 2026-12-30 f04ce34cb22d..d428b3de3475 — 4 findings, added S14
+  - [Important] plugins/fa-general/skills/oncall-setup/test_datadog.py:71 — `fetch` reads the state file that `ingest` writes, but no test runs the two together; `test_datadog.py` builds its own state with a partial entry, so a later change to a field would break `fetch` while its tests still pass — added S14
+  - [Minor] plugins/fa-general/skills/oncall-setup/datadog.py:219 — `ingest` keeps the original `first_ts` when a resolved alert is opened again as `NEW`, and `fetch` uses `first_ts` as the start of the period when the link has no usable times; an alert that comes back days later is queried over all those days, and the 50 log lines may miss the current failure. When the link has no times, use the start of the latest firing, for example a `fired_ts` that `take_alert` sets on a new or reopened alert — minor
+  - [Minor] plugins/fa-general/skills/oncall-setup/test_skills.py:18 — the check of commands in skills covers `oncall.py` calls only, although the setup skill also calls `datadog.py`, and S7 and S9 will too. Check `datadog.py` calls against the commands of its parser in the same way — minor
+  - [Minor] plugins/fa-general/skills/oncall-setup/oncall.py:107 — `BadConfig`, `BadInput` (line 119) and `BadRecord` (line 127) have the same body, and `cmd_config_show` (line 319) repeats what `print_json` (line 605) does. Give the three classes one base class that holds `problems`, and call `print_json` in `cmd_config_show` — minor
+
 ### [x] S1. Settings commands in `oncall.py`
 
 - Value: every other step reads the settings.
@@ -272,6 +278,21 @@ Be on the branch `feat/oncall`, which has this plan.
   - minor: plugins/fa-general/skills/oncall-setup/SKILL.md:97 — "`alert_sources` has only the tools that passed part 2" conflicts with part 1, which skips checks for settings that don't change; on a schedule-only change, a literal reading could drop the saved sources — say "the saved tools, or, if they were asked about in this run, only those that passed part 2"
   - minor: plugins/fa-general/skills/oncall-setup/SKILL.md:71 — "`7-18` runs until 18:55" is true only for a check every 5 minutes, but the skill tells Claude to say it for every schedule; with `*/15` the last check is 18:45 — say "with a check every 5 minutes, `7-18` runs until 18:55"
   - done 2026-12-30: 1 round, 14 decisions (7 asked, 7 auto)
+
+### [ ] S14. Test `fetch` on an alert stored by `ingest`
+
+- Value: phase 1 review: [Important] `fetch` reads the state file that `ingest` writes, but no test runs the two together; `test_datadog.py` builds its own state with a partial entry, so a later change to a field would break `fetch` while its tests still pass
+- Add a test that runs `start` and `ingest` with a `Triggered:` message through `oncall.main`, then `fetch <key>` with the fake `pup`.
+- Depends on: none
+- Files: modify `plugins/fa-general/skills/oncall-setup/test_datadog.py`
+- Run: `sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-general/skills/oncall-setup`
+- Expected: all tests pass
+- Accept when:
+  - a test saves settings, runs `start` and `ingest` through `oncall.main` with a `Triggered:` message whose `monitor_url` is a Datadog monitor link without times, takes the key from the `NEW:` line, and runs `fetch <key>` with the fake `pup`
+  - it asserts that `monitors get` gets the number from the link, that the period starts one hour before the message's `ts`, and that `monitor.json` is in `evidence/<key>/`
+  - the test writes no state file by hand, and all tests in the folder pass
+- Notes:
+  - from phase 1 review 2026-12-30
 
 ## Phase 2 — Investigating an alert
 
