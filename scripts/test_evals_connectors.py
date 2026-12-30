@@ -1,5 +1,7 @@
 """Tests for run.py of fa-general's evals-connectors. Run: python3 -m unittest discover -s scripts"""
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import sys
@@ -65,6 +67,39 @@ class Run(unittest.TestCase):
         for extra in (["--output-dir", "x"], ["--output-dir=x"]):
             args = self.main(*extra)["args"]
             self.assertEqual(sum(a.startswith("--output-dir") for a in args), 1)
+
+    def test_sees_every_form_of_a_bash_grant(self):
+        for extra in (["--allow-tools", "Bash"], ["--allow-tools=Bash"], ["--allow-tools", "Bash(git:*)"],
+                      ["--case", "x", "--allow-tools", "Write", "Bash", "--runs", "2"],
+                      ["--allow-tools", "Write,Bash"]):
+            self.assertTrue(run.grants_bash(extra), extra)
+        for extra in ([], ["--case", "Bash"], ["--allow-tools", "Write"], ["--disallow-tools", "Bash"],
+                      ["--allow-tools", "Write", "--case", "Bash"]):
+            self.assertFalse(run.grants_bash(extra), extra)
+
+    def test_knows_the_folders_that_the_sandbox_blocks(self):
+        for folder in ("/tmp", "/tmp/x", "/var/tmp/x", "/dev/shm"):
+            self.assertTrue(run.is_read_only(folder), folder)
+        for folder in ("/srv/evaltmp", "/tmpfs", "/home/me/tmp"):
+            self.assertFalse(run.is_read_only(folder), folder)
+
+    def test_refuses_bash_where_the_sandbox_blocks_the_temporary_folder(self):
+        def main(platform, blocked, *extra):
+            errors = io.StringIO()
+            with mock.patch.object(run.sys, "platform", platform), \
+                    mock.patch.object(run, "is_read_only", lambda folder: blocked), \
+                    mock.patch.object(run, "make_copy", lambda folder: folder), \
+                    mock.patch.object(run, "run", lambda command: 7), \
+                    contextlib.redirect_stderr(errors):
+                return run.main(list(extra), claude=self.claude), errors.getvalue()
+        bash = ("--allow-tools", "Bash")
+        code, errors = main("linux", True, *bash)
+        self.assertEqual(code, 1)
+        self.assertIn("TMPDIR=/srv/evaltmp", errors)
+        self.assertEqual(os.listdir(self.temp), [])
+        self.assertEqual(main("linux", True), (7, ""))
+        self.assertEqual(main("linux", False, *bash), (7, ""))
+        self.assertEqual(main("darwin", True, *bash), (7, ""))
 
     def test_a_started_server_fails(self):
         server = self.main()["servers"]["slack"]
