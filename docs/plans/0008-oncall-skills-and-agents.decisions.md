@@ -1043,3 +1043,15 @@
 - By: auto
 - Cost if wrong: edit the text of the skill
 - Date: 2026-12-30
+
+## Phase 1 — add S14, a test of `fetch` on an alert stored by `ingest`
+
+- Class: C3
+- Rule: rule 4 (adds work the plan does not decide; always asked)
+- Basis: none
+- Source: phase review
+- Options: add the step; reject the finding
+- Choice: add the step
+- By: user
+- Cost if wrong: delete one test
+- Date: 2026-12-30
