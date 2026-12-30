@@ -66,27 +66,38 @@ class SkillsTest(unittest.TestCase):
         self.assertEqual(calls, ["config show", "config set <<'JSON'", "*)"])
 
 
-class MonitorTest(unittest.TestCase):
-    def read(self, folder):
-        with open(os.path.join(SKILLS, folder, "SKILL.md"), encoding="utf-8") as f:
-            return f.read()
+def read(folder):
+    with open(os.path.join(SKILLS, folder, "SKILL.md"), encoding="utf-8") as f:
+        return f.read()
 
+
+class MonitorTest(unittest.TestCase):
     def test_the_schedule_can_run_the_skills(self):
         """Claude Code doesn't run a skill with `disable-model-invocation` from a schedule."""
         for folder in ("oncall-monitor", "oncall-setup", "oncall-alert-analyze"):
             with self.subTest(skill=folder):
-                head = frontmatter(self.read(folder))
+                head = frontmatter(read(folder))
                 self.assertEqual(head.get("name"), folder)
                 self.assertNotIn("disable-model-invocation", head)
 
     def test_hush_matches_its_permission_rule(self):
-        rule = re.search(r"`Bash\((CLAUDE_PLUGIN_DATA=.* hush)\)`", self.read("oncall-setup"))
-        self.assertIn("\n" + rule[1] + "\n", self.read("oncall-monitor"))
+        rule = re.search(r"`Bash\((CLAUDE_PLUGIN_DATA=.* hush)\)`", read("oncall-setup"))
+        self.assertIn("\n" + rule[1] + "\n", read("oncall-monitor"))
 
     def test_ingest_example_is_valid(self):
-        example = re.search(r" ingest <<'JSON'\n(.*)\nJSON\n", self.read("oncall-monitor"))
+        example = re.search(r" ingest <<'JSON'\n(.*)\nJSON\n", read("oncall-monitor"))
         message, = parse_messages(example[1].encode("utf-8"), ["C0123456789"])
         self.assertIs(message["alert"], True)
+
+
+class HandoffTest(unittest.TestCase):
+    def test_only_the_user_starts_it(self):
+        """It posts to a channel, so Claude must not start it on its own."""
+        self.assertEqual(frontmatter(read("oncall-handoff")).get("disable-model-invocation"), "true")
+
+    def test_draft_has_its_headings_in_order(self):
+        headings = re.findall(r"^\*(.+)\*$", read("oncall-handoff"), re.M)
+        self.assertEqual(headings, ["Open now", "Happened this shift", "Watch", "Not finished"])
 
 
 class ProblemsTest(unittest.TestCase):

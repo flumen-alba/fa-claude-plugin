@@ -1787,3 +1787,243 @@
 - By: auto
 - Cost if wrong: edit one line of the skill
 - Date: 2026-12-30
+
+## S10 — The log can be older than the channels
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the spec and the code do not decide)
+- Basis: none
+- Source: concern
+- Options: read the alert channels again and correct the log; warn in the chat; leave it as it is
+- Choice: read the alert channels again and correct the log
+- By: user
+- Cost if wrong: edit part 1 of the skill
+- Date: 2026-12-30
+
+## S10 — What separates `Watch` from `Not finished`
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the spec and the code do not decide)
+- Basis: none
+- Source: assumption
+- Options: by whether someone has work; let Claude judge each time
+- Choice: `Watch` may come back and nobody has work on it, `Not finished` is work a person began or promised
+- By: user
+- Cost if wrong: edit two bullets of the skill
+- Date: 2026-12-30
+
+## S10 — Suggested next steps of resolved alerts
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the spec and the code do not decide)
+- Basis: none
+- Source: assumption
+- Options: under `Happened this shift`, marked as suggested; under `Not finished`; leave them out
+- Choice: under `Happened this shift`, marked as suggested
+- By: user
+- Cost if wrong: edit one bullet of the skill
+- Date: 2026-12-30
+
+## S10 — Threads of an alert that fired more than once
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the spec and the code do not decide)
+- Basis: none
+- Source: assumption
+- Options: the threads of all its messages; only the linked message
+- Choice: the threads of all its messages
+- By: user
+- Cost if wrong: edit one bullet of the skill
+- Date: 2026-12-30
+
+## S10 — An alert without a Slack link
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the spec and the code do not decide)
+- Basis: none
+- Source: assumption
+- Options: search the channels by title and time, else say its thread was not read; only say so; ask the user for the link
+- Choice: search the channels, else say its thread was not read
+- By: user
+- Cost if wrong: edit one bullet of the skill
+- Date: 2026-12-30
+
+## S10 — The source without a log
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "ask which period to cover, and read the alert channels for it"
+- Source: assumption
+- Options: the channel messages take the place of the log; only threads and the user; refuse
+- Choice: the channel messages take the place of the log, grouped by title
+- By: auto
+- Cost if wrong: edit part 1 of the skill
+- Date: 2026-12-30
+
+## S10 — No offer to end the shift when nothing was posted
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "After posting, ask whether to end the shift"
+- Source: assumption
+- Options: don't offer it, name the monitor's `stop`; ask anyway; say nothing
+- Choice: don't offer it; for `null` say that `/fa-general:oncall-monitor stop` ends the shift
+- By: auto
+- Cost if wrong: edit one paragraph of the skill
+- Date: 2026-12-30
+
+## S10 — Ending the shift only while it is active
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-setup/oncall.py:813 (the log says `still active` or `ended`), and `stop` changes nothing in a stopped shift
+- Source: assumption
+- Options: offer it only for `still active`; always ask
+- Choice: offer it only for `still active`
+- By: auto
+- Cost if wrong: edit one sentence of the skill
+- Date: 2026-12-30
+
+## S10 — A shift that has already ended
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "If `log` says `NO SHIFT`, ask which period to cover" (only then)
+- Source: assumption
+- Options: say when it ended and go on; ask for the period; stop
+- Choice: say when it ended and go on
+- By: auto
+- Cost if wrong: edit one sentence of the skill
+- Date: 2026-12-30
+
+## S10 — A changed draft and a failed post
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "Post only after a yes to this exact text"
+- Source: assumption
+- Options: a changed text needs a new yes and a failed post is shown, not repeated; retry on its own
+- Choice: a changed text needs a new yes, a failed post is shown and ends the skill
+- By: auto
+- Cost if wrong: edit two bullets of the skill
+- Date: 2026-12-30
+
+## S10 — Only the next person is mentioned
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "with a mention of the person"
+- Source: assumption
+- Options: only the next person; also the people quoted
+- Choice: only the next person; no `@here` or `@channel` from quoted text
+- By: auto
+- Cost if wrong: edit one rule of the skill
+- Date: 2026-12-30
+
+## S10 — Rules taken over from the other on-call skills
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "the skills and the agent never open a link from an alert" and "the skills suggest next steps and never carry them out" (plan header)
+- Source: assumption
+- Options: take them over; only the two rules the step names
+- Choice: take them over
+- By: auto
+- Cost if wrong: delete two rules
+- Date: 2026-12-30
+
+## S10 — Form of the draft
+
+- Class: C2
+- Rule: rule 3 (wording and layout of a message)
+- Basis: none
+- Source: assumption
+- Options: a first line with person and period, Slack-style bold headings; Markdown `##` headings
+- Choice: a first line with person and period, Slack-style bold headings
+- By: auto
+- Cost if wrong: edit the form and one test
+- Date: 2026-12-30
+
+## S10 — `read` in `test_skills.py` at module level
+
+- Class: C2
+- Rule: rule 3 (test layout)
+- Basis: convention
+- Source: assumption
+- Options: share the helper, and test the four headings too; duplicate it
+- Choice: share the helper, and test the four headings too
+- By: auto
+- Cost if wrong: edit one test file
+- Date: 2026-12-30
+
+## S10 — The cause of an alert that fired again since the last check
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the spec and the code do not decide)
+- Basis: none
+- Source: assumption
+- Options: keep the logged cause and say it is from before the latest firing; say `not investigated`; keep it without a remark
+- Choice: keep the logged cause and say it is from before the latest firing
+- By: user
+- Cost if wrong: edit one bullet of the skill
+- Date: 2026-12-30
+
+## S10 — A message whose title fits several logged alerts
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the spec and the code do not decide)
+- Basis: none
+- Source: assumption
+- Options: change none and say so; ask the user which one; change all
+- Choice: change none and say so in the draft
+- By: user
+- Cost if wrong: edit one bullet of the skill
+- Date: 2026-12-30
+
+## S10 — Which messages the log already has
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-setup/oncall.py:416 (the log prints times to the second); the step asks for `newer messages`
+- Source: assumption
+- Options: not later than the `Last:` of the message's own alert; skip everything up to the latest `Last:`
+- Choice: not later than the `Last:` of its own alert, to the second
+- By: auto
+- Cost if wrong: edit one bullet of the skill
+- Date: 2026-12-30
+
+## S10 — A resolved message that changes nothing
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/skills/oncall-setup/oncall.py:526 (`ingest` ignores a resolved message for an alert it doesn't know or that is resolved)
+- Source: assumption
+- Options: ignore it as `ingest` does; list the alert under `Happened this shift`
+- Choice: ignore it as `ingest` does
+- By: auto
+- Cost if wrong: edit one bullet of the skill
+- Date: 2026-12-30
+
+## S10 — Reading on after the end of a stopped shift
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "read the alert channels from the latest `Last:` in the log (without alerts, from the start of the shift) until now"
+- Source: assumption
+- Options: read until now and say when the shift ended; read only until the end of the shift
+- Choice: read until now and say when the shift ended
+- By: auto
+- Cost if wrong: edit two sentences of the skill
+- Date: 2026-12-30
+
+## S10 — Where unread channels are named
+
+- Class: C2
+- Rule: rule 3 (wording and layout of a message)
+- Basis: spec: "If a channel can't be read, say so in the draft"
+- Source: assumption
+- Options: a `Not read:` line under the first line; a remark under `Open now`
+- Choice: a `Not read:` line under the first line, only when there are some
+- By: auto
+- Cost if wrong: edit the form of the draft
+- Date: 2026-12-30
