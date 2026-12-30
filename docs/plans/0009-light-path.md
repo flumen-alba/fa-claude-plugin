@@ -1,7 +1,7 @@
 # 0009 — Light path for docs and small steps
 
 - Date: 2026-12-29
-- Status: Done
+- Status: In progress
 - Source: `docs/plans/0007-META-plan.md`, part 2
 - Verify: from .claude/skills/verify
 - Branch: `feat/light-path`
@@ -102,3 +102,24 @@ Left out: parts 3–5 of the roadmap, and any change to models, reviewers or the
 - S1–S3 change the plugin itself, so the run stops after each one for `/reload-plugins`.
 - Compare S4 with S11 (four agents, about 150k tokens, 14 minutes). Target: two agents and at most half the tokens. The agent count is certain if nothing is flagged; the token target is not, because the developer and reviewer are the costlier agents. If it misses, report the number and don't cut the reviewer to reach it.
 - Look at the changed diagram on GitHub once the branch is pushed.
+
+## Cleanup
+
+- Cleanup: 2026-12-29 — 5 open, fixing 3 in S5
+  - Phase 1 minor: a step that is still not READY after `write-plan`'s second pass keeps its `Size: light` mark — fix S5
+  - S1 concern: `verify.py` lists changed files without `-z` — fix S5
+  - S3 concern: the light-path instructions were not tried in a live run — dropped as a code change; leaving the path is rehearsed once in a throwaway repo (user, 2026-12-29)
+  - S4 concern: the changed Mermaid diagram was not rendered — dropped as a code change; rendered once outside the repo (user, 2026-12-29)
+  - S4 minor: README.md:189 was not re-wrapped — fix S5
+
+### [ ] S5. Clean up the open findings
+
+- Value: the findings set aside during the plan are fixed before it ends
+- `write-plan`, section 5: after the second refiner pass, remove `- Size: light` from every step that is still not READY, so that `run-plan` refines it again before the build.
+- `verify.py`, `changed()`: read whole file names from git with `-z`, as `tripwires.py` does, so Format and Lint commands with `{files}` also get files with non-ASCII names such as `src/é.py`, tracked and untracked. Add a test for both.
+- `README.md` line 189: break the line after "test command." and wrap that paragraph near 80 characters, like the text around it. Change no words.
+- Depends on: none
+- Files: modify `plugins/fa-cycle/skills/write-plan/SKILL.md`, `plugins/fa-cycle/skills/run-plan/verify.py`, `plugins/fa-cycle/skills/run-plan/test_verify.py`, `README.md`
+- Accept when: each listed finding is fixed or shown to be already fixed, and Verify passes
+- Notes:
+  - from cleanup 2026-12-29
