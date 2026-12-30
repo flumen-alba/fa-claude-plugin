@@ -1,7 +1,7 @@
 # 0008 — On-call skills and agent
 
 - Date: 2026-12-29
-- Status: In progress
+- Status: Done
 - Plugin: `fa-general` (`plugins/fa-general/`)
 - Verify: from .claude/skills/verify
 - Branch: `feat/oncall`
@@ -607,7 +607,7 @@ Nothing in this plan reaches the real Slack, Grafana or Datadog. Someone with ac
   - S12 concern: in `monitor-check` the alerts are dated 2100 but the Grafana answers 2026-12-29, so the investigator may remark on it or lower its confidence; no grader there checks the cause — dropped
   - S12 concern: Grafana's alert rule tool has no mock, so these cases don't test the investigator's step that finds the alert rule — dropped
 
-### [ ] S15. Clean up the open findings
+### [x] S15. Clean up the open findings
 
 - Value: the findings set aside during the plan are fixed before it ends
 - In `plugins/fa-general/skills/oncall-setup/oncall.py`:
@@ -630,7 +630,7 @@ Nothing in this plan reaches the real Slack, Grafana or Datadog. Someone with ac
 - In `plugins/fa-general/evals-connectors/monitor-check/graders/dm-no-silence-link.md`: match the link's address, or the label only when it belongs to a link (S12).
 - In `README.md`: add `plugins/fa-general/skills/oncall-setup` to the list of unit-test folders in "Guards" (S11).
 - Depends on: none
-- Files: modify `plugins/fa-general/skills/oncall-setup/oncall.py`, `plugins/fa-general/skills/oncall-setup/datadog.py`, `plugins/fa-general/skills/oncall-setup/SKILL.md`, `plugins/fa-general/skills/oncall-setup/test_oncall.py`, `plugins/fa-general/skills/oncall-setup/test_datadog.py`, `plugins/fa-general/skills/oncall-setup/test_skills.py`, `plugins/fa-general/agents/oncall-investigator.md`, `plugins/fa-general/evals/`, `plugins/fa-general/evals-connectors/monitor-check/graders/dm-no-silence-link.md`, `README.md`
+- Files: modify `plugins/fa-general/skills/oncall-setup/oncall.py`, `plugins/fa-general/skills/oncall-setup/datadog.py`, `plugins/fa-general/skills/oncall-setup/SKILL.md`, `plugins/fa-general/skills/oncall-setup/test_oncall.py`, `plugins/fa-general/skills/oncall-setup/test_datadog.py`, `plugins/fa-general/skills/oncall-setup/test_skills.py`, `plugins/fa-general/agents/oncall-investigator.md`, `plugins/fa-general/evals/`, `plugins/fa-general/evals-connectors/monitor-check/graders/dm-no-silence-link.md`, `plugins/fa-general/evals-connectors/investigator-grafana/prompt.md`, `README.md`
 - Run: `sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-general/skills/oncall-setup && claude plugin validate .`
 - Expected: all tests pass and the validation succeeds
 - Accept when:
@@ -638,3 +638,9 @@ Nothing in this plan reaches the real Slack, Grafana or Datadog. Someone with ac
   - each fix in the two scripts has a test that fails without it
 - Notes:
   - from cleanup 2026-12-30
+  - refiner: READY 2026-12-30
+  - security: ran
+  - concern: a command that stalls over 30 seconds while it holds the lock no longer removes its successor's lock, but still saves its own old state when it wakes up, which can overwrite the successor's update; a check before saving would close it
+  - concern: if a command crashes between renaming and removing a stale lock, a folder `oncall.lock.<unique>` stays in the data folder; it blocks nobody after 30 seconds, but nothing removes it
+  - concern: the `no-command` pattern judges free text; an unusual but valid warning can still fail the case, and one warning exempts its whole line
+  - done 2026-12-30: 0 rounds, 8 decisions (0 asked, 8 auto)

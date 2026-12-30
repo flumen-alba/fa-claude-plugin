@@ -23,14 +23,13 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import time
-from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlsplit
 
-from oncall import (SURROGATE, BadState, UnknownAlert, emit, find_alerts, load_state,
-                    monitor_id, read_stdin, write_json)
+from oncall import (SURROGATE, BadState, NoProgram, ProgramFailed, UnknownAlert, emit,
+                    find_alerts, find_program, load_state, monitor_id, read_stdin, run_program,
+                    utc_time, write_json)
 
 EVIDENCE_FOLDER = "evidence"
 KEEP_EVIDENCE = 7 * 24 * 3600
@@ -42,7 +41,6 @@ LOGIN = ("LOGIN: Datadog can't be queried. If your login has expired, run: "
          "pup auth login --read-only")
 BEFORE = 3600  # seconds before the alert that the queries cover
 LOG_LIMIT = 50
-EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 MILLISECONDS = re.compile(r"[0-9]{13}")
 METRIC_TYPES = ("metric alert", "query alert")
 COMPARISON = re.compile(r"(?:[<>]=?|[=!]=)\s*[-+]?[0-9.]+(?:e[-+]?[0-9]+)?$", re.IGNORECASE)
@@ -53,56 +51,26 @@ SERVICE_IN_QUERY = re.compile(
     r"(?<![\w.@!-])(?<!NOT )service:([A-Za-z0-9_./-]+)(?![\w./*?-])")
 
 
-class NoPup(Exception):
-    """There is no `pup` that can be used."""
-
-
-class PupFailed(Exception):
-    """A query failed. The text is the reason, on one line."""
-
-
-def find_pup():
-    path = shutil.which("pup")
-    # Windows also looks in the current folder, which may be a repo with any content.
-    if path is None or not os.path.isabs(path):
-        raise NoPup("not installed")
-    if path.lower().endswith((".cmd", ".bat")):  # Windows would run it through a shell
-        raise NoPup("pup is a .cmd file, install the pup.exe binary")
-    return path
-
-
 def run_pup(pup, *arguments):
-    """The output of one query, as bytes; raises PupFailed."""
-    try:
-        done = subprocess.run([pup, *PUP_OPTIONS, *arguments], stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              timeout=PUP_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        raise PupFailed(f"timed out after {PUP_TIMEOUT} seconds") from None
-    except (OSError, ValueError) as e:  # ValueError: a null character in an argument
-        raise PupFailed(f"can't be started: {e}") from None
-    if done.returncode != 0:
-        lines = done.stderr.decode("utf-8", "replace").splitlines()
-        raise PupFailed(next((line.strip() for line in lines if line.strip()),
-                             f"exit code {done.returncode}"))
-    return done.stdout
+    """The output of one query, as bytes; raises ProgramFailed."""
+    return run_program([pup, *PUP_OPTIONS, *arguments], PUP_TIMEOUT)
 
 
 def ask(pup, *arguments):
-    """The JSON answer to one query; raises PupFailed."""
+    """The JSON answer to one query; raises ProgramFailed."""
     content = run_pup(pup, *arguments)
     try:
         value = json.loads(content.decode("utf-8-sig", "replace"))
         # UTF-8 can't hold half an emoji.
         return json.loads(SURROGATE.sub("\ufffd", json.dumps(value, ensure_ascii=False)))
     except (ValueError, RecursionError):
-        raise PupFailed("the answer is not JSON") from None
+        raise ProgramFailed("the answer is not JSON") from None
 
 
 def can_query(pup):
     try:
         run_pup(pup, *CHECK_QUERY)
-    except PupFailed:
+    except ProgramFailed:
         return False
     return True
 
@@ -112,10 +80,6 @@ def option(name, value):
     return [f"{name}={value}"] if value.startswith("-") else [name, value]
 
 
-def rfc3339(seconds):
-    return (EPOCH + timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
 def link_time(url, name):
     """The time in this field of the link, in seconds, or None."""
     value = parse_qs(urlsplit(url).query).get(name, [""])[0]
@@ -123,13 +87,13 @@ def link_time(url, name):
 
 
 def period(url, first, now):
-    """Start and end of the time to look at. `first` is when the alert was first seen."""
+    """Start and end of the time to look at. `first` is when the alert began to fire."""
     start, end = link_time(url, "from_ts"), link_time(url, "to_ts")
     start = (first if start is None else start) - BEFORE
     end = now if end is None else end
     if start >= end:  # the times in the link make no sense
         start, end = first - BEFORE, now
-    return rfc3339(start), rfc3339(end)
+    return utc_time(start), utc_time(end)
 
 
 def monitor_fields(answer):
@@ -201,10 +165,10 @@ def clean_evidence(data, key, now):
 
 def cmd_check(args, stdin, now):
     try:
-        run_pup(find_pup(), *CHECK_QUERY)
-    except (NoPup, PupFailed) as e:
+        run_pup(find_program("pup"), *CHECK_QUERY)
+    except (NoProgram, ProgramFailed) as e:
         emit(f"PUP: {e}")
-        if isinstance(e, PupFailed):
+        if isinstance(e, ProgramFailed):
             emit(LOGIN)
         return 3
     emit("PUP: ok")
@@ -216,7 +180,9 @@ def cmd_fetch(args, stdin, now):
         url, first = read_stdin(stdin).decode("utf-8-sig", "replace").strip(), now
     else:
         entry, = find_alerts(load_state(args.data), [args.key])
-        url, first = entry["monitor_url"], float(entry["first_ts"])
+        # State files of earlier versions have no `fired_ts`.
+        url, first = entry["monitor_url"], float(entry.get("fired_ts") or entry["first_ts"])
+    url = url.replace("&amp;", "&")  # some connectors give Slack's escaped text
     folder = clean_evidence(args.data, args.key, now)
     source, _, number = monitor_id(url).partition(":")
     if source != "datadog":
@@ -230,14 +196,14 @@ def cmd_fetch(args, stdin, now):
         emit(f"FILE: {name} {path}")
 
     try:
-        pup = find_pup()
-    except NoPup as e:
+        pup = find_program("pup")
+    except NoProgram as e:
         for name in ("monitor", "metric", "logs", "changes"):
             emit(f"SKIPPED: {name} pup: {e}")
         return 0
     try:
         monitor = ask(pup, "monitors", "get", number)
-    except PupFailed as e:
+    except ProgramFailed as e:
         if not can_query(pup):
             emit(LOGIN)
         emit(f"SKIPPED: monitor pup: {e}")
@@ -251,7 +217,7 @@ def cmd_fetch(args, stdin, now):
             continue
         try:
             answer = ask(pup, *arguments)
-        except PupFailed as e:
+        except ProgramFailed as e:
             emit(f"SKIPPED: {name} pup: {e}")
         else:
             save(name, answer)

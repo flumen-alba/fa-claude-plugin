@@ -672,8 +672,9 @@ Windows python.org install) for each of
 `plugins/fa-cycle/skills/write-plan`, `plugins/fa-cycle/skills/run-report`,
 `plugins/fa-cycle/skills/map-dependencies`,
 `plugins/fa-cycle/skills/what-can-break`,
-`plugins/fa-cycle/evals/reviewer-sqli`, `plugins/fa-general/skills/redate` and
-`plugins/fa-general/skills/sounds`, or run this repo's `/verify`.
+`plugins/fa-cycle/evals/reviewer-sqli`, `plugins/fa-general/skills/redate`,
+`plugins/fa-general/skills/sounds` and
+`plugins/fa-general/skills/oncall-setup`, or run this repo's `/verify`.
 
 ## Commit dates (fa-general)
 

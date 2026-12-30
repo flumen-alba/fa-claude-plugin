@@ -9,25 +9,38 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILLS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from oncall import COMMANDS, parse_messages, parser  # noqa: E402
+import datadog  # noqa: E402
+from oncall import COMMANDS, parse_messages, parse_title, parser  # noqa: E402
 
 # A bare `python` command, as in fa-cycle's test_portability.py: macOS has only
 # python3. Text that only names `python` is fine.
 BARE_PYTHON = re.compile(r"(^|[^\w./-])python +(-|\"|'|<|[\w./${}-]+\.py\b)", re.M)
-# A call of the script, up to the end of the line or of the inline code.
-CALL = re.compile(r"""oncall\.py["']?[ \t]+(?:--data[ \t]+(?:"[^"\n]*"|[^\s`]+)[ \t]*)?([^`\n]*)""")
+# A call of one of the scripts, up to the end of the line or of the inline code.
+CALL = re.compile(r"""(oncall|datadog)\.py["']?[ \t]+(?:--data[ \t]+(?:"[^"\n]*"|[^\s`]+)[ \t]*)?([^`\n]*)""")
 # What stands for any command: in a description of the call, and in a permission rule.
 ANY_COMMAND = ("<command>", "*)")
 
 
+def command_names(p):
+    """Every command of the parser, with its action if it has some."""
+    for action in p._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for name, sub in action.choices.items():
+                inner = list(command_names(sub))
+                yield from (f"{name} {x}" for x in inner) if inner else (name,)
+
+
+SCRIPTS = {"oncall": set(COMMANDS), "datadog": set(command_names(datadog.parser()))}
+
+
 def unknown_commands(text):
-    """What follows `oncall.py` in each call that uses no command of the script."""
+    """The script, and what follows it, in each call that uses no command of this script."""
     for m in CALL.finditer(text):
-        words = m[1].split()
+        words = m[2].split()
         if words and words[0] in ANY_COMMAND:
             continue
-        if not {" ".join(words[:1]), " ".join(words[:2])} & set(COMMANDS):
-            yield m[1]
+        if not {" ".join(words[:1]), " ".join(words[:2])} & SCRIPTS[m[1]]:
+            yield m[1], m[2]
 
 
 def frontmatter(text):
@@ -40,7 +53,7 @@ def frontmatter(text):
 
 def problems(folder, text):
     """What is wrong with the SKILL.md in `folder`, one text per problem."""
-    found = [f"unknown oncall.py command: {call!r}" for call in unknown_commands(text)]
+    found = [f"unknown {script}.py command: {call!r}" for script, call in unknown_commands(text)]
     found += [f"bare python command: {m[0].strip()!r}" for m in BARE_PYTHON.finditer(text)]
     head = frontmatter(text)
     if head.get("name") != folder:
@@ -62,8 +75,10 @@ class SkillsTest(unittest.TestCase):
     def test_setup_shows_its_calls(self):
         """The check above would also pass if it recognised no call at all."""
         with open(os.path.join(HERE, "SKILL.md"), encoding="utf-8") as f:
-            calls = [m[1] for m in CALL.finditer(f.read())]
-        self.assertEqual(calls, ["config show", "config set <<'JSON'", "*)"])
+            calls = [m.groups() for m in CALL.finditer(f.read())]
+        self.assertEqual(calls, [
+            ("oncall", "config show"), ("datadog", "check"), ("oncall", "config set <<'JSON'"),
+            ("oncall", "*)"), ("datadog", "*)")])
 
 
 def read(folder):
@@ -88,6 +103,34 @@ class MonitorTest(unittest.TestCase):
         example = re.search(r" ingest <<'JSON'\n(.*)\nJSON\n", read("oncall-monitor"))
         message, = parse_messages(example[1].encode("utf-8"), ["C0123456789"])
         self.assertIs(message["alert"], True)
+
+
+class PrefixesTest(unittest.TestCase):
+    """The skills and the script must agree on what an alert's title starts with."""
+
+    def prefixes(self, folder, line_with):
+        """The prefixes in the lines of the skill that have this text."""
+        lines = [line for line in read(folder).splitlines() if line_with in line]
+        return [x for line in lines for x in re.findall(r"`(\[[A-Z][^`]*\]|[A-Z][^`]*:)`", line)]
+
+    def test_script_recognises_each_with_the_right_status(self):
+        resolved = self.prefixes("oncall-handoff", "say that the alert is resolved")
+        self.assertEqual(resolved, ["[RESOLVED...]", "Resolved:", "Recovered:"])
+        for folder in ("oncall-monitor", "oncall-handoff"):
+            listed = (self.prefixes(folder, "`[FIRING...]`")
+                      + self.prefixes(folder, "`Triggered:`"))
+            self.assertLessEqual(set(resolved) | {"[FIRING...]", "Triggered:"}, set(listed))
+            for prefix in listed:
+                with self.subTest(skill=folder, prefix=prefix):
+                    status = "resolved" if prefix in resolved else "firing"
+                    self.assertEqual(parse_title(prefix.replace("...", ":1") + " Slow"),
+                                     (status, "Slow"))
+
+    def test_both_skills_list_the_same(self):
+        monitor, handoff = (set(self.prefixes(folder, "`Triggered:`")
+                                + self.prefixes(folder, "`[FIRING...]`"))
+                            for folder in ("oncall-monitor", "oncall-handoff"))
+        self.assertEqual(monitor - {"[FIRING:2, RESOLVED:1]"}, handoff)
 
 
 class HandoffTest(unittest.TestCase):
@@ -127,6 +170,17 @@ class ProblemsTest(unittest.TestCase):
             with self.subTest(body=body):
                 self.assertEqual(len(self.check(body)), 1)
 
+    def test_calls_of_datadog(self):
+        call = self.CALL.replace("oncall.py", "datadog.py")
+        for body in (call + "check\n", call + "fetch <key>\n", "`Bash(" + call + "*)`\n",
+                     "Run `datadog.py check`.\n", "The script `datadog.py` asks Datadog.\n"):
+            with self.subTest(body=body):
+                self.assertEqual(self.check(body), [])
+        for command in ("status", "fetches x", ""):  # `status` is one of oncall.py
+            with self.subTest(command=command):
+                self.assertEqual(self.check(call + command + "\n"),
+                                 [f"unknown datadog.py command: {command!r}"])
+
     def test_every_call_is_checked(self):
         body = self.CALL + "status\n" + self.CALL + "frobnicate\n"
         self.assertEqual(self.check(body), ["unknown oncall.py command: 'frobnicate'"])
@@ -151,16 +205,8 @@ class ProblemsTest(unittest.TestCase):
 
 
 class CommandsTest(unittest.TestCase):
-    def names(self, p):
-        """Every command of the parser, with its action if it has some."""
-        for action in p._actions:
-            if isinstance(action, argparse._SubParsersAction):
-                for name, sub in action.choices.items():
-                    inner = list(self.names(sub))
-                    yield from (f"{name} {x}" for x in inner) if inner else (name,)
-
     def test_commands_are_those_of_the_parser(self):
-        self.assertEqual(sorted(COMMANDS), sorted(self.names(parser())))
+        self.assertEqual(sorted(COMMANDS), sorted(command_names(parser())))
 
 
 if __name__ == "__main__":

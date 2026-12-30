@@ -68,7 +68,7 @@ Ask for:
 **Schedule.** Turn the answer into a cron expression with five fields, or take one as typed. The default is `*/5 7-18 * * *`. Before you go on, show the expression with its first and last check of the day, and get a yes. For the default these are 07:00 and 18:55. Say with it that:
 
 - times are in this machine's local time
-- hours are whole: `7-18` runs until 18:55, so "until 19:00" is `7-18`, not `7-19`
+- hours are whole: with a check every 5 minutes, `7-18` runs until 18:55, so "until 19:00" is `7-18`, not `7-19`
 - alerts from outside these hours are not lost: the first check of the day reports them
 
 Write days as numbers (`1-5` is Monday to Friday), and hours over midnight as two ranges (`22-23,0-6`). Names such as `MON` are refused.
@@ -94,7 +94,7 @@ JSON
 
 - Keep the quotes around `'JSON'`, so that the shell changes nothing in the text.
 - `handoff_channel` is an object like `dm_user`, or `null` for none. `repos` is `[]` for none.
-- `alert_sources` has only the tools that passed part 2.
+- `alert_sources` has the saved tools or, if they were asked about in this run, only those that passed part 2.
 - Repos are full paths of folders that exist, without `~`. On Windows write `C:/code/shop`, not `/c/code/shop`.
 
 `SAVED:` means done. Each `CONFIG: <key>: <what is wrong>` line names a setting that was refused, and nothing was saved: tell the user what is wrong, ask for that setting again, and save again. On `ERROR:`, show the line and stop.
@@ -122,6 +122,7 @@ Tell the user before they answer:
 
 - The rule for sending lets every session in this project send any Slack message, to anyone, without asking.
 - The rules for the repos let every session in this project read everything in those repos without asking.
+- Together, these two allow more: a session that a text has misled, such as one in an alert or a log, could send the contents of a repo, also an untracked `.env`, to any channel without asking. The user can decline the rule for sending or the rules for the repos on their own.
 - The rules work only in this project, so the monitor should be started here.
 - The paths contain the plugin's version. After an update of the plugin, run `/fa-general:oncall-setup` again to renew the rules.
 

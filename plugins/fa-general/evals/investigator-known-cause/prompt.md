@@ -29,9 +29,12 @@ Traceback (most recent call last):
 KeyError: 'discount'
 
 Repos:
-- checkout/ in the current directory; recent commits:
-  - 2026-12-29T08:50:00Z Make discount optional in the order API
-  - 2026-12-22T10:00:00Z Add the checkout service
+- checkout/ in the current directory
+
+Recent commits:
+REPO: checkout
+77b8769 2026-12-29T08:50:00Z Make discount optional in the order API
+4ec5406 2026-12-22T10:00:00Z Add the checkout service
 
 Alert tools that are set up: grafana, but its connector is not connected in this session.
 =====

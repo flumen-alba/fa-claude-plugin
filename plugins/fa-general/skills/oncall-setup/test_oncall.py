@@ -15,8 +15,11 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "oncall.py")
 sys.path.insert(0, HERE)
-from oncall import (BadConfig, NoConfig, iso_time, load_config, load_state, main,  # noqa: E402
-                    monitor_id, parse_title, write_json)
+import oncall  # noqa: E402
+from oncall import (BadConfig, NoConfig, NoProgram, find_program, iso_time,  # noqa: E402
+                    load_config, load_state, locked, main, monitor_id, parse_title, write_json)
+
+REAL_REPLACE, REAL_RENAME = os.replace, os.rename
 
 
 class ConfigTest(unittest.TestCase):
@@ -159,6 +162,13 @@ class ConfigTest(unittest.TestCase):
             with self.subTest(schedule=schedule):
                 self.assert_refused(json.dumps(dict(self.config, schedule=schedule)), "schedule: ")
 
+    def test_schedule_with_other_spaces(self):
+        self.assertEqual(self.save(schedule=" */5  7-18 * * * ")[0], 0)
+        for schedule in ("*/5\u00a07-18 * * *", "*/5 7-18 * * *\u00a0", "*/5 7-18\u2009* * *"):
+            with self.subTest(schedule=schedule):
+                self.assert_refused(json.dumps(dict(self.config, schedule=schedule)),
+                                    "schedule: must have only plain spaces")
+
     def test_no_config(self):
         self.assertEqual(self.run_main("config", "show"), (3, "NO CONFIG\n"))
         with self.assertRaises(NoConfig):
@@ -184,6 +194,17 @@ class ConfigTest(unittest.TestCase):
             code, out = self.save(repos=[])
         self.assertEqual((code, out), (1, "ERROR: in use\n"))
         self.assertEqual(self.content(), before)
+        self.assertEqual(os.listdir(self.data), ["oncall.json"])
+
+    def test_write_while_the_file_is_read(self):
+        """Windows refuses to replace a file that another process has open."""
+        self.save()
+        replace = mock.Mock(side_effect=[PermissionError("in use"), PermissionError("in use"),
+                                         mock.DEFAULT], wraps=REAL_REPLACE)
+        with mock.patch("oncall.os.replace", replace):
+            code, out = self.save(repos=[])
+        self.assertEqual(code, 0, out)
+        self.assertEqual(load_config(self.data)["repos"], [])
         self.assertEqual(os.listdir(self.data), ["oncall.json"])
 
 
@@ -332,7 +353,8 @@ class ShiftTest(unittest.TestCase):
         self.assertEqual(entry, {
             "key": entry["key"], "title": "High CPU", "text": text, "channel": "C1",
             "link": message["link"], "monitor_url": message["monitor_url"],
-            "first_ts": message["ts"], "last_ts": message["ts"], "count": 1, "state": "pending",
+            "first_ts": message["ts"], "fired_ts": message["ts"], "last_ts": message["ts"],
+            "count": 1, "state": "pending",
             "resolved": False, "claimed_at": None, "investigated_at": None, "analysis": None})
         self.assertEqual(list(load_state(self.data)["alerts"]), [entry["key"]])
 
@@ -396,6 +418,30 @@ class ShiftTest(unittest.TestCase):
                 self.assertEqual((entry["resolved"], entry["state"], entry["count"],
                                   entry["claimed_at"]), (False, state, 2, 5.0))
                 os.remove(self.file)
+
+    def test_time_of_the_firing_that_opened_the_alert(self):
+        self.start()
+        fired = []
+        for after, text in enumerate(("[FIRING:1] Slow", "[FIRING:1] Slow", "[RESOLVED] Slow",
+                                      "[FIRING:1] Slow", "[FIRING:1] Slow"), 1):
+            self.ingest(self.message(after, text))
+            fired.append(self.alert()["fired_ts"])
+        first, again = "1767000001.000000", "1767000004.000000"
+        self.assertEqual(fired, [first, first, first, again, again])
+        self.assertEqual(self.alert()["first_ts"], first)
+
+    def test_state_file_without_the_time_of_the_firing(self):
+        self.start()
+        self.ingest(self.message(1, "[FIRING:1] Slow"))
+        state = load_state(self.data)
+        entry, = state["alerts"].values()
+        del entry["fired_ts"]
+        write_json(self.file, state)
+        self.assertEqual(self.run_main("claim")[0], 0)
+        self.assertEqual(self.ingest(self.message(2, "[FIRING:1] Slow")), ["REPEAT: Slow"])
+        self.assertNotIn("fired_ts", self.alert())
+        self.ingest(self.message(3, "[RESOLVED] Slow"), self.message(4, "[FIRING:1] Slow"))
+        self.assertEqual(self.alert()["fired_ts"], "1767000004.000000")
 
     def test_firing_again_after_it_was_investigated(self):
         analysis = {"cause": "x"}
@@ -887,6 +933,100 @@ class ShiftTest(unittest.TestCase):
         self.addCleanup(timer.join)
         self.start()
 
+    def files(self):
+        return sorted(os.listdir(self.data))
+
+    def age(self, folder):
+        old = time.time() - 31
+        os.utime(folder, (old, old))
+
+    def test_old_lock_of_a_command_that_crashed(self):
+        os.makedirs(os.path.join(self.lock, "crashed"))
+        self.age(self.lock)
+        with mock.patch("oncall.LOCK_WAIT", 0):
+            self.start()
+        self.assertEqual(self.files(), ["oncall-state.json", "oncall.json"])
+
+    def test_slow_command_ends_while_the_next_one_works(self):
+        slow, following = locked(self.data), locked(self.data)
+        slow.__enter__()
+        self.age(self.lock)
+        following.__enter__()
+        owner = os.listdir(self.lock)
+        slow.__exit__(None, None, None)
+        self.assertEqual(os.listdir(self.lock), owner)
+        following.__exit__(None, None, None)
+        self.assertFalse(os.path.exists(self.lock))
+
+    def test_three_commands_find_the_same_old_lock(self):
+        """The second renames the new lock of the first; the third must not get in."""
+        os.mkdir(self.lock)
+        self.age(self.lock)
+        first, events = locked(self.data), []
+
+        def rename(source, target):
+            if source == self.lock and not events:  # the second command, just before its rename
+                events.append("first")
+                first.__enter__()
+                self.owner = os.listdir(self.lock)
+                REAL_RENAME(source, target)
+                with self.assertRaises(oncall.Locked), locked(self.data):
+                    self.fail("the third command got the lock too")
+                events.append("third")
+                return
+            REAL_RENAME(source, target)
+
+        with mock.patch("oncall.LOCK_WAIT", 0), mock.patch("oncall.os.rename", rename):
+            with self.assertRaises(oncall.Locked), locked(self.data):
+                self.fail("the second command got the lock too")
+        self.assertEqual(events, ["first", "third"])
+        self.assertEqual(os.listdir(self.lock), self.owner)
+        first.__exit__(None, None, None)
+        self.assertEqual(self.files(), ["oncall.json"])
+
+    def test_lock_is_released_while_it_is_renamed(self):
+        with locked(self.data):
+            REAL_RENAME(self.lock, self.lock + ".x")
+        self.assertEqual(self.files(), ["oncall.json"])
+
+    def test_lock_that_can_not_be_renamed_or_removed_at_once(self):
+        """Windows refuses both while another process looks at the folder."""
+        os.mkdir(self.lock)
+        self.age(self.lock)
+        refused = PermissionError("in use")
+        with mock.patch("oncall.os.rename", mock.Mock(side_effect=[refused, mock.DEFAULT],
+                                                      wraps=os.rename)), \
+                mock.patch("oncall.os.rmdir", mock.Mock(
+                    side_effect=[refused, mock.DEFAULT, OSError("not empty"), mock.DEFAULT],
+                    wraps=os.rmdir)), \
+                mock.patch("oncall.shutil.rmtree", side_effect=lambda path, **_: None):
+            self.start()
+        self.assertFalse(os.path.exists(self.lock))
+
+    def test_threads_never_hold_an_old_lock_together(self):
+        inside, most, errors = [], [], []
+
+        def work():
+            for _ in range(5):
+                try:
+                    with locked(self.data):
+                        inside.append(1)
+                        most.append(len(inside))
+                        time.sleep(0.002)
+                        inside.pop()
+                except Exception as e:
+                    errors.append(e)
+
+        os.makedirs(os.path.join(self.lock, "crashed"))
+        self.age(self.lock)
+        threads = [threading.Thread(target=work) for _ in range(6)]
+        with mock.patch("oncall.LOCK_WAIT", 60):
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        self.assertEqual((errors, max(most), len(most)), ([], 1, 30))
+
     def test_no_access_to_the_folder_is_an_error(self):
         with mock.patch("oncall.LOCK_WAIT", 0.1), \
                 mock.patch("oncall.os.mkdir", side_effect=PermissionError("denied")):
@@ -1022,12 +1162,13 @@ class CommitsTest(unittest.TestCase):
 
     def test_git_that_can_not_be_used(self):
         repo = self.repo("repo")
-        for found, reason in ((None, "git is not installed"),
-                              (os.path.join(".", "git.exe"), "git is not installed"),
-                              (os.path.join(self.folder, "git.cmd"),
-                               "git is a .cmd file, install the git.exe binary")):
-            with self.subTest(found=found), mock.patch("oncall.shutil.which", return_value=found):
-                self.assertEqual(self.commits(repo), [f"SKIPPED: {repo} {reason}"])
+        with mock.patch.dict(os.environ, PATH=""):
+            self.assertEqual(self.commits(repo), [f"SKIPPED: {repo} git is not installed"])
+        with mock.patch("oncall.PROGRAM_ENDINGS", (".exe", ".cmd")), \
+                mock.patch.dict(os.environ, PATH=self.folder):
+            add_program(self.folder, "git.cmd")
+            self.assertEqual(self.commits(repo), [
+                f"SKIPPED: {repo} git is a .cmd file, install the git.exe binary"])
         for error, reason in ((OSError("denied"), "git can't be started: denied"),
                               (subprocess.TimeoutExpired("git", 60),
                                "git timed out after 60 seconds")):
@@ -1041,6 +1182,41 @@ class CommitsTest(unittest.TestCase):
                     self.assertRaises(SystemExit) as e:
                 main(["--data", self.data, "commits", "--hours", hours])
             self.assertEqual(e.exception.code, 2)
+
+
+def add_program(folder, name):
+    path = os.path.join(folder, name)
+    with open(path, "w"):
+        pass
+    os.chmod(path, 0o755)
+    return path
+
+
+class ProgramTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.here, self.there = (os.path.join(tmp.name, x) for x in ("here", "there"))
+        for folder in (self.here, self.there):
+            os.mkdir(folder)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.here)
+        self.name = "prog" + oncall.PROGRAM_ENDINGS[0]
+        add_program(self.here, self.name)
+
+    def find(self, *folders):
+        with mock.patch.dict(os.environ, PATH=os.pathsep.join(folders)):
+            return find_program("prog")
+
+    def test_only_absolute_folders_of_path_count(self):
+        path = add_program(self.there, self.name)
+        self.assertEqual(self.find("", ".", self.there), path)
+
+    def test_program_in_the_current_folder_only(self):
+        for folders in ((self.there,), ("", "."), ()):
+            with self.subTest(folders=folders), self.assertRaises(NoProgram) as e:
+                self.find(*folders)
+            self.assertEqual(str(e.exception), "not installed")
 
 
 if __name__ == "__main__":

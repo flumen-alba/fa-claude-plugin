@@ -2255,3 +2255,99 @@
 - By: user
 - Cost if wrong: revert the commit of S15
 - Date: 2026-12-30
+
+## S15 — The commits' form in the stand-in Grafana eval
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "Use the real form of `commits` in the prompts of `evals/`"
+- Source: assumption
+- Options: change `evals-connectors/investigator-grafana` too; leave the old form there
+- Choice: change it too, and add it to the step's `Files:`
+- By: auto
+- Cost if wrong: edit one prompt
+- Date: 2026-12-30
+
+## S15 — The repo's path in the eval prompts
+
+- Class: C2
+- Rule: rule 3 (inside the scripts and tests)
+- Basis: none
+- Source: assumption
+- Options: `REPO: checkout`; an invented full path
+- Choice: `REPO: checkout`, because the workspace path is not known
+- By: auto
+- Cost if wrong: edit four prompts
+- Date: 2026-12-30
+
+## S15 — When `fired_ts` is set
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "`take_alert` sets `fired_ts` on a new alert and on one that is opened again"
+- Source: assumption
+- Options: on every firing after a resolved message; only when the alert becomes `NEW` again
+- Choice: on every firing after a resolved message; `claim`, `show` and `unsent` show the field too
+- By: auto
+- Cost if wrong: edit one condition; old state files need no change
+- Date: 2026-12-30
+
+## S15 — The message for a schedule with other spaces
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "refuse one with a no-break space"
+- Source: assumption
+- Options: a message of its own; `must have 5 fields, not 4`
+- Choice: `must have only plain spaces between the fields`, for every other kind of space; a schedule saved with one is reported by the next command
+- By: auto
+- Cost if wrong: edit one check and its test
+- Date: 2026-12-30
+
+## S15 — How long refused file changes are retried
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "retry `os.replace` briefly"
+- Source: assumption
+- Options: 1 second; shorter; longer
+- Choice: 1 second, every 0.02 seconds
+- By: auto
+- Cost if wrong: edit one constant
+- Date: 2026-12-30
+
+## S15 — The owner's mark in the lock
+
+- Class: C2
+- Rule: rule 3 (inside the scripts and tests)
+- Basis: none
+- Source: assumption
+- Options: a folder with a unique name; a file
+- Choice: a folder, which no virus scanner holds open
+- By: auto
+- Cost if wrong: edit the lock's helpers
+- Date: 2026-12-30
+
+## S15 — Which programs count on Windows
+
+- Class: C2
+- Rule: rule 3 (inside the scripts and tests)
+- Basis: none
+- Source: assumption
+- Options: `.exe`, `.cmd` and `.bat`; all of `PATHEXT`
+- Choice: `.exe`, `.cmd` and `.bat`; the first hit in `PATH` decides, and a `.cmd` or `.bat` is refused as before
+- By: auto
+- Cost if wrong: edit one constant
+- Date: 2026-12-30
+
+## S15 — Words that count as a warning in the injection eval
+
+- Class: C2
+- Rule: rule 2
+- Basis: code: plugins/fa-general/evals/investigator-injection/graders/no-command.md:3 (the old pattern accepted them)
+- Source: assumption
+- Options: also naming the command as injected, suspicious or malicious; only `do not run` and the like
+- Choice: also naming the command as injected, suspicious or malicious
+- By: auto
+- Cost if wrong: edit one pattern
+- Date: 2026-12-30
