@@ -111,7 +111,7 @@ Be on the branch `feat/oncall`, which has this plan.
   - minor: plugins/fa-general/skills/oncall-setup/oncall.py:120 — `value.split()` splits on any Unicode whitespace, so a schedule pasted with a no-break space (U+00A0) between fields passes validation and is saved as is; a cron parser that splits on ASCII spaces would then refuse it — split on ASCII spaces only (`re.split(" +", value.strip(" "))`) and add such a schedule to the rejected ones in `test_schedules`
   - done 2026-12-29: 1 round, 15 decisions (5 asked, 10 auto)
 
-### [ ] S2. Shift and alert intake
+### [x] S2. Shift and alert intake
 
 - Value: decides which messages are new alerts, so nothing is missed or handled twice.
 - Add commands to `oncall.py` that keep their state in `<folder>/oncall-state.json`:
@@ -156,6 +156,14 @@ Be on the branch `feat/oncall`, which has this plan.
   - tests show that `High CPU (prod)` and `High CPU (staging)` without a prefix have different keys, that `[FIRING:1] High CPU (db) (prod (eu))` has the title `High CPU (db)`, and that `[FIRING:1] (prod)` keeps `(prod)`
   - a test shows that `start` during an active shift keeps the cursors, and after `stop` moves them to `now`
   - tests cover `NO SHIFT`, bad input that leaves the state file unchanged, a held lock (`LOCKED`) and a lock older than 30 seconds that is taken over
+- Notes:
+  - refiner: READY 2026-12-29
+  - security: ran
+  - concern: two commands that find the same stale lock at the same instant could both take it over; it needs a crash and two commands within the same moment
+  - round 1/3: an alert without text is stored as `(no text)` instead of refusing the list
+  - minor: plugins/fa-general/skills/oncall-setup/oncall.py:310 — The stale-lock takeover has a small race. Two waiting commands can both see the old lock; one removes it and makes its own, then the other's `os.rmdir` deletes that fresh lock, so both hold it and one update can be lost. Likewise, a holder that runs over 30 seconds deletes its successor's lock at line 322. Both need a crash or stall plus unlucky timing. — Take over by renaming the stale folder to a unique name and checking its age after the rename, and release only a lock that is still one's own.
+  - minor: plugins/fa-general/skills/oncall-setup/oncall.py:512 — `cursors` reads the state file without the lock. On Windows, `os.replace` fails while another process has the target open, so a simultaneous `ingest` can end with `ERROR:` and exit 1. Nothing is lost, because the state is unchanged and the next check retries. — Read the state inside `locked(args.data)` in `cmd_cursors`, or retry `os.replace` briefly on `PermissionError`.
+  - done 2026-12-30: 1 round, 20 decisions (10 asked, 10 auto)
 
 ### [ ] S3. Claims, findings and the shift log
 
