@@ -497,7 +497,7 @@ Be on the branch `feat/oncall`, which has this plan.
   - security: ran
   - done 2026-12-30: 1 rounds, 20 decisions (7 asked, 13 auto)
 
-### [ ] S11. README section
+### [x] S11. README section
 
 - Value: how to set it up, and what it can't do.
 - Add a section `## On-call (fa-general)` after `## Sounds (fa-general)` with: the four commands with one example each; what must be connected, with the advice to use a Viewer service account and `--disable-write` for Grafana, and `pup` for Datadog with `pup auth login --read-only`, to be repeated every 30 days; how to drop Datadog later (run `oncall-setup` and choose Grafana alone); the schedule, with `*/5 7-18 * * *` and a weekday example, that hours are whole and local, and that alerts from outside them are reported at the first check of the day; the monitor's limits (the session stays open, the machine awake, it catches up later, the schedule ends after 30 days); where settings and state are stored, and that uninstalling the plugin deletes them unless `--keep-data` is used; that alerts, logs and findings are stored there as plain text, and Datadog answers for 7 days; that the skills never act on production and post to a channel only after a yes.
@@ -512,6 +512,12 @@ Be on the branch `feat/oncall`, which has this plan.
 - Accept when:
   - the section has every point above, and the list at the top names all four skills and the agent
   - each command, file name and limit in the section agrees with the skills and `oncall.py`
+- Notes:
+  - refiner: READY 2026-12-30
+  - security: skipped
+  - minor: README.md:675 — the list of unit-test folders in "Guards" leaves out `plugins/fa-general/skills/oncall-setup` (same as the concern above) — add the folder to the list
+  - done 2026-12-30: 0 rounds, 7 decisions (0 asked, 7 auto)
+  - concern: the unit-test folder list in the README's "Guards" section leaves out `plugins/fa-general/skills/oncall-setup`, though the verify skill runs it
 
 ### [ ] S12. Evals with stand-in Slack and Grafana servers
 

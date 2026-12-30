@@ -3,7 +3,7 @@
 A Claude Code marketplace (`flumen-alba`) that contains two plugins:
 
 - `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents). Two more skills work across repos: `/fa-cycle:map-dependencies` records what your repos share with each other, and `/fa-cycle:what-can-break` checks what one change can break in the others.
-- `fa-general`: general skills and agents unrelated to the cycle (`/fa-general:redate`, `/fa-general:sounds`), and sounds when Claude finishes or waits for you.
+- `fa-general`: general skills and agents unrelated to the cycle (`/fa-general:redate`, `/fa-general:sounds`), and sounds when Claude finishes or waits for you. For people on call: `/fa-general:oncall-setup`, `/fa-general:oncall-alert-analyze`, `/fa-general:oncall-monitor`, `/fa-general:oncall-handoff` and the agent `fa-general:oncall-investigator`.
 
 Install either or both.
 
@@ -724,6 +724,97 @@ isn't changed. Unattended sessions (`claude -p`) are silent, and so is Linux.
 you had set up the same sounds in `settings.json` by hand, remove them there, or
 they play twice; `status` tells you.
 
+## On-call (fa-general)
+
+Four skills for the person on call. They watch the Slack channels where Grafana
+and Datadog alerts arrive, look for the cause of each new alert, and write the
+handoff. **They were built from documentation and have not been tried yet with a
+real Slack, Grafana or Datadog.**
+
+```
+/fa-general:oncall-setup
+/fa-general:oncall-alert-analyze https://<workspace>.slack.com/archives/<channel ID>/p<digits>
+/fa-general:oncall-monitor start
+/fa-general:oncall-handoff Sam
+```
+
+- `oncall-setup` asks for the settings, checks the tools and saves. Run it again
+  to change a setting.
+- `oncall-alert-analyze` takes a Slack link or the alert's text. The agent
+  `fa-general:oncall-investigator` looks for the cause in Grafana, saved Datadog
+  answers and your local repos.
+- `oncall-monitor` checks on a schedule and sends you the findings as a Slack
+  direct message, with a push notification. `stop` and `status` work too.
+- `oncall-handoff` writes the handoff for the next person from the shift log and
+  the Slack threads.
+
+The skills never act on production: they suggest next steps, and a person carries
+them out. The monitor sends direct messages to you without asking. Only the
+handoff posts to a channel, and only after your yes.
+
+### What to connect
+
+- **Slack** (required): an MCP connector that can read channels and threads, find
+  users and send messages.
+- **Grafana**: an MCP connector that can query metrics and logs and read alert
+  rules. Give it a service account with the Viewer role, and start its server
+  with `--disable-write`: the investigator is told only to read, but these two
+  make sure of it.
+- **Datadog**: its command-line tool [`pup`](https://github.com/datadog-labs/pup).
+  Log in with `pup auth login --read-only`, and again every 30 days, when the
+  login ends.
+
+You need Slack and at least one of the other two. To drop Datadog later, run
+`/fa-general:oncall-setup` and choose Grafana alone.
+
+### Schedule
+
+The schedule is a cron expression in the machine's local time:
+
+- `*/5 7-18 * * *` (the default): every 5 minutes, every day, from 07:00 to 18:55
+- `*/5 7-18 * * 1-5`: the same, Monday to Friday
+
+Hours are whole: `7-18` includes all of the hour from 18:00, so "until 19:00" is
+`7-18`. While a shift is active, alerts from outside these hours are reported at
+the first check of the day.
+
+### Limits of the monitor
+
+- The session must stay open and the machine awake. If not, checks are missed;
+  the next check catches up, after `/fa-general:oncall-monitor` if the session
+  was closed.
+- After `/fa-general:oncall-monitor stop`, nothing is caught up: the next start
+  begins a new shift from that moment.
+- The schedule ends after 30 days. `/fa-general:oncall-monitor` starts it again.
+- One check investigates up to 4 alerts. If more than 5 wait, you get the titles
+  of all of them, and the rest are not investigated; use `oncall-alert-analyze`
+  for those that matter.
+
+### Permission rules
+
+A permission prompt would hold up the monitor while you are away, so setup offers
+to add rules to `.claude/settings.local.json` of the current project. Start the
+monitor in that project, and run setup again after each update of the plugin,
+because the rules contain its version.
+
+**The rule for sending Slack messages lets every session in that project send any
+message, to anyone, without asking.** The rules for your repos let those sessions
+read everything in them.
+
+### Stored data
+
+Everything is in `~/.claude/plugins/data/fa-general-flumen-alba/`, as plain text:
+
+- `oncall.json`: the settings. No password or token is stored.
+- `oncall-state.json`: the shift, the alerts and the findings, which can quote log
+  lines. Starting a new shift removes alerts that were resolved more than 7 days
+  ago.
+- `evidence/`: Datadog's answers, with logs. Those older than 7 days are removed
+  at the next Datadog query, so after dropping Datadog, delete the folder yourself.
+
+Uninstalling the plugin deletes this folder, unless you add `--keep-data` to
+`claude plugin uninstall`.
+
 ## Platform support
 
 `fa-cycle` runs on macOS, Linux and Windows. It needs `git` and Python 3.8 or
@@ -830,5 +921,8 @@ off. On a managed machine, check that loading your own plugins is allowed.
 - **Sounds.** `/fa-general:sounds off` is saved in
   `~/.claude/plugins/data/fa-general-inline/`, apart from an installed copy's
   setting. If that folder is cleared, sounds are on again.
+- **On-call.** The on-call settings, alerts and findings are in the same folder,
+  also apart from an installed copy's. If it is cleared, run
+  `/fa-general:oncall-setup` again.
 
 Skills, agents and hooks work, under the same names, as in an installed plugin.
