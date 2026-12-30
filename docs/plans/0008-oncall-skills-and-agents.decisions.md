@@ -1055,3 +1055,39 @@
 - By: user
 - Cost if wrong: delete one test
 - Date: 2026-12-30
+
+## S14 — the test uses its own data folder
+
+- Class: C2
+- Rule: rule 2
+- Basis: spec: "the test writes no state file by hand"
+- Source: assumption
+- Options: a fresh subfolder; delete the state file of `setUp`; a class of its own
+- Choice: a fresh subfolder
+- By: auto
+- Cost if wrong: edit one test
+- Date: 2026-12-30
+
+## S14 — settings are saved with `config set`
+
+- Class: C2
+- Rule: rule 3
+- Basis: spec: "a test saves settings"
+- Source: assumption
+- Options: `config set`; write the file
+- Choice: `config set`
+- By: auto
+- Cost if wrong: edit one test
+- Date: 2026-12-30
+
+## S14 — the test also checks the end of the period and the first printed line
+
+- Class: C2
+- Rule: rule 3
+- Basis: code: plugins/fa-general/skills/oncall-setup/test_datadog.py:172
+- Source: assumption
+- Options: check them too; only what the step names
+- Choice: check them too
+- By: auto
+- Cost if wrong: edit one test
+- Date: 2026-12-30
