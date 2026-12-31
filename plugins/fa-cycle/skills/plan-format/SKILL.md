@@ -56,7 +56,7 @@ The step body is a bullet list. Recognised bullets, in this order:
 - `Tests:` — optional. Overrides the plan's `Tests:` for this step.
 - `Run:` and `Expected:` — optional, always together. One command, in backticks, that shows the step works, and what it should print or do. The developer runs it before reporting.
 - `Accept when:` — required. Checkable criteria, inline or as sub-bullets.
-- `Notes:` — optional, written by the orchestrator: decisions, findings, reasons for `[!]`. Append; never rewrite earlier notes.
+- `Notes:` — optional, written by the orchestrator: decisions, findings, reasons for `[!]`. Append; never rewrite earlier notes, except status lines that a skill keeps current (`refiner:`, `light:`, `in flight:`). `refiner: READY <date>`, written by run-plan, write-plan or check-plan, means the plan-refiner passed the step as it is now, and run-plan doesn't refine it again: delete the line if you edit the step.
 
 ## Readiness
 
@@ -65,7 +65,7 @@ A step is **ready** when its marker is `[ ]` and every step it depends on is `[x
 ## Sizing and self-check
 
 - A step is the smallest unit with its own test cycle that a fresh reviewer can gate.
-- Before handing a plan over, check: every step has `Accept when:`; no line says `TBD`, "handle edge cases" or similar vagueness; names used in `Interfaces:` match across steps; every `Depends on:` ID exists; a step marked `Size: light` may start on the light path. `python3 <fa-cycle>/skills/write-plan/plan_check.py <plan>` checks these by script; the `write-plan` skill runs it and then the plan-refiner.
+- Before handing a plan over, check: every step has `Accept when:`; no line says `TBD`, "handle edge cases" or similar vagueness; names used in `Interfaces:` match across steps; every `Depends on:` ID exists; a step marked `Size: light` may start on the light path. `python3 <fa-cycle>/skills/write-plan/plan_check.py <plan>` checks these by script; the `write-plan` skill runs it and then the plan-refiner. For a plan written by hand or edited later, `/fa-cycle:check-plan <plan>` does the same and also runs the verify command once.
 
 ## Example
 

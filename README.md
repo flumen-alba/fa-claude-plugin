@@ -2,7 +2,7 @@
 
 A Claude Code marketplace (`flumen-alba`) that contains two plugins:
 
-- `fa-cycle`: the agentic plan cycle (`/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents). Two more skills work across repos: `/fa-cycle:map-dependencies` records what your repos share with each other, and `/fa-cycle:what-can-break` checks what one change can break in the others.
+- `fa-cycle`: the agentic plan cycle (`/fa-cycle:write-plan`, `/fa-cycle:check-plan`, `/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents). Two more skills work across repos: `/fa-cycle:map-dependencies` records what your repos share with each other, and `/fa-cycle:what-can-break` checks what one change can break in the others.
 - `fa-general`: general skills and agents unrelated to the cycle (`/fa-general:redate`, `/fa-general:sounds`), and sounds when Claude finishes or waits for you. For people on call: `/fa-general:oncall-setup`, `/fa-general:oncall-alert-analyze`, `/fa-general:oncall-monitor`, `/fa-general:oncall-handoff` and the agent `fa-general:oncall-investigator`.
 
 Install either or both.
@@ -70,7 +70,7 @@ plugins/fa-cycle/templates/verify/          # template for a project's verify sk
 
 ## The cycle at a glance (fa-cycle)
 
-<!-- docs checked: fa-cycle 0.4.0 -->
+<!-- docs checked: fa-cycle 0.5.0 -->
 
 Blue is a skill, green is an agent (or a stage that uses one), and yellow is
 where you act or decide. The skills call the agents for you. The separate group
@@ -87,9 +87,12 @@ flowchart TD
     subgraph PLAN["Stage 1: Plan"]
         WP --> PC["plan_check.py +<br/>plan-refiner on every step"]
         PC --> PF[("docs/plans/NNNN-name.md")]
+        CP["/fa-cycle:check-plan<br/>optional: same checks + scope,<br/>verify commands run once"]
     end
 
     PF --> UR["👤 Review and commit the plan"]
+    UR -.->|"plan edited, old or written by hand"| CP
+    CP -->|"READY or NOT READY,<br/>answers written into the plan"| PF
     UR --> RP["/fa-cycle:run-plan plan.md<br/>(or headless.py for unattended runs)"]
     RP --> NEXT{"What is next?"}
 
@@ -117,7 +120,8 @@ flowchart TD
         REV -->|"still failing after 3 rounds"| BLK
     end
 
-    NEXT -->|step ready| REF
+    NEXT -->|"step ready, not refined yet"| REF
+    NEXT -->|"step ready, already refined"| EXP
     NEXT -->|"light step ready"| DEV
     COM --> NEXT
     BLK --> NEXT
@@ -136,6 +140,7 @@ flowchart TD
     REP --> SHIP(["👤 Push, open a PR, merge"])
 
     ASK["👤 Costly decisions<br/>and step splits"]
+    CP -.->|"all open questions together"| ASK
     REF -.->|"SPLIT before the build,<br/>UNCLEAR on a flagged light step"| ASK
     DEV -.->|DECISION_NEEDED| ASK
 
@@ -160,7 +165,7 @@ flowchart TD
     classDef skill fill:#d6e9ff,stroke:#1f6feb,color:#000
     classDef agent fill:#dcf5e3,stroke:#2da44e,color:#000
     class Goal,UR,CL,SHIP,ASK,MR,CHG,RR user
-    class WP,RP,REP,MD,WCB skill
+    class WP,CP,RP,REP,MD,WCB skill
     class PC,REF,EXP,DEV,REV,PR,MAP,IA agent
 ```
 
@@ -177,6 +182,32 @@ plan, writes `docs/plans/NNNN-<name>.md`, then checks it twice: by script
 `plan-refiner` agent on every step. Its report lists the steps it marked for the
 [light path](#light-path-fa-cycle). It never commits: review the plan, commit
 it, then `/fa-cycle:run-plan <plan>`.
+
+Each step that passes gets a `refiner: READY <date>` line in its notes, and
+`run-plan` doesn't refine it again. If you edit such a step, delete that line or
+run `check-plan`.
+
+## Checking a plan (fa-cycle)
+
+```
+/fa-cycle:check-plan docs/plans/0007-csv-export.md
+```
+
+Use `check-plan` on a plan that you wrote by hand, edited after `write-plan`, or
+left for a while. It brings up now what would otherwise stop `run-plan` in the
+middle:
+
+- **Shape and steps.** The same checks as `write-plan`: `plan_check.py`, then the
+  `plan-refiner` on every step still to do.
+- **Baseline.** It runs the project's verify commands once, so tests that already
+  fail are not blamed on the first step.
+- **Scope.** It flags steps that the plan's goal doesn't need. You decide whether
+  they stay.
+
+It asks you all open questions together and writes the answers into the plan.
+It decides cheap ones itself and lists them. It ends with `READY` or
+`NOT READY`, and changes only the plan file: review the diff and commit it. It
+stops if a step is in progress (`[~]`).
 
 ## Step briefs and the explorer (fa-cycle)
 
