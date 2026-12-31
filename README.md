@@ -806,7 +806,8 @@ read everything in them.
 
 Everything is in `~/.claude/plugins/data/fa-general-flumen-alba/`, as plain text:
 
-- `oncall.json`: the settings. No password or token is stored.
+- `oncall.json`: the settings, also the address of your Slack workspace if the
+  connector gives no links to messages. No password or token is stored.
 - `oncall-state.json`: the shift, the alerts and the findings, which can quote log
   lines. Starting a new shift removes alerts that were resolved more than 7 days
   ago.

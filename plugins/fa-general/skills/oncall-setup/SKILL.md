@@ -22,7 +22,7 @@ Run the commands with the Bash tool, exactly as written here. If `python3` is no
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/oncall-setup/oncall.py" --data "${CLAUDE_PLUGIN_DATA}" config show
 ```
 
-- **Settings as JSON**: show them in words and ask what to change. In parts 2 and 3, ask about and check only that; keep the rest as it is.
+- **Settings as JSON**: show them in words and ask what to change. In parts 2 and 3, ask about and check only that; keep the rest as it is. If `slack_url` is missing, settle it too, as "Message links" in part 3 says.
 - **`NO CONFIG`**: ask for everything.
 - **`CONFIG:` lines**: the saved settings are damaged. Tell the user what the lines say, and ask for everything again; part 4 replaces the file.
 - **`ERROR:`**: show the line and stop.
@@ -82,18 +82,21 @@ Write days as numbers (`1-5` is Monday to Friday), and hours over midnight as tw
 
 If the time stamp, or the title and text, are missing, say which, and that the monitor can't work with this connector; then stop without saving. If a channel is empty, say that this could not be checked for it, and go on. If a channel can't be read, say why and ask for another one or for access to it; don't save a channel that can't be read.
 
+**Message links.** If the messages come with a link to themselves, `slack_url` is `null`. If not, or if every channel is empty, ask for the address of the Slack workspace, such as `https://example.slack.com`, so that the scripts can build the links. The user finds it with "Copy link" on any Slack message: it is the part before `/archives/`. Never guess it from the company's name. If the user doesn't want to give it, `slack_url` is `null`; say that the findings then link to the monitor in Grafana or Datadog instead of the Slack message.
+
 ## 4. Save
 
 Send all settings, also those that did not change, as one line of JSON:
 
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/oncall-setup/oncall.py" --data "${CLAUDE_PLUGIN_DATA}" config set <<'JSON'
-{"version": 1, "alert_channels": [{"id": "C0123456789", "name": "alerts"}], "dm_user": {"id": "U0123456789", "name": "Sam"}, "handoff_channel": null, "schedule": "*/5 7-18 * * *", "alert_sources": ["grafana", "datadog"], "repos": ["C:/code/shop"]}
+{"version": 1, "alert_channels": [{"id": "C0123456789", "name": "alerts"}], "dm_user": {"id": "U0123456789", "name": "Sam"}, "handoff_channel": null, "schedule": "*/5 7-18 * * *", "alert_sources": ["grafana", "datadog"], "repos": ["C:/code/shop"], "slack_url": "https://example.slack.com"}
 JSON
 ```
 
 - Keep the quotes around `'JSON'`, so that the shell changes nothing in the text.
 - `handoff_channel` is an object like `dm_user`, or `null` for none. `repos` is `[]` for none.
+- `slack_url` is the address alone, without a path, or `null`.
 - `alert_sources` has the saved tools or, if they were asked about in this run, only those that passed part 2.
 - Repos are full paths of folders that exist, without `~`. On Windows write `C:/code/shop`, not `/c/code/shop`.
 

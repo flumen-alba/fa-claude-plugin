@@ -21,7 +21,7 @@ If `python3` is not found, use `python` in its place. When a command prints `LOC
 
 Run `config show`.
 
-- **Settings as JSON**: go on. `alert_channels` and `handoff_channel` are needed below.
+- **Settings as JSON**: go on. `alert_channels`, `handoff_channel` and `slack_url` are needed below.
 - **`NO CONFIG`**: run the skill `fa-general:oncall-setup`, then run `config show` again. If nothing was saved, stop.
 - **`CONFIG:` or `ERROR:` lines**: show them and stop. For `CONFIG:`, say that `/fa-general:oncall-setup` repairs the settings.
 
@@ -38,7 +38,7 @@ How to recognise the alerts in the messages:
 - A message is an alert if its title starts with `[FIRING...]` or `[RESOLVED...]` (Grafana), or with `Triggered:`, `Re-Triggered:`, `Warn:`, `No Data:`, `Resolved:` or `Recovered:` (Datadog), or if a monitoring tool clearly posted it.
 - Messages belong to the same alert if their titles are the same without that prefix and, for Grafana, without the last parentheses. The titles in the log are already without both.
 - `[RESOLVED...]`, `Resolved:` and `Recovered:` say that the alert is resolved; every other alert message is a firing. The latest message decides whether the alert is open.
-- The alert's link is the link to its latest firing. If the messages have only a resolved one, it is the link to that.
+- The alert's link is the link to its latest firing. If the messages have only a resolved one, it is the link to that. For a message without a link to itself, build it if the settings have a `slack_url`: `<slack_url>/archives/<channel ID>/p<ts without the dot>`.
 - An alert that is not in the log has the cause `not investigated`.
 
 To correct the log, go through the newer messages from the oldest to the latest. The corrected log is only for the draft: never store it, and run no other command for it.

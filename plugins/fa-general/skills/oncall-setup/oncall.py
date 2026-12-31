@@ -24,14 +24,16 @@ Stdin and output are UTF-8 on every platform.
 
 `config set` prints `SAVED: <path>`. Each problem with the settings is one line
 `CONFIG: <key>: <what is wrong>`, and nothing is saved. Without settings,
-`config show` prints `NO CONFIG`.
+`config show` prints `NO CONFIG`. `slack_url`, the address of the Slack workspace,
+is the only setting that may be missing.
 
 `start` prints `SHIFT: started <time>` or `SHIFT: continued <time>`, `stop`
 prints `SHIFT: stopped`, and `cursors` prints `CURSOR: <channel id> <ts>` per
 channel. `ingest` reads a JSON list of objects with `channel`, `ts`, `text`,
 `link`, `monitor_url` and `alert`, and prints one line per alert that changed:
 `NEW:`, `REPEAT:`, `REFIRED:` or `RESOLVED:`, then `<key> <title>`. Each problem
-with its input is one line `INGEST: <what is wrong>`, and nothing is saved.
+with its input is one line `INGEST: <what is wrong>`, and nothing is saved. An
+empty `link` is built from `slack_url`, if that is set.
 Without an active shift, `cursors` and `ingest` print `NO SHIFT`. When another
 command holds the lock for too long, a command prints `LOCKED`.
 
@@ -113,6 +115,8 @@ SURROGATE = re.compile("[\ud800-\udfff]")
 # Seconds since 1970. The limit on digits refuses milliseconds, which would move
 # a cursor so far ahead that every later alert is skipped.
 SLACK_TS = re.compile(r"[0-9]{1,10}(?:\.[0-9]{1,9})?")
+LINK_TS = re.compile(r"[0-9]{10}\.[0-9]{6}")  # only the exact time stamp gives a link that works
+SLACK_URL = re.compile(r"https://(?!app\.)[a-z0-9-]+(?:\.[a-z0-9-]+)*\.slack(?:-gov)?\.com/?")
 GRAFANA_PREFIX = re.compile(r"\[(FIRING|RESOLVED)\b[^\]]*\]", re.IGNORECASE)
 DATADOG_PREFIX = re.compile(
     r"(?:(?:re-)?triggered|warn|no data|(resolved|recovered)):", re.IGNORECASE)
@@ -304,6 +308,13 @@ def _check_new_repos(value):
     return problems
 
 
+def _check_slack_url(value):
+    if value is None or isinstance(value, str) and SLACK_URL.fullmatch(value):
+        return []
+    return ["must be null or the address of the workspace alone, such as "
+            "https://example.slack.com (not app.slack.com)"]
+
+
 CONFIG_KEYS = {
     "version": _check_version,
     "alert_channels": _check_channels,
@@ -312,7 +323,9 @@ CONFIG_KEYS = {
     "schedule": _check_schedule,
     "alert_sources": _check_sources,
     "repos": _check_repos,
+    "slack_url": _check_slack_url,
 }
+OPTIONAL_KEYS = ("slack_url",)  # settings saved by an earlier version don't have it
 
 
 def parse_config(data, source, checks=CONFIG_KEYS):
@@ -325,7 +338,10 @@ def parse_config(data, source, checks=CONFIG_KEYS):
         raise BadConfig(f"{source}: must be a JSON object")
     problems = []
     for key, check in checks.items():
-        found = check(config[key]) if key in config else ["is missing"]
+        if key in config:
+            found = check(config[key])
+        else:
+            found = [] if key in OPTIONAL_KEYS else ["is missing"]
         problems += [f"{key}: {problem}" for problem in found]
     problems += [f"{key}: unknown key" for key in config if key not in checks]
     if problems:
@@ -560,6 +576,13 @@ def alert_key(url, title):
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:10]
 
 
+def slack_link(url, channel, ts):
+    """The link to a Slack message, or empty if the workspace or the exact time is unknown."""
+    if not url or not LINK_TS.fullmatch(ts):
+        return ""
+    return f"{url.rstrip('/')}/archives/{channel}/p{ts.replace('.', '')}"
+
+
 def first_line(text):
     """The first line that is not empty, or `(no text)`, so that no alert is lost."""
     return next((line.strip() for line in text.splitlines() if line.strip()), NO_TEXT)
@@ -681,7 +704,8 @@ def cmd_cursors(args, stdin, now):
 
 
 def cmd_ingest(args, stdin, now):
-    channels = channel_ids(args.data)
+    config = load_config(args.data)
+    channels = [channel["id"] for channel in config["alert_channels"]]
     content = read_stdin(stdin)
     lines = []
     with locked(args.data):
@@ -694,6 +718,8 @@ def cmd_ingest(args, stdin, now):
                 continue
             state["cursors"][channel] = item["ts"]
             if item["alert"]:
+                item["link"] = item["link"].strip() or slack_link(
+                    config.get("slack_url"), channel, item["ts"])
                 lines.append(take_alert(state["alerts"], item, now))
         state.pop("failed_at", None)
         save_state(args.data, state)

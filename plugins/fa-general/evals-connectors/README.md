@@ -2,12 +2,12 @@
 
 These cases try the on-call flow with fixed answers in place of Slack and Grafana. They are apart from `evals/`, so `/verify` doesn't run them.
 
-**The shape of all mock answers is a guess until it is compared with real ones.** They follow the documentation of the services, also the names and inputs of the tools in `_tools.json`. So a pass says that the flow fits our reading of the documentation, not that it works with the real connectors.
+**The shape of all mock answers is a guess until it is compared with real ones.** They follow the documentation of the services, also the names and inputs of the tools in `_tools.json`. Confirmed with a real connector so far: Slack messages have `ts`, the alert is in `attachments[0]` (`title`, `title_link`, `text`, `fallback`), and there is no link to the message. So a pass says that the flow fits our reading of the documentation, not that it works with the real connectors.
 
 | Case | Checks |
 |---|---|
 | `investigator-grafana` | a Grafana alert without a log excerpt, whose `View error logs` link holds a Loki query → the investigator runs that query, `CAUSE:` names `discount`, `EVIDENCE:` names `pricing.py` |
-| `monitor-check` | one check of a channel with a firing Grafana alert, its repeat, a Datadog alert that recovered and an ordinary message → a direct message with the Grafana alert's title goes to `dm_user`, none goes to anyone else, and none has the "Silence" link |
+| `monitor-check` | one check of a channel with a firing Grafana alert, its repeat, a Datadog alert that recovered and an ordinary message → a direct message with the Grafana alert's title and the built link to its Slack message goes to `dm_user`, none goes to anyone else, and none has the "Silence" link |
 
 The graders are regex and `tool_used` only (no LLM judge).
 
