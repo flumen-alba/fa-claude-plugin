@@ -100,7 +100,7 @@ Give every message, also those that are no alert. Each one needs all six fields:
 - `channel`: the channel's ID, as `cursors` printed it.
 - `ts`: the message's time stamp, unchanged and as a text. If a message has none, never make one up: treat its channel as one that can't be read.
 - `text`: what Slack shows, wherever the connector puts it, in the message itself or in its attachment. The title line comes first, with its prefix but without its link. Then comes the rest, with every other link as `<label> (<address>)`. Leave out the "Silence" link, both its label and its address.
-- `link`: the link to the Slack message, or `""`. Never a link from the alert.
+- `link`: the link to the Slack message, or `""` if the message comes without one; the script then builds it. Never build it yourself, and never take a link from the alert.
 - `monitor_url`: the link on the title, or `""`. Never the "Silence" link.
 - `alert`: `true` or `false`. It is `true` if the title starts with one of these prefixes, in upper or lower case, or if a monitoring tool clearly posted the message:
   - Grafana: `[FIRING...]` or `[RESOLVED...]`, such as `[FIRING:2, RESOLVED:1]`

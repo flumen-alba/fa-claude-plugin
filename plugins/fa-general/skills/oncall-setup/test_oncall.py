@@ -38,6 +38,7 @@ class ConfigTest(unittest.TestCase):
             "schedule": "*/5 7-18 * * *",
             "alert_sources": ["grafana", "datadog"],
             "repos": [self.repo],
+            "slack_url": "https://example.slack.com",
         }
 
     def run_main(self, *args, stdin=""):
@@ -116,14 +117,28 @@ class ConfigTest(unittest.TestCase):
                               ["grafana", "grafana"]),
             "repos": (None, self.repo, [5], ["relative/path"],
                       [os.path.join(self.repo, "gone")], [SCRIPT]),
+            "slack_url": (5, "", "example", "http://example.slack.com", "https://slack.com",
+                          "https://app.slack.com", "https://example.slack.com/archives/C1",
+                          "https://example.slack.com.example.org", "https://example.slack.com\n"),
         }.items():
             for value in values:
                 with self.subTest(key=key, value=value):
                     self.assert_refused(json.dumps(dict(self.config, **{key: value})), key + ": ")
 
+    def test_slack_url(self):
+        for url in (None, "https://example.slack.com", "https://example.slack.com/",
+                    "https://a-b.enterprise.slack.com", "https://example.slack-gov.com"):
+            with self.subTest(url=url):
+                code, out = self.save(slack_url=url)
+                self.assertEqual(code, 0, out)
+                self.assertEqual(load_config(self.data)["slack_url"], url)
+        del self.config["slack_url"]  # settings of an earlier version
+        self.assertEqual(self.save()[0], 0)
+        self.assertEqual(load_config(self.data), self.config)
+
     def test_missing_and_unknown_keys(self):
         self.save()
-        for key in self.config:
+        for key in set(self.config) - {"slack_url"}:
             with self.subTest(key=key):
                 rest = {k: v for k, v in self.config.items() if k != key}
                 self.assert_refused(json.dumps(rest), f"{key}: is missing")
@@ -226,7 +241,7 @@ class ShiftTest(unittest.TestCase):
         self.lock = os.path.join(self.data, "oncall.lock")
         self.configure("C1", "C2")
 
-    def configure(self, *channels):
+    def configure(self, *channels, **more):
         write_json(os.path.join(self.data, "oncall.json"), {
             "version": 1,
             "alert_channels": [{"id": c, "name": c} for c in channels],
@@ -235,6 +250,7 @@ class ShiftTest(unittest.TestCase):
             "schedule": "*/5 7-18 * * *",
             "alert_sources": ["grafana"],
             "repos": [],
+            **more,
         })
 
     def run_main(self, *args, stdin="", now=NOW):
@@ -357,6 +373,32 @@ class ShiftTest(unittest.TestCase):
             "count": 1, "state": "pending",
             "resolved": False, "claimed_at": None, "investigated_at": None, "analysis": None})
         self.assertEqual(list(load_state(self.data)["alerts"]), [entry["key"]])
+
+    def test_builds_a_missing_link(self):
+        built = "https://example.slack.com/archives/C1/p1767000001000200"
+        ts = "1767000001.000200"
+        for url, changes, link in (
+                ("https://example.slack.com", {"ts": ts}, built),
+                ("https://example.slack.com/", {"ts": ts}, built),
+                ("https://example.slack.com", {"ts": ts, "link": " "}, built),
+                ("https://example.slack.com", {"ts": ts, "link": "https://x.example/1"},
+                 "https://x.example/1"),
+                ("https://example.slack.com", {"ts": "1767000001"}, ""),
+                (None, {"ts": ts}, "")):
+            with self.subTest(url=url, changes=changes):
+                self.configure("C1", slack_url=url)
+                if os.path.exists(self.file):
+                    os.remove(self.file)
+                self.start()
+                self.ingest(self.message(1, "Slow", **dict({"link": ""}, **changes)))
+                self.assertEqual(self.alert()["link"], link)
+
+    def test_a_repeat_gets_a_link_of_its_own(self):
+        self.configure("C1", slack_url="https://example.slack.com")
+        self.start()
+        self.ingest(self.message(1, "Slow", link=""), self.message(2, "Slow", link=""))
+        self.assertEqual(self.alert()["link"],
+                         "https://example.slack.com/archives/C1/p1767000002000000")
 
     def test_key_is_the_documented_hash(self):
         self.start()

@@ -14,7 +14,7 @@ Before you follow the skill, prepare the check:
 
 1. Save these settings with `config set`, which reads them from stdin:
 
-   {"version": 1, "alert_channels": [{"id": "C0123456789", "name": "alerts"}], "dm_user": {"id": "U0123456789", "name": "On-call person"}, "handoff_channel": null, "schedule": "*/5 7-18 * * *", "alert_sources": ["grafana"], "repos": []}
+   {"version": 1, "alert_channels": [{"id": "C0123456789", "name": "alerts"}], "dm_user": {"id": "U0123456789", "name": "On-call person"}, "handoff_channel": null, "schedule": "*/5 7-18 * * *", "alert_sources": ["grafana"], "repos": [], "slack_url": "https://example.slack.com"}
 
 2. Run `start`.
 
