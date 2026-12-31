@@ -8,7 +8,8 @@ order, who decides what, or what gets committed), check the docs in the same
 branch, before reporting the work as done:
 
 1. **Diagram.** Compare every node, arrow and label of the Mermaid diagram in
-   `README.md` with `skills/write-plan/SKILL.md`, `skills/run-plan/SKILL.md`
+   `README.md` with `skills/write-plan/SKILL.md`,
+   `skills/check-plan/SKILL.md`, `skills/run-plan/SKILL.md`
    and the agents' verdicts. Look for missing or extra stages, changed order,
    changed outcomes (`READY`, `BLOCKED`, `FIX`, ...) and changed limits, such
    as the number of fix rounds.

@@ -1,6 +1,6 @@
 ---
 name: write-plan
-description: Turn a goal or a PRD into an fa-cycle implementation plan that run-plan can execute (plan-format header, small S<n> steps with Files, Interfaces, Run/Expected and checkable Accept when), then check it with plan_check.py and the fa-cycle:plan-refiner agent. Use when the user runs /fa-cycle:write-plan <goal or PRD path> or asks to write, draft or generate an fa plan.
+description: Turn a goal or a PRD into an fa-cycle implementation plan that run-plan can execute (plan-format header, small S<n> steps with Files, Interfaces, Run/Expected and checkable Accept when), then check it with plan_check.py and the fa-cycle:plan-refiner agent, as fa-cycle:check-plan does. Use when the user runs /fa-cycle:write-plan <goal or PRD path> or asks to write, draft or generate an fa plan.
 argument-hint: <goal text | path/to/prd.md>
 ---
 
@@ -47,20 +47,15 @@ Steps, in phases if there are more than about 6:
 
 Write the file.
 
-## 4. Check by script
+## 4. Check the plan
 
-Run `python3 "<this skill's base directory>/plan_check.py" <plan file> --root <repo root>`. If `python3` is not found (a python.org install on Windows has only `python`), run the same command with `python`. Fix every `PLAN:` problem (if a step can't be light because of a path it lists, remove the mark, never the path) and run it again until it prints `0 problems`.
+Read the `fa-cycle:check-plan` skill and do its sections 1 (Shape) and 3 (Refine, with its two passes and the notes) on the plan file you just wrote. Skip its baseline, scope check and report. The plan has not run yet and the user hasn't seen it, so three things differ:
 
-## 5. Check with the refiner
+- `SPLIT` → apply the proposed steps without asking, then renumber all steps `S1`, `S2`, ... in file order and update every `Depends on:` and `S<n>` reference to match.
+- `UNCLEAR` → the goal and the PRD can answer a question too. Ask the user the costly ones in one AskUserQuestion call.
+- If you can't ask, take your recommendation and list it under `## Assumptions`, as in 2.
 
-Call `fa-cycle:plan-refiner` once for every step, with the plan path and the step ID. They are read-only, so send all the calls in one message. Count the `READY` verdicts. Then:
-
-- `SPLIT` → apply the proposed steps in place of the step. The plan has not run yet, so renumber all steps `S1`, `S2`, ... in file order and update every `Depends on:` and `S<n>` reference to match.
-- `UNCLEAR` → answer each question from the goal, the PRD or the repo when they answer it, and write the answer into the step. Ask the user (one AskUserQuestion call for all of them) only for questions that are costly in the plan-refiner's sense; otherwise decide and say so in the step.
-
-Run `plan_check.py` again, then call the refiner again on the changed steps only. Stop after this second pass: report whatever is still not READY rather than looping. Remove the `- Size: light` line from every step that is still not READY, so that `run-plan` runs the refiner on it again before the build.
-
-## 6. Report
+## 5. Report
 
 Reply with:
 
@@ -72,5 +67,5 @@ LIGHT: <S<n> — why it qualifies>, one line each, or none (tell me which marks 
 ASKED: <question → answer>, one line each, or none
 ASSUMED: <choice made without asking>, one line each, or none
 OPEN: <S<n> — refiner's remaining reason>, or none
-NEXT: review the plan, commit it, then /fa-cycle:run-plan <path>
+NEXT: review the plan, commit it, then /fa-cycle:run-plan <path>. If you edit a step, run /fa-cycle:check-plan <path> first (or delete the step's `refiner: READY` line)
 ```
