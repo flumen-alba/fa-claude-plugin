@@ -1,7 +1,7 @@
 # 0010 — Set up a multi-repo workspace
 
 - Date: 2026-12-31
-- Status: Done
+- Status: In progress
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify
 - Branch: `feat/setup-workspace`
@@ -35,6 +35,12 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
 - The working files of the skill are in `<root>/.fa-setup/`.
 
 ## Phase 1 — Setup skill
+
+- Phase review: 2027-01-01 9d162661c239..4e77bf6f47f0 — 4 findings, added S6
+  - [Important] `plugins/fa-cycle/skills/setup-workspace/test_repolist.py:78`: no test joins S1, S2, S3 and S4 at their file boundaries; a renamed field, a changed type or a changed URL form in `discover.py` or `legacy.py` would pass every suite and only break in a real setup — added S6
+  - [Minor] `plugins/fa-cycle/skills/setup-workspace/repolist.py:145`: `write_rows` repeats the temporary file, `os.replace` and clean-up code of `write_json` in `discover.py:108`; move the shared part into one helper that writes bytes, in `discover.py`, and call it from both — minor
+  - [Minor] `plugins/fa-cycle/skills/setup-workspace/scaffold.py:77`: `_above` with `samestat` and `is_inside` with `samefile` in `legacy.py:217` are two implementations of the same "is this folder inside that one" check; use `is_inside` in `refusal`, or share one helper — minor
+  - [Minor] `plugins/fa-cycle/skills/setup-workspace/test_scaffold.py:42`: `snapshot` is an exact copy of the one in `test_legacy.py:32`, and the `write` helper and the output-capturing part of `run_main` are also repeated across the test files; put them in one shared test helper module — minor
 
 ### [x] S1. List the repos of Azure DevOps and GitHub
 
@@ -218,3 +224,22 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
   - concern: in a continued setup, a team that the user typed into `repos.csv` last time can be shown once among the rows where the sources name another team; it is only shown, and the user's value is kept
   - round 2/3: review: the same problem after a switch from a flat list to team folders
   - done 2027-01-01: 2 rounds, decisions asked 3, auto 13
+
+### [ ] S6. Test the setup scripts as one pipeline
+
+- Value: phase 1 review: no test joins S1, S2, S3 and S4 at their file boundaries
+- Create `test_pipeline.py`, as `plugins/fa-cycle/skills/map-dependencies/test_pipeline.py` does for that skill. It runs `discover.main`, `legacy.main`, `repolist.main` with `build` and `check`, and `scaffold.main` after each other; each script reads the file that the one before it wrote, and no `discovered.json`, `legacy.json` or `repos.csv` is written by hand.
+- `discover.main` runs with `run_program` and the program lookup replaced, with one Azure DevOps and one GitHub source. `legacy.main` runs on real git repos in a temporary folder. The clones come from local repos through `url.<folder>.insteadOf` in a file named by `GIT_CONFIG_GLOBAL`.
+- The scripts are not changed. If the test shows that two of them don't fit together, fix the one that differs from the plan.
+- Depends on: none
+- Files: create `plugins/fa-cycle/skills/setup-workspace/test_pipeline.py`
+- Run: `sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/setup-workspace`
+- Expected: all tests pass
+- Accept when:
+  - a repo whose legacy origin has another URL form than the discovered one gets its team from the legacy folder, with `source` `legacy`
+  - an archived repo is in the list with `include` `no` and is not cloned
+  - the included repos are cloned, and `locate` returns exactly those repos with no skipped folder
+  - a second run of all the scripts leaves `repos.csv` byte for byte the same and reports `EXISTS:` for every included repo
+  - the test uses no network, no real `az` and no real `gh`
+- Notes:
+  - from phase 1 review 2027-01-01
