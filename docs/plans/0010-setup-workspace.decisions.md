@@ -1103,3 +1103,63 @@
 - By: user
 - Cost if wrong: delete one test file
 - Date: 2027-01-01
+
+## S6 — the name of the test file
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: spec: "The scripts are not changed."
+- Source: concern
+- Options: `test_setup_pipeline.py`; keep `test_pipeline.py` and change `sys.path` in the scripts or the other tests
+- Choice: `test_setup_pipeline.py`, also in the step's text
+- By: auto
+- Cost if wrong: rename one file
+- Date: 2027-01-01
+
+## S6 — where the test helpers come from
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: import them from `test_discover.py` and `test_scaffold.py`; copy them; a shared helper module
+- Choice: import them
+- By: auto
+- Cost if wrong: edit the imports of one test
+- Date: 2027-01-01
+
+## S6 — how the scripts are run in the test
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "`discover.main` runs with `run_program` and the program lookup replaced"
+- Source: assumption
+- Options: `main` in the test's process; subprocesses with fake programs
+- Choice: `main` in the test's process
+- By: auto
+- Cost if wrong: edit one test file
+- Date: 2027-01-01
+
+## S6 — how the test is kept off the network
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "the test uses no network, no real `az` and no real `gh`"
+- Source: assumption
+- Options: `GIT_ALLOW_PROTOCOL=file` during the test; rely on `insteadOf` alone
+- Choice: `GIT_ALLOW_PROTOCOL=file`
+- By: auto
+- Cost if wrong: edit one line
+- Date: 2027-01-01
+
+## S6 — which repos the test has
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: an archived repo per source and a team name with a space; one archived repo and plain names
+- Choice: an archived repo per source and a team name with a space
+- By: auto
+- Cost if wrong: edit one test file
+- Date: 2027-01-01

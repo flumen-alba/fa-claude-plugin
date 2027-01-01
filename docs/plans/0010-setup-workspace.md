@@ -1,7 +1,7 @@
 # 0010 — Set up a multi-repo workspace
 
 - Date: 2026-12-31
-- Status: In progress
+- Status: Done
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify
 - Branch: `feat/setup-workspace`
@@ -225,14 +225,14 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
   - round 2/3: review: the same problem after a switch from a flat list to team folders
   - done 2027-01-01: 2 rounds, decisions asked 3, auto 13
 
-### [ ] S6. Test the setup scripts as one pipeline
+### [x] S6. Test the setup scripts as one pipeline
 
 - Value: phase 1 review: no test joins S1, S2, S3 and S4 at their file boundaries
-- Create `test_pipeline.py`, as `plugins/fa-cycle/skills/map-dependencies/test_pipeline.py` does for that skill. It runs `discover.main`, `legacy.main`, `repolist.main` with `build` and `check`, and `scaffold.main` after each other; each script reads the file that the one before it wrote, and no `discovered.json`, `legacy.json` or `repos.csv` is written by hand.
+- Create `test_setup_pipeline.py` (a second `test_pipeline.py` would clash with the one in `map-dependencies`, which the scripts put on `sys.path`), as `plugins/fa-cycle/skills/map-dependencies/test_pipeline.py` does for that skill. It runs `discover.main`, `legacy.main`, `repolist.main` with `build` and `check`, and `scaffold.main` after each other; each script reads the file that the one before it wrote, and no `discovered.json`, `legacy.json` or `repos.csv` is written by hand.
 - `discover.main` runs with `run_program` and the program lookup replaced, with one Azure DevOps and one GitHub source. `legacy.main` runs on real git repos in a temporary folder. The clones come from local repos through `url.<folder>.insteadOf` in a file named by `GIT_CONFIG_GLOBAL`.
 - The scripts are not changed. If the test shows that two of them don't fit together, fix the one that differs from the plan.
 - Depends on: none
-- Files: create `plugins/fa-cycle/skills/setup-workspace/test_pipeline.py`
+- Files: create `plugins/fa-cycle/skills/setup-workspace/test_setup_pipeline.py`
 - Run: `sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/setup-workspace`
 - Expected: all tests pass
 - Accept when:
@@ -243,3 +243,6 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
   - the test uses no network, no real `az` and no real `gh`
 - Notes:
   - from phase 1 review 2027-01-01
+  - refiner: READY 2027-01-01
+  - security: ran
+  - done 2027-01-01: 0 rounds, decisions asked 0, auto 5
