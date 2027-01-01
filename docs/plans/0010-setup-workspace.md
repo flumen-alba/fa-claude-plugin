@@ -1,7 +1,7 @@
 # 0010 — Set up a multi-repo workspace
 
 - Date: 2026-12-31
-- Status: Done
+- Status: In progress
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify
 - Branch: `feat/setup-workspace`
@@ -246,3 +246,44 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
   - refiner: READY 2027-01-01
   - security: ran
   - done 2027-01-01: 0 rounds, decisions asked 0, auto 5
+
+## Cleanup
+
+- Cleanup: 2027-01-01 — 16 open, fixing 6 in S7
+  - Phase 1 minor: [Minor] `plugins/fa-cycle/skills/setup-workspace/repolist.py:145`: `write_rows` repeats the temporary file, `os.replace` and clean-up code of `write_json` in `discover.py:108`; move the shared part into one helper that writes bytes, in `discover.py`, and call it from both — fix S7
+  - Phase 1 minor: [Minor] `plugins/fa-cycle/skills/setup-workspace/scaffold.py:77`: `_above` with `samestat` and `is_inside` with `samefile` in `legacy.py:217` are two implementations of the same "is this folder inside that one" check; use `is_inside` in `refusal`, or share one helper — fix S7
+  - Phase 1 minor: [Minor] `plugins/fa-cycle/skills/setup-workspace/test_scaffold.py:42`: `snapshot` is an exact copy of the one in `test_legacy.py:32`, and the `write` helper and the output-capturing part of `run_main` are also repeated across the test files; put them in one shared test helper module — fix S7
+  - S1 concern: after a timeout on Windows only the command shell of `az.cmd` is stopped; its Python child can go on until it ends by itself — fix S7
+  - S1 concern: `test_timeout_stops_the_session_children` in `run-plan/test_headless.py` (not part of S1) failed once in the final verify: under load the fake session did not write `child.pid` within its 2-second limit; it passed 5 of 5 times alone — fix S7
+  - S2 concern: in a repo with a clean filter such as Git LFS, `git status` can run that filter, which may write its own cache inside `.git`; the allowed git calls can't prevent this (not tried) — dropped here; kept in `0010-setup-workspace.follow-ups.md` (user, 2027-01-01)
+  - S2 concern: when the legacy folder is itself a repo, git counts the folders of the clones inside it as new files unless they are ignored, so its `uncommitted` can be above 0 without real work — dropped here; kept in `0010-setup-workspace.follow-ups.md` (user, 2027-01-01)
+  - S2 concern: a legacy repo's own config can make git start a program (`log.showSignature` with `gpg.program`, or a clean filter); only documented, because the step fixes the git calls — dropped here; kept in `0010-setup-workspace.follow-ups.md` (user, 2027-01-01)
+  - S3 concern: tested only with Python 3.12 on Windows, not with 3.8 or on macOS — dropped here; kept in `0010-setup-workspace.follow-ups.md` (user, 2027-01-01)
+  - S4 concern: run only on Windows; the macOS and Linux branches (own session, `killpg`, rename over an empty folder) are untested — dropped here; kept in `0010-setup-workspace.follow-ups.md` (user, 2027-01-01)
+  - S4 concern: stopping the running clones on Ctrl+C has no end-to-end test; only "a stopped runner starts nothing" is tested — dropped here; kept in `0010-setup-workspace.follow-ups.md` (user, 2027-01-01)
+  - S4 concern: for SSH URLs, `SSH_ASKPASS_REQUIRE=never` is not tested with a real ssh; OpenSSH before 8.4 ignores it, and on Windows ssh started from a real console may still ask there as text until the time limit (HTTPS, the default, is not affected) — dropped here; kept in `0010-setup-workspace.follow-ups.md` (user, 2027-01-01)
+  - S4 minor: `scaffold.py` `find_clones` silently ignores folders that `find_repos` can't read and clones whose origin can't be read, so a moved repo can be cloned a second time instead of `MOVED:`; print a line for each folder or clone that could not be checked — fix S7
+  - S5 concern: the skill has not been run end to end; `discover.py`, `git ls-remote` and a clone from a real host have not run, so problems there would only show in a first real setup — dropped here; kept in `0010-setup-workspace.follow-ups.md` (user, 2027-01-01)
+  - S5 concern: reading Confluence is from general knowledge and not tested: `acli` is not installed here, and the example REST address is the Confluence Cloud form, which a self-hosted Confluence doesn't use — dropped here; kept in `0010-setup-workspace.follow-ups.md` (user, 2027-01-01)
+  - S5 concern: in a continued setup, a team that the user typed into `repos.csv` last time can be shown once among the rows where the sources name another team; it is only shown, and the user's value is kept — dropped here; kept in `0010-setup-workspace.follow-ups.md` (user, 2027-01-01)
+
+### [ ] S7. Clean up the open findings
+
+- Value: the findings set aside during the plan are fixed before it ends
+- `scaffold.py`: when it looks for a repo that is already cloned elsewhere under `repos/`, print `PROBLEM: <path> <reason>` for each folder that `find_repos` can't read and each repo whose origin can't be read (`GitFailed`), with the path relative to the root as in `MOVED:`, also with `--dry-run`. A repo without an origin is no problem. As in `legacy.py`, these lines don't change the exit code or the `DONE:` line. Add the line to the docstring, and to parts 6 and 8 of `SKILL.md`, where it means that a repo in that place may have been cloned a second time.
+- `discover.py`: one helper that replaces a file with the given bytes in one move (temporary file, `os.replace`, clean-up); `write_json` and `write_rows` of `repolist.py` both use it. What they write stays the same.
+- `legacy.py` and `scaffold.py`: one implementation of "is this folder inside that one"; `refusal` uses `is_inside`. The refused roots and the messages stay the same.
+- `discover.py`: after a timeout, `run_program` also stops the children of the program, as `_kill` in `scaffold.py` does. Both scripts use one helper, which is in `discover.py`. Correct the comment in `run_program` that says only the command shell is stopped.
+- Test files of `setup-workspace`: put the helpers that are repeated (`git`, `write`, `snapshot`, and the part of `run_main` that captures the output) in one helper module, whose name doesn't start with `test_`, so that unittest doesn't load it as a test.
+- `test_timeout_stops_the_session_children` in `run-plan/test_headless.py`: give the fake session enough time to write `child.pid` on a busy computer, with a longer `--timeout` than 2 seconds. It still has to show that the child is stopped after the timeout.
+- Depends on: none
+- Files: modify `plugins/fa-cycle/skills/setup-workspace/discover.py`, `plugins/fa-cycle/skills/setup-workspace/legacy.py`, `plugins/fa-cycle/skills/setup-workspace/repolist.py`, `plugins/fa-cycle/skills/setup-workspace/scaffold.py`, `plugins/fa-cycle/skills/setup-workspace/SKILL.md`, `plugins/fa-cycle/skills/setup-workspace/test_discover.py`, `plugins/fa-cycle/skills/setup-workspace/test_legacy.py`, `plugins/fa-cycle/skills/setup-workspace/test_repolist.py`, `plugins/fa-cycle/skills/setup-workspace/test_scaffold.py`, `plugins/fa-cycle/skills/setup-workspace/test_setup_pipeline.py`, `plugins/fa-cycle/skills/run-plan/test_headless.py`; create `plugins/fa-cycle/skills/setup-workspace/helpers_for_tests.py`
+- Run: `sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/setup-workspace && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/run-plan -p test_headless.py`
+- Expected: all tests pass
+- Accept when:
+  - a test shows the `PROBLEM:` line for a repo under `repos/` whose origin can't be read, and that the exit code is 0 if nothing else is wrong
+  - a test shows that a child process of a program that ran into the time limit of `run_program` is stopped
+  - the temporary-file code, the folder check, the code that stops a process with its children, and the repeated test helpers each exist once in `setup-workspace`
+  - no existing test case is removed or made weaker, and all tests of `setup-workspace` and `test_headless.py` pass
+- Notes:
+  - from cleanup 2027-01-01
