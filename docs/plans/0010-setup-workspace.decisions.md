@@ -215,3 +215,195 @@
 - By: user
 - Cost if wrong: edit one URL form and its test
 - Date: 2027-01-01
+
+## S2 — a legacy folder that is itself a repo
+
+- Class: C3
+- Rule: rule 4 (concern that the plan is wrong here)
+- Basis: spec: "doesn't look inside a repo it found"
+- Source: concern
+- Options: list it and also search below it; list only the outer repo
+- Choice: list it and also search below it, for the legacy folder only
+- By: user
+- Cost if wrong: edit one condition and its test
+- Date: 2027-01-01
+
+## S2 — new files that git settings hide
+
+- Class: C3
+- Rule: rule 4 (concern that the plan is wrong here)
+- Basis: spec: "only these run: ... `status --porcelain`"
+- Source: concern
+- Options: always count them with `--untracked-files=normal`; follow the user's git settings
+- Choice: always count them
+- By: user
+- Cost if wrong: remove one argument and its test
+- Date: 2027-01-01
+
+## S2 — a folder that can't be read
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the plan does not decide)
+- Basis: none
+- Source: assumption
+- Options: a `PROBLEM:` line; a note on stderr; exit 2
+- Choice: a `PROBLEM:` line, not in the JSON file
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S2 — a repo without an origin that also has work
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the plan does not decide)
+- Basis: spec: "one line for each repo that needs attention" (does not say which line)
+- Source: assumption
+- Options: only `LOCAL ONLY:`; both lines; only `WORK:`
+- Choice: only `LOCAL ONLY:`
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S2 — a password in a URL that is not http(s)
+
+- Class: C1
+- Rule: rule 1 (secrets)
+- Basis: spec: "a password or token in a legacy remote URL reaches a file or the output" (Review focus)
+- Source: assumption
+- Options: remove the password in legacy.py; write the URL unchanged; change `strip_user`
+- Choice: remove the password in legacy.py, keep the user name
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S2 — user info in git error text
+
+- Class: C1
+- Rule: rule 1 (secrets)
+- Basis: spec: "a password or token in a legacy remote URL reaches a file or the output" (Review focus)
+- Source: assumption
+- Options: remove it; show the error unchanged
+- Choice: remove it
+- By: user
+- Cost if wrong: edit one line and its test
+- Date: 2027-01-01
+
+## S2 — an existing `--out` file
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the plan does not decide)
+- Basis: none
+- Source: assumption
+- Options: replace it; refuse a file that is not an earlier list
+- Choice: replace it
+- By: user
+- Cost if wrong: add one check and its test
+- Date: 2027-01-01
+
+## S2 — Windows junctions
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the plan does not decide)
+- Basis: spec: "doesn't follow symlinks" (does not name junctions)
+- Source: assumption
+- Options: skip them like symlinks; follow them
+- Choice: skip them like symlinks
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S2 — how deep 4 levels are
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "in the folder and up to 4 levels below it"
+- Source: assumption
+- Options: `<folder>/1/2/3/<repo>` is the deepest; one level deeper
+- Choice: `<folder>/1/2/3/<repo>` is the deepest
+- By: auto
+- Cost if wrong: edit one number and its test
+- Date: 2027-01-01
+
+## S2 — other reasons for exit 2
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: code: plugins/fa-cycle/skills/setup-workspace/discover.py:275
+- Source: assumption
+- Options: exit 2 as in discover.py; a separate exit code
+- Choice: exit 2, also without git, without the folder of `--out` and after a failed write
+- By: auto
+- Cost if wrong: edit a few error calls and their tests
+- Date: 2027-01-01
+
+## S2 — the calls after a failed git call
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "the numbers are then `null`"
+- Source: assumption
+- Options: skip them; try the remaining calls
+- Choice: skip them, keep a `url` that was already read
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S2 — the environment of the git calls
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: spec: "It never changes the legacy workspace."
+- Source: assumption
+- Options: remove inherited repo variables, stop git from searching upward, no lazy fetch, English messages; pass it unchanged
+- Choice: change it
+- By: auto
+- Cost if wrong: edit one function
+- Date: 2027-01-01
+
+## S2 — a git runner of its own
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: a runner in legacy.py; extend `run_program` in discover.py
+- Choice: a runner in legacy.py, because it needs the exit code and the environment
+- By: auto
+- Cost if wrong: merge two functions
+- Date: 2027-01-01
+
+## S2 — where the lines of unreadable folders go
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the plan does not decide)
+- Basis: none
+- Source: assumption
+- Options: after all repos; sorted in by path; first
+- Choice: after all repos
+- By: user
+- Cost if wrong: edit a few lines and a test
+- Date: 2027-01-01
+
+## S2 — the wording for an unreadable folder
+
+- Class: C2
+- Rule: rule 3 (wording only)
+- Basis: none
+- Source: assumption
+- Options: `can't be read: <system error>`; only the system error
+- Choice: `can't be read: <system error>`
+- By: auto
+- Cost if wrong: edit one string and its test
+- Date: 2027-01-01
+
+## S2 — a folder whose `.git` can't be checked
+
+- Class: C2
+- Rule: rule 2 (covered by the user's answer on folders that can't be read)
+- Basis: decisions: "S2 — a folder that can't be read"
+- Source: assumption
+- Options: count it as unreadable; report only folders that can't be listed
+- Choice: count it as unreadable
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01

@@ -76,7 +76,7 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
   - final verify: rerun with no code change, the same commands split into parallel parts; all passed, evals included
   - done 2027-01-01: 2 rounds, decisions asked 11, auto 7
 
-### [ ] S2. Read the legacy workspace
+### [x] S2. Read the legacy workspace
 
 - Value: the old folders show who owns what, and work that exists only there must not be forgotten.
 - Create `legacy.py` with the command `legacy.py <folder> --out <file>`. It finds git repos in the folder and up to 4 levels below it, doesn't look inside a repo it found, doesn't follow symlinks, and skips `node_modules`. A repo is a folder that contains `.git` (a folder or a file).
@@ -98,6 +98,13 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
   - a test compares names, sizes and modification times of all files in the legacy folder before and after, and finds no difference
 - Notes:
   - refiner: READY 2026-12-31
+  - concern: in a repo with a clean filter such as Git LFS, `git status` can run that filter, which may write its own cache inside `.git`; the allowed git calls can't prevent this (not tried)
+  - concern: when the legacy folder is itself a repo, git counts the folders of the clones inside it as new files unless they are ignored, so its `uncommitted` can be above 0 without real work
+  - concern: a legacy repo's own config can make git start a program (`log.showSignature` with `gpg.program`, or a clean filter); only documented, because the step fixes the git calls
+  - round 1/3: user decisions (search inside a legacy folder that is a repo, always count new files, `PROBLEM:` line for an unreadable folder)
+  - round 2/3: security review: a password is kept when the user name in a URL contains `@`
+  - security: ran
+  - done 2027-01-01: 2 rounds, decisions asked 9, auto 7
 
 ### [ ] S3. Build and check the list of repos
 
