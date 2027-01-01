@@ -1163,3 +1163,15 @@
 - By: auto
 - Cost if wrong: edit one test file
 - Date: 2027-01-01
+
+## Cleanup — fix six findings, keep the other ten in a follow-up document
+
+- Class: C3
+- Rule: rule 4 (adds work the plan does not decide; always asked)
+- Basis: none
+- Source: cleanup
+- Options: fix any of the 16 open items; drop them
+- Choice: fix the four minor findings, the children of `az` that go on after a timeout, and the unreliable test in S7; write the other ten to `0010-setup-workspace.follow-ups.md`
+- By: user
+- Cost if wrong: revert one commit
+- Date: 2027-01-01
