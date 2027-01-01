@@ -743,3 +743,159 @@
 - By: auto
 - Cost if wrong: edit one line and its test
 - Date: 2027-01-01
+
+## S4 — login windows during a clone
+
+- Class: C1
+- Rule: rule 1 (costly item 4, authentication)
+- Basis: none
+- Source: concern
+- Options: never open one, a clone without a saved login fails at once; allow the window
+- Choice: never open one
+- By: user
+- Cost if wrong: edit one line and its test
+- Date: 2027-01-01
+
+## S4 — a taken target of a repo that is cloned elsewhere
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the spec or the code)
+- Basis: none
+- Source: assumption
+- Options: `BLOCKED:`; `MOVED:`
+- Choice: `BLOCKED:`
+- By: user
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S4 — the workspace folders can't be created
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the spec or the code)
+- Basis: none
+- Source: assumption
+- Options: clone nothing and exit 2; clone nothing and exit 1
+- Choice: clone nothing and exit 2
+- By: user
+- Cost if wrong: edit one line and its test
+- Date: 2027-01-01
+
+## S4 — how targets and old paths are printed
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "the target is `repos/<project>/<folder>`"
+- Source: assumption
+- Options: relative to the root; absolute
+- Choice: relative to the root
+- By: auto
+- Cost if wrong: edit two lines and their tests
+- Date: 2027-01-01
+
+## S4 — the text after the target in `BLOCKED:`
+
+- Class: C2
+- Rule: rule 3 (wording only)
+- Basis: none
+- Source: assumption
+- Options: a short reason; nothing
+- Choice: a short reason
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S4 — a missing or unreadable `repos.csv`
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: code: plugins/fa-cycle/skills/setup-workspace/repolist.py:402
+- Source: assumption
+- Options: a usage error with exit 2; a `LIST:` line
+- Choice: a usage error with exit 2
+- By: auto
+- Cost if wrong: edit one except clause and its test
+- Date: 2027-01-01
+
+## S4 — a root or legacy folder that does not exist
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "It reads `<root>/repos.csv`" (so the root exists); code: plugins/fa-cycle/skills/setup-workspace/legacy.py:235
+- Source: assumption
+- Options: a usage error with exit 2; create the root or ignore the legacy folder
+- Choice: a usage error with exit 2
+- By: auto
+- Cost if wrong: edit one line and its test
+- Date: 2027-01-01
+
+## S4 — a file in place of the project folder
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "anything else, also an empty folder → `BLOCKED:`"
+- Source: assumption
+- Options: `BLOCKED:` before any download; `FAILED:` after the clone
+- Choice: `BLOCKED:`
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S4 — where clones of a moved repo are looked for
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "already cloned elsewhere under `repos/`"
+- Source: assumption
+- Options: `find_repos`, up to 4 levels; only `repos/<project>/<repo>`
+- Choice: `find_repos`; a clone is reported before its worktree
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S4 — the exit code of `--dry-run`
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "1 when one is blocked, moved or failed or `locate` fails"
+- Source: assumption
+- Options: 1 if a repo is blocked or moved or `locate` fails; always 0
+- Choice: 1 in those cases
+- By: auto
+- Cost if wrong: edit one line and its test
+- Date: 2027-01-01
+
+## S4 — what is stopped at the time limit
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: git and its child processes; only git
+- Choice: git and its child processes
+- By: auto
+- Cost if wrong: edit one function
+- Date: 2027-01-01
+
+## S4 — ssh can't ask on the terminal
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "no input"
+- Source: assumption
+- Options: git in its own session; keep the terminal session
+- Choice: its own session
+- By: auto
+- Cost if wrong: edit one argument
+- Date: 2027-01-01
+
+## S4 — retries when a file is held for a moment
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: up to 5 tries, and a partial clone that can't be removed stays; one try; a warning line
+- Choice: up to 5 tries
+- By: auto
+- Cost if wrong: edit two functions
+- Date: 2027-01-01

@@ -141,7 +141,7 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
   - done 2027-01-01: 2 rounds, decisions asked 8, auto 20
   - decided while planning: rows whose repo is no longer discovered stay as they are; only a new row is renamed in a clash with a kept one; `problems()` returns its strings without the `LIST: ` prefix; `write_json` is not needed here
 
-### [ ] S4. Create the workspace and clone
+### [x] S4. Create the workspace and clone
 
 - Value: this is the step that touches the disk, so it must be safe to run again.
 - Create `scaffold.py` with the command `scaffold.py <root> [--legacy <folder>] [--jobs <1-16>] [--dry-run]`, 4 jobs by default. It reads `<root>/repos.csv` with `load_rows`; if `problems` returns any, it prints them as `LIST:` lines, creates nothing and exits 2.
@@ -152,7 +152,7 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
   - a git repo whose origin, read with `git config --get remote.origin.url` (`remote get-url` would apply `insteadOf`), has the same `repo_key` → `EXISTS:`, left exactly as it is
   - anything else, also an empty folder → `BLOCKED:`, left exactly as it is
 - A repo whose `repo_key` is already cloned elsewhere under `repos/` is not cloned again: `MOVED: <old path> <target>`, and nothing is moved. The user moves it, because worktrees of it may exist.
-- Clone with `git clone -c core.longpaths=true -- <url> <folder>`, with `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=never` in the environment, no input, and a time limit of 3600 seconds. A failed clone is reported, and the others go on.
+- Clone with `git clone -c core.longpaths=true -- <url> <folder>`, with `GIT_TERMINAL_PROMPT=0`, `GCM_INTERACTIVE=never`, an empty `GIT_ASKPASS` (it also turns off `core.askPass` and git's use of `SSH_ASKPASS`) and `SSH_ASKPASS_REQUIRE=never` in the environment, so that no login window opens, no input, and a time limit of 3600 seconds. A failed clone is reported, and the others go on.
 - The script deletes nothing outside `<root>/.fa-setup/partial/`. It removes its own unfinished clone there after a failure, also read-only files on Windows, and ignores what an earlier run left.
 - Print one line per repo as it finishes, from one thread at a time: `CLONED:`, `EXISTS:`, `BLOCKED:`, `MOVED:` or `FAILED: <target> <first line of the error that starts with fatal: or error:, else the last line>`. User info in a URL in an error is removed. At the end run `locate` on the root and print its skipped folders as `SKIPPED: <path> <reason>` or its error as `WORKSPACE:`, then `DONE: <n> cloned, <n> existing, <n> blocked, <n> moved, <n> failed`.
 - `--dry-run` creates nothing and prints `WOULD CLONE: <target> <url>` in place of cloning, and the other lines as usual. It runs `locate` only if the root has `.fa-workspace` and `repos/`, and ends with `DONE: dry run, <n> to clone, <n> existing, <n> blocked, <n> moved`; in a new root it exits 0.
@@ -175,6 +175,13 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
 - Notes:
   - refiner: READY 2026-12-31
   - decided while planning: pass every URL from `repos.csv` through `strip_user` before it is printed or given to git, with a test
+  - concern: run only on Windows; the macOS and Linux branches (own session, `killpg`, rename over an empty folder) are untested
+  - concern: stopping the running clones on Ctrl+C has no end-to-end test; only "a stopped runner starts nothing" is tested
+  - round 1/3: user decision (no login window)
+  - concern: for SSH URLs, `SSH_ASKPASS_REQUIRE=never` is not tested with a real ssh; OpenSSH before 8.4 ignores it, and on Windows ssh started from a real console may still ask there as text until the time limit (HTTPS, the default, is not affected)
+  - security: ran
+  - minor: `scaffold.py` `find_clones` silently ignores folders that `find_repos` can't read and clones whose origin can't be read, so a moved repo can be cloned a second time instead of `MOVED:`; print a line for each folder or clone that could not be checked
+  - done 2027-01-01: 1 round, decisions asked 3, auto 10
 
 ### [ ] S5. The skill and its documentation
 
