@@ -2,8 +2,6 @@
 
 They use real git repos in a temporary folder, never the network.
 """
-import contextlib
-import io
 import json
 import os
 import subprocess
@@ -15,29 +13,10 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import legacy  # noqa: E402
+from helpers_for_tests import git, run_captured, snapshot, write  # noqa: E402
 
 SCRIPT = os.path.join(HERE, "legacy.py")
 ORIGIN = "https://github.com/acme/app"
-
-
-def git(cwd, *args):
-    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
-
-
-def write(*parts, text="x\n"):
-    with open(os.path.join(*parts), "w", encoding="utf-8") as f:
-        f.write(text)
-
-
-def snapshot(folder):
-    """{path: (size, modification time)} of all files and folders."""
-    found = {}
-    for parent, folders, files in os.walk(folder):
-        for name in folders + files:
-            path = os.path.join(parent, name)
-            info = os.lstat(path)
-            found[path] = (info.st_size, info.st_mtime_ns)
-    return found
 
 
 class Case(unittest.TestCase):
@@ -83,13 +62,7 @@ class Case(unittest.TestCase):
 
     def run_main(self, *argv):
         """(exit code, output lines, error output)"""
-        out, err = io.TextIOWrapper(io.BytesIO(), encoding="utf-8"), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            try:
-                code = legacy.main(list(argv) or [self.root, "--out", self.out])
-            except SystemExit as e:
-                code = e.code
-        return code, out.buffer.getvalue().decode("utf-8").splitlines(), err.getvalue()
+        return run_captured(legacy.main, list(argv) or [self.root, "--out", self.out])
 
     def written(self):
         with open(self.out, encoding="utf-8") as f:

@@ -1,7 +1,5 @@
 """Tests for repolist.py. Run: python3 -m unittest discover -s plugins/fa-cycle/skills/setup-workspace"""
-import contextlib
 import csv
-import io
 import json
 import os
 import subprocess
@@ -13,6 +11,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import repolist  # noqa: E402
+from helpers_for_tests import run_captured  # noqa: E402
 
 SCRIPT = os.path.join(HERE, "repolist.py")
 HEADER = "include,project,folder,org,repo,url,source,evidence,conflict"
@@ -66,13 +65,7 @@ class Case(unittest.TestCase):
 
     def run_main(self, *argv):
         """(exit code, output lines, error text)"""
-        out, err = io.TextIOWrapper(io.BytesIO(), encoding="utf-8"), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            try:
-                code = repolist.main(list(argv))
-            except SystemExit as e:
-                code = e.code
-        return code, out.buffer.getvalue().decode("utf-8").splitlines(), err.getvalue()
+        return run_captured(repolist.main, list(argv))
 
     def build(self, repos, *flags, owners=None, legacy=None):
         argv = ["build", "--discovered", self.write("discovered.json",

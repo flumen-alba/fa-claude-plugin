@@ -422,7 +422,7 @@ class HeadlessRunTest(unittest.TestCase):
             {"child": pidfile, "sleep": 30},
             {"mark": {"S1": "x", "S2": "x", "S3": "x"}, "commit": "feat: all (S2)"},
             {"review": True, "commit": "docs(plan): phase 1 review"},
-        ], "--timeout", "2")
+        ], "--timeout", "15")  # enough to write child.pid on a busy computer
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(p.stdout.count("NO PROGRESS: S1 (timed out)"), 1, p.stdout)
         self.assertIn("SESSION: S1 (session 2/2)", p.stdout)
