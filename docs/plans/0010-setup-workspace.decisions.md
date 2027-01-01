@@ -407,3 +407,339 @@
 - By: auto
 - Cost if wrong: edit one function and its test
 - Date: 2027-01-01
+
+## S3 — from a flat list to team folders
+
+- Class: C3
+- Rule: rule 4 (concern that the plan is wrong here)
+- Basis: spec: "its rows keep `include`, `folder`, `url` and a `project` that is not empty"
+- Source: concern
+- Options: fill `monorepo` rows again with the owning team; leave them as `monorepo`
+- Choice: a build without `--flat` fills `monorepo` rows again with the owning team
+- By: user
+- Cost if wrong: edit one condition and its test
+- Date: 2027-01-01
+
+## S3 — the owner columns of a flat list
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the plan does not decide)
+- Basis: none
+- Source: assumption
+- Options: leave `source`, `evidence` and `conflict` empty; fill them
+- Choice: leave them empty
+- By: user
+- Cost if wrong: edit one condition and its test
+- Date: 2027-01-01
+
+## S3 — user info in a URL of the list
+
+- Class: C1
+- Rule: rule 1 (secrets)
+- Basis: spec: "no script asks for, prints or stores a token"
+- Source: assumption
+- Options: remove it, also in kept rows; keep the URL as typed
+- Choice: remove it
+- By: user
+- Cost if wrong: edit one call and its test
+- Date: 2027-01-01
+
+## S3 — `--ssh` for a repo without an SSH URL
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the plan does not decide)
+- Basis: none
+- Source: assumption
+- Options: use the HTTPS URL; leave it empty
+- Choice: use the HTTPS URL
+- By: user
+- Cost if wrong: edit one line and its test
+- Date: 2027-01-01
+
+## S3 — a team name without any Latin letter or digit
+
+- Class: C3
+- Rule: rule 4 (concern that the plan is wrong here)
+- Basis: spec: "An empty result ... gets the prefix `x-`"
+- Source: concern
+- Options: leave `project` empty, so that the repo has no owner; keep `x-`
+- Choice: leave `project` empty
+- By: user
+- Cost if wrong: edit one condition and its test
+- Date: 2027-01-01
+
+## S3 — what `NO OWNER` and `CONFLICTS` count
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the plan does not decide)
+- Basis: none
+- Source: assumption
+- Options: only rows with `include` `yes`; all rows
+- Choice: only rows with `include` `yes`
+- By: user
+- Cost if wrong: edit one line and its test
+- Date: 2027-01-01
+
+## S3 — two teams from one source in `conflict`
+
+- Class: C2
+- Rule: rule 3 (wording only)
+- Basis: none
+- Source: assumption
+- Options: `confluence: A, B`; `confluence: A; confluence: B`
+- Choice: `confluence: A, B`
+- By: auto
+- Cost if wrong: edit one string and its test
+- Date: 2027-01-01
+
+## S3 — which sources `conflict` lists
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "`conflict` lists them as `confluence: A; legacy: B`"
+- Source: assumption
+- Options: every source that names a team; only the differing ones
+- Choice: every source that names a team
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S3 — `source` when the winning source names two teams
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "`source` and `evidence` say where it came from"
+- Source: assumption
+- Options: empty, as `project` is; the name of the source
+- Choice: empty
+- By: auto
+- Cost if wrong: edit one line and its test
+- Date: 2027-01-01
+
+## S3 — where the first spelling of a team comes from
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "the first spelling in the list is used for all"
+- Source: assumption
+- Options: kept rows, then owners, then legacy; owners first
+- Choice: kept rows, then owners, then legacy; a kept `project` is not changed
+- By: auto
+- Cost if wrong: edit one loop and its test
+- Date: 2027-01-01
+
+## S3 — the clash number across organizations
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "numbered from 1 in the order of their URLs"
+- Source: assumption
+- Options: counts on through the group; starts at 1 for each organization
+- Choice: counts on through the group
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S3 — `x-` counts as a clean folder name
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "An empty result, or a name Windows reserves ... gets the prefix `x-`"
+- Source: assumption
+- Options: `x-`; `x`
+- Choice: `x-`
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S3 — two discovered entries of the same repo
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "one row per discovered repo"
+- Source: assumption
+- Options: one row, the first; two rows
+- Choice: one row, the first
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S3 — `org` and `repo` of a kept row
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "its rows keep `include`, `folder`, `url` and a `project` that is not empty"
+- Source: assumption
+- Options: write them anew; keep the cells
+- Choice: write them anew
+- By: auto
+- Cost if wrong: edit one line and its test
+- Date: 2027-01-01
+
+## S3 — how `load_rows` reads `include`
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "other than `yes` or `no` (any case)"
+- Source: assumption
+- Options: trimmed and in lower case; as it is in the file
+- Choice: trimmed and in lower case
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S3 — empty rows in the CSV
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "where the header is row 1, as in a spreadsheet"
+- Source: assumption
+- Options: keep them, so that the row numbers fit; drop them on reading
+- Choice: keep them, `problems` skips them and `build` drops them
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S3 — the error for a missing CSV
+
+- Class: C2
+- Rule: rule 3 (wording only)
+- Basis: spec: "(raises `ValueError`)"
+- Source: assumption
+- Options: `ValueError`; `OSError`
+- Choice: `ValueError`
+- By: auto
+- Cost if wrong: edit one except clause
+- Date: 2027-01-01
+
+## S3 — a CSV that is damaged or not UTF-8
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "A file that `load_rows` can't read is left as it is, with exit 2."
+- Source: assumption
+- Options: refuse it; read it leniently
+- Choice: refuse it
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S3 — control characters in a cell
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "so that a spreadsheet never runs it as a formula"
+- Source: assumption
+- Options: turn them into spaces before the formula check; write them as they are
+- Choice: turn them into spaces
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S3 — how `check` reports empty and equal cells
+
+- Class: C2
+- Rule: rule 3 (wording only)
+- Basis: spec: "one `LIST: row <n>: <problem>` line per problem"
+- Source: assumption
+- Options: report the later row, naming the first; report both
+- Choice: report the later row
+- By: auto
+- Cost if wrong: edit a few strings and their tests
+- Date: 2027-01-01
+
+## S3 — the numbers in the `OK:` line
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "`OK: <n> repos in <m> projects, <k> left out`"
+- Source: assumption
+- Options: count included repos, projects without case; count all repos
+- Choice: count included repos
+- By: auto
+- Cost if wrong: edit one line and its test
+- Date: 2027-01-01
+
+## S3 — a team name that loses only some letters
+
+- Class: C3
+- Rule: rule 4 (concern that the plan is wrong here)
+- Basis: spec: "each run of characters outside `[A-Za-z0-9._-]` becomes `-`"
+- Source: concern
+- Options: leave `project` empty; keep the letters that are left
+- Choice: no change: names that are not Latin need no support
+- By: user
+- Cost if wrong: edit one condition and its test
+- Date: 2027-01-01
+
+## S3 — a `monorepo` row whose repo is gone, without `--flat`
+
+- Class: C3
+- Rule: rule 4 (visible behaviour the plan does not decide)
+- Basis: none
+- Source: assumption
+- Options: an empty `project`; keep `monorepo`
+- Choice: an empty `project`, which `check` reports
+- By: user
+- Cost if wrong: edit one condition and its test
+- Date: 2027-01-01
+
+## S3 — where a team name that can't be a folder is shown
+
+- Class: C2
+- Rule: rule 3 (wording only)
+- Basis: none
+- Source: assumption
+- Options: in `evidence`, with the source in front; in `conflict`
+- Choice: in `evidence`
+- By: auto
+- Cost if wrong: edit one string and its test
+- Date: 2027-01-01
+
+## S3 — a source whose team name can't be a folder still wins
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "The owner is the first of these that names a team"
+- Source: assumption
+- Options: it wins, and `project` stays empty; take the next source
+- Choice: it wins
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S3 — how `check` reports a `project` without a usable character
+
+- Class: C2
+- Rule: rule 3 (wording only)
+- Basis: spec: "a `project` or `folder` that cleaning would change"
+- Source: assumption
+- Options: a message of its own; suggest `x-`
+- Choice: a message of its own
+- By: auto
+- Cost if wrong: edit one string and its test
+- Date: 2027-01-01
+
+## S3 — a row with an invalid `include` in the counts
+
+- Class: C2
+- Rule: rule 2 (covered by the user's answer on the counts)
+- Basis: decisions: "S3 — what `NO OWNER` and `CONFLICTS` count"
+- Source: assumption
+- Options: don't count it; count it
+- Choice: don't count it
+- By: auto
+- Cost if wrong: edit one line and its test
+- Date: 2027-01-01
+
+## S3 — which `;` inside a cell is replaced
+
+- Class: C2
+- Rule: rule 2 (the basis rules out leaving the `;`; both options meet it)
+- Basis: spec: "so that a spreadsheet never runs it as a formula"
+- Source: assumption
+- Options: only a `;` in front of a formula character, in every column; every `;` in `evidence`
+- Choice: only a `;` in front of a formula character, in every column, as the code review proposed
+- By: auto
+- Cost if wrong: edit one line and its test
+- Date: 2027-01-01

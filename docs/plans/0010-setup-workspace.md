@@ -106,7 +106,7 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
   - security: ran
   - done 2027-01-01: 2 rounds, decisions asked 9, auto 7
 
-### [ ] S3. Build and check the list of repos
+### [x] S3. Build and check the list of repos
 
 - Value: the user approves one list, and nothing is cloned that is not in it.
 - Create `repolist.py` with the columns `include`, `project`, `folder`, `org`, `repo`, `url`, `source`, `evidence`, `conflict`.
@@ -117,7 +117,7 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
 - `folder` is the cleaned repo name. Rows whose folders are equal without case, in any project, get `<org>-<repo>-<number>`, cleaned, numbered from 1 in the order of their URLs, skipping names already used.
 - `include` is `no` for an archived or empty repo, otherwise `yes`. `--flat` sets every `project` to `monorepo`, also in existing rows. `--ssh` takes `ssh_url`.
 - When `--out` exists, its rows keep `include`, `folder`, `url` and a `project` that is not empty; an empty `project` is filled as for a new row. `source`, `evidence` and `conflict` are written anew, but when the kept `project` is not the one the sources give, `source` is `user` and `evidence` is empty. Columns the user added are dropped. New repos are added, and no row is removed. A file that `load_rows` can't read is left as it is, with exit 2.
-- CSV: UTF-8 with a BOM, comma, `\r\n`. Reading also accepts `;`, which some Excel versions write, and a file without a BOM. A cell that starts with `=`, `+`, `-` or `@` is written with a `'` in front, which reading removes, so that a spreadsheet never runs it as a formula.
+- CSV: UTF-8 with a BOM, comma, `\r\n`. Reading also accepts `;`, which some Excel versions write, and a file without a BOM. A cell that starts with `=`, `+`, `-` or `@` is written with a `'` in front, which reading removes, so that a spreadsheet never runs it as a formula. For the same reason, a `;` inside a cell that is followed by one of these characters is written as `,`.
 - `repolist.py check <csv>` prints one `LIST: row <n>: <problem>` line per problem, where the header is row 1, as in a spreadsheet, and then `OK: <n> repos in <m> projects, <k> left out`, or only the problems. Rows with `include` `no` are checked only for `include`. A missing column makes `load_rows` raise `ValueError`, so `check` and `build` exit 2 and name the column. Problems: `include` other than `yes` or `no` (any case), an empty `project`, a `project` or `folder` that cleaning would change, two folders equal without case, and a URL without a `repo_key` or that occurs twice.
 - `build` prints `ROWS: <n>`, `NO OWNER: <n>`, `CONFLICTS: <n>` and `RENAMED: <folder> <url>` per clash. Exit codes: 0, 1 when `check` found problems, 2 on bad usage or a file that can't be read.
 - Files: create `plugins/fa-cycle/skills/setup-workspace/repolist.py`, `plugins/fa-cycle/skills/setup-workspace/test_repolist.py`
@@ -134,6 +134,11 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
   - `check` has a test for every problem listed
 - Notes:
   - refiner: READY 2026-12-31
+  - concern: tested only with Python 3.12 on Windows, not with 3.8 or on macOS
+  - round 1/3: user decisions (fill `monorepo` rows again without `--flat`, no team for a name without Latin letters, count only included rows)
+  - round 2/3: both reviews: a formula after a `;` inside a cell; two missing tests (`evidence` with `--flat`, `org` and `repo` of a kept row)
+  - security: ran
+  - done 2027-01-01: 2 rounds, decisions asked 8, auto 20
   - decided while planning: rows whose repo is no longer discovered stay as they are; only a new row is renamed in a clash with a kept one; `problems()` returns its strings without the `LIST: ` prefix; `write_json` is not needed here
 
 ### [ ] S4. Create the workspace and clone
