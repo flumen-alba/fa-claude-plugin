@@ -2,7 +2,7 @@
 
 A Claude Code marketplace (`flumen-alba`) that contains two plugins:
 
-- `fa-cycle`: the agentic plan cycle (`/fa-cycle:write-plan`, `/fa-cycle:check-plan`, `/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents). Two more skills work across repos: `/fa-cycle:map-dependencies` records what your repos share with each other, and `/fa-cycle:what-can-break` checks what one change can break in the others.
+- `fa-cycle`: the agentic plan cycle (`/fa-cycle:write-plan`, `/fa-cycle:check-plan`, `/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents). Three more skills work across repos: `/fa-cycle:setup-workspace` clones your repos into one workspace, `/fa-cycle:map-dependencies` records what your repos share with each other, and `/fa-cycle:what-can-break` checks what one change can break in the others.
 - `fa-general`: general skills and agents unrelated to the cycle (`/fa-general:redate`, `/fa-general:sounds`), and sounds when Claude finishes or waits for you. For people on call: `/fa-general:oncall-setup`, `/fa-general:oncall-alert-analyze`, `/fa-general:oncall-monitor`, `/fa-general:oncall-handoff` and the agent `fa-general:oncall-investigator`.
 
 Install either or both.
@@ -76,7 +76,9 @@ Blue is a skill, green is an agent (or a stage that uses one), and yellow is
 where you act or decide. The skills call the agents for you. The separate group
 "Standalone: across repos" is not part of the cycle: you start its two skills
 yourself (see [Dependency map](#dependency-map-fa-cycle) and
-[What can break](#what-can-break-fa-cycle)). Not shown are the skills that
+[What can break](#what-can-break-fa-cycle)). Not shown are `setup-workspace`,
+which you run before those two (see
+[Setting up a workspace](#setting-up-a-workspace-fa-cycle)), and the skills that
 hold the cycle's rules: `plan-format`, `decision-policy`, `review-rubric` and
 `commit-conventions`.
 
@@ -603,10 +605,52 @@ does not prove that a change is safe. It can't see:
 - unfinished changes in another repo's worktree: the other repos are read from
   their clones in `repos/`, as they are on disk, so update those first
 
+## Setting up a workspace (fa-cycle)
+
+`/fa-cycle:setup-workspace` builds the [workspace](#workspace-layout-fa-cycle)
+that the dependency map needs: it lists your repos, finds the team that owns each
+one, and clones them into `repos/<team>/<repo>/`. It starts only when you type
+the command:
+
+```
+/fa-cycle:setup-workspace C:/code/shop
+```
+
+It first asks where the repos are, whether you have an older workspace, and which
+Confluence pages say who owns what. Confluence decides the owner first, then the
+older workspace, then Jira, and it asks you about the rest. You can also have all
+repos in one flat list, `repos/monorepo/<repo>/`. Then you correct and approve the
+list, `<root>/repos.csv`, in a spreadsheet, and only after your yes are the repos
+cloned. At the end it lists the work that exists only in the older workspace.
+
+It needs `git`, and depending on your answers:
+
+| For | Tool | Log in with |
+|---|---|---|
+| Azure DevOps | `az` with the `azure-devops` extension | `az login` |
+| GitHub | `gh` | `gh auth login` |
+| Confluence and Jira | an MCP connector, `acli` or the Playwright MCP | the tool's own login; with Playwright, you log in in the browser window |
+
+Azure DevOps Server and GitHub Enterprise Server are not supported.
+
+- **Where the answers are kept.** In `<root>/.fa-setup/answers.json`, next to the
+  other working files. The list of repos is `<root>/repos.csv`.
+- **What a second run does.** It shows the saved answers and asks what has
+  changed, adds new repos to the list, and clones what is missing. Clones that are
+  there stay as they are. In `repos.csv`, your changes to `include`, `project`,
+  `folder` and `url` stay, except that with one flat list every `project` is set
+  to `monorepo`. The other columns are written again, and columns that you add are
+  not kept. Run it again also after a failed clone or a closed session.
+- **What it never does.** It doesn't ask for, show or store a token, write to
+  Confluence or Jira, change the older workspace, clone before you approved the
+  list, or overwrite, move or delete anything of yours.
+
 ## Workspace layout (fa-cycle)
 
 The dependency map covers many repos, so it needs to know where they are.
-`skills/map-dependencies/locate.py` finds them when they are laid out like this:
+`skills/map-dependencies/locate.py` finds them when they are laid out like this.
+[`/fa-cycle:setup-workspace`](#setting-up-a-workspace-fa-cycle) creates all of it,
+or you can do it by hand:
 
 ```
 <root>/
@@ -616,6 +660,8 @@ The dependency map covers many repos, so it needs to know where they are.
   repos/
     platform/repoA/  platform/repoB/
     product-A/repoC/
+  worktrees/                 # optional
+    PROJ-123/repoA/
 ```
 
 - **The marker.** `.fa-workspace` marks the root. Only its presence counts, so an
@@ -633,6 +679,16 @@ The dependency map covers many repos, so it needs to know where they are.
   folders that can't be read.
 - **The map folder** is `knowledge-base/dependency-map/`. It doesn't have to
   exist yet.
+- **Worktrees** for a ticket go in `worktrees/<ticket>/<repo>/`, which is optional.
+  Run this in the repo's clone, with the repo's own default branch in place of
+  `main`:
+
+  ```sh
+  git worktree add -b feat/PROJ-123 <root>/worktrees/PROJ-123/repoA main
+  ```
+
+  `locate.py` ignores this folder, so `/fa-cycle:what-can-break` needs
+  `--name <repo>` there.
 
 Make `knowledge-base/` a git repo of its own that stays on your machine, so that
 you can review changes to the map with `git diff`:
