@@ -1091,3 +1091,15 @@
 - By: auto
 - Cost if wrong: edit one paragraph
 - Date: 2027-01-01
+
+## Phase 1 — add a test of the whole setup
+
+- Class: C3
+- Rule: rule 4 (adds work the plan does not decide; always asked)
+- Basis: none
+- Source: phase review
+- Options: add S6, a test that runs all four scripts on each other's output; don't add it
+- Choice: add S6
+- By: user
+- Cost if wrong: delete one test file
+- Date: 2027-01-01
