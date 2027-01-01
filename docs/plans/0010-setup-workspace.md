@@ -1,7 +1,7 @@
 # 0010 — Set up a multi-repo workspace
 
 - Date: 2026-12-31
-- Status: Not started
+- Status: In progress
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify
 - Branch: `feat/setup-workspace`
@@ -36,7 +36,7 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
 
 ## Phase 1 — Setup skill
 
-### [ ] S1. List the repos of Azure DevOps and GitHub
+### [x] S1. List the repos of Azure DevOps and GitHub
 
 - Value: the list of what exists is the base for everything else.
 - Create `discover.py` with the command `discover.py --out <file> [--ado <org>...] [--gh <owner>...]`. At least one source is required. Organizations and owners must match `[A-Za-z0-9][A-Za-z0-9-]*`; anything else is bad usage.
@@ -68,6 +68,13 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
   - a damaged `--out` file gives exit 2 and is unchanged
 - Notes:
   - refiner: READY 2026-12-31
+  - security: ran
+  - concern: after a timeout on Windows only the command shell of `az.cmd` is stopped; its Python child can go on until it ends by itself
+  - round 1/3: user decisions (older SSH URL form, sorted repos); verify failed on the eval impact-breaks, which S1 does not touch
+  - round 2/3: review asks for a test of a failed write of `--out`
+  - concern: `test_timeout_stops_the_session_children` in `run-plan/test_headless.py` (not part of S1) failed once in the final verify: under load the fake session did not write `child.pid` within its 2-second limit; it passed 5 of 5 times alone
+  - final verify: rerun with no code change, the same commands split into parallel parts; all passed, evals included
+  - done 2027-01-01: 2 rounds, decisions asked 11, auto 7
 
 ### [ ] S2. Read the legacy workspace
 
