@@ -1,7 +1,7 @@
 # 0010 — Set up a multi-repo workspace
 
 - Date: 2026-12-31
-- Status: In progress
+- Status: Done
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify
 - Branch: `feat/setup-workspace`
@@ -183,7 +183,7 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
   - minor: `scaffold.py` `find_clones` silently ignores folders that `find_repos` can't read and clones whose origin can't be read, so a moved repo can be cloned a second time instead of `MOVED:`; print a line for each folder or clone that could not be checked
   - done 2027-01-01: 1 round, decisions asked 3, auto 10
 
-### [ ] S5. The skill and its documentation
+### [x] S5. The skill and its documentation
 
 - Value: one command that leads from the sources to a checked workspace.
 - Create `SKILL.md` with `name: setup-workspace`, `description`, `argument-hint: "[<root>]"` and `disable-model-invocation: true`. Follow the style of `plugins/fa-cycle/skills/map-dependencies/SKILL.md` for running commands (single-quoted absolute paths, `python3` with `python` as the fallback).
@@ -211,3 +211,10 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
   - the README has the new section and the `worktrees/` line, command and limit
 - Notes:
   - refiner: READY 2026-12-31
+  - concern: the skill has not been run end to end; `discover.py`, `git ls-remote` and a clone from a real host have not run, so problems there would only show in a first real setup
+  - concern: reading Confluence is from general knowledge and not tested: `acli` is not installed here, and the example REST address is the Confluence Cloud form, which a self-hosted Confluence doesn't use
+  - security: skipped
+  - round 1/3: review: a corrected `UNMATCHED:` entry loses to the legacy team
+  - concern: in a continued setup, a team that the user typed into `repos.csv` last time can be shown once among the rows where the sources name another team; it is only shown, and the user's value is kept
+  - round 2/3: review: the same problem after a switch from a flat list to team folders
+  - done 2027-01-01: 2 rounds, decisions asked 3, auto 13

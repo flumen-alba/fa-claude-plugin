@@ -899,3 +899,195 @@
 - By: auto
 - Cost if wrong: edit two functions
 - Date: 2027-01-01
+
+## S5 — a repo whose owner nobody knows
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the spec or the code)
+- Basis: none
+- Source: assumption
+- Options: offer a folder such as `unsorted`, or leave the repo out; only leave it out
+- Choice: offer `unsorted` or leave it out; answers get the evidence `asked`
+- By: user
+- Cost if wrong: edit two sentences of the skill
+- Date: 2027-01-01
+
+## S5 — a missing tool
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the spec or the code)
+- Basis: none
+- Source: assumption
+- Options: show the command for the user to run; install the `az` extension after a yes
+- Choice: show the command
+- By: user
+- Cost if wrong: edit one paragraph of the skill
+- Date: 2027-01-01
+
+## S5 — saved answers without a `repos.csv`
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the spec or the code)
+- Basis: none
+- Source: assumption
+- Options: ask everything again with the saved answers as suggestions; ask only what changed
+- Choice: ask again, with suggestions
+- By: user
+- Cost if wrong: edit one sentence of the skill
+- Date: 2027-01-01
+
+## S5 — when the root is checked for overlap
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "never change the legacy workspace" (`.fa-setup/` would be created in it)
+- Source: assumption
+- Options: before anything is created; only in `scaffold.py`
+- Choice: before anything is created
+- By: auto
+- Cost if wrong: edit one list of the skill
+- Date: 2027-01-01
+
+## S5 — the Azure login check
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: convention
+- Source: assumption
+- Options: `az account show`; a call to each organization
+- Choice: `az account show`
+- By: auto
+- Cost if wrong: edit one table row
+- Date: 2027-01-01
+
+## S5 — how `discover.py` and `legacy.py` run
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: code: plugins/fa-cycle/skills/setup-workspace/discover.py:41
+- Source: assumption
+- Options: in the background; in the foreground with a long timeout
+- Choice: in the background
+- By: auto
+- Cost if wrong: edit one paragraph
+- Date: 2027-01-01
+
+## S5 — what a retry of a failed source runs
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: code: plugins/fa-cycle/skills/setup-workspace/discover.py:17
+- Source: assumption
+- Options: only the failed sources; all sources
+- Choice: only the failed sources
+- By: auto
+- Cost if wrong: edit one sentence
+- Date: 2027-01-01
+
+## S5 — when Jira is read
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "Use Jira only for repos that are still without an owner" (known only after the first build)
+- Source: assumption
+- Options: after the first build; before it
+- Choice: after the first build, if the user named ownership pages and the site has Jira
+- By: auto
+- Cost if wrong: move one paragraph
+- Date: 2027-01-01
+
+## S5 — pages that name different teams
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: code: plugins/fa-cycle/skills/setup-workspace/repolist.py:291
+- Source: assumption
+- Options: an entry for each team, so that the conflict shows; let Claude pick one
+- Choice: an entry for each team
+- By: auto
+- Cost if wrong: edit one sentence
+- Date: 2027-01-01
+
+## S5 — how the repos per project are counted
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: an inline Python command; Claude counts; a new script option
+- Choice: an inline Python command
+- By: auto
+- Cost if wrong: edit one command
+- Date: 2027-01-01
+
+## S5 — what the skill says about changed answers in a later run
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: code: plugins/fa-cycle/skills/setup-workspace/repolist.py:315
+- Source: assumption
+- Options: say what a changed answer does not do; say nothing
+- Choice: say it
+- By: auto
+- Cost if wrong: edit one list
+- Date: 2027-01-01
+
+## S5 — a failed `git ls-remote`
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "For a failed source, show the reason and ask whether to try again or go on without it."
+- Source: assumption
+- Options: the user runs it in a terminal and may go on without that organization; stop
+- Choice: try again or go on
+- By: auto
+- Cost if wrong: edit one paragraph
+- Date: 2027-01-01
+
+## S5 — `scaffold.py` when there is nothing to clone
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "Then run `scaffold.py` in the background"
+- Source: assumption
+- Options: run it, which creates missing folders; skip it
+- Choice: run it
+- By: auto
+- Cost if wrong: edit one sentence
+- Date: 2027-01-01
+
+## S5 — how rows filled in this run are told from earlier ones
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "The working files of the skill are in `<root>/.fa-setup/`"; spec: "not one by one"
+- Source: assumption
+- Options: copy `repos.csv` to `.fa-setup/repos-before.csv` before the first build; ask about every row; never correct a row
+- Choice: copy it
+- By: auto
+- Cost if wrong: edit one paragraph of the skill
+- Date: 2027-01-01
+
+## S5 — which `project` cells are emptied after a corrected name
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: code: plugins/fa-cycle/skills/setup-workspace/repolist.py:324
+- Source: assumption
+- Options: every one that this run filled; only those from a lower-ranked source
+- Choice: every one that this run filled, never one of the user's or of an earlier setup
+- By: auto
+- Cost if wrong: edit one sentence
+- Date: 2027-01-01
+
+## S5 — a team in the list that differs from the sources in a later run
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "its rows keep `include`, `folder`, `url` and a `project` that is not empty"; spec: "not one by one"
+- Source: assumption
+- Options: show both when the list is approved and keep the old one; ask per row; take the new one
+- Choice: show both and keep the old one
+- By: auto
+- Cost if wrong: edit one paragraph
+- Date: 2027-01-01
