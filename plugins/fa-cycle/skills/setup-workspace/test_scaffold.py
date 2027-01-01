@@ -3,8 +3,6 @@
 They clone real git repos from a temporary folder, which the git settings put in
 place of https://github.com/acme/, never the network.
 """
-import contextlib
-import io
 import os
 import stat
 import subprocess
@@ -18,36 +16,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import repolist  # noqa: E402
 import scaffold  # noqa: E402
+from helpers_for_tests import git, run_captured, snapshot, write  # noqa: E402
 from locate import locate  # noqa: E402
 
 SCRIPT = os.path.join(HERE, "scaffold.py")
 BASE = "https://github.com/acme/"
 
 
-def git(cwd, *args):
-    return subprocess.run(["git", *args], cwd=cwd, check=True, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE).stdout.decode("utf-8").strip()
-
-
-def write(*parts, text="x\n"):
-    with open(os.path.join(*parts), "w", encoding="utf-8") as f:
-        f.write(text)
-
-
 def read(*parts):
     with open(os.path.join(*parts), encoding="utf-8") as f:
         return f.read()
-
-
-def snapshot(folder):
-    """{path: (size, modification time)} of all files and folders."""
-    found = {}
-    for parent, folders, files in os.walk(folder):
-        for name in folders + files:
-            path = os.path.join(parent, name)
-            info = os.lstat(path)
-            found[path] = (info.st_size, info.st_mtime_ns)
-    return found
 
 
 class Case(unittest.TestCase):
@@ -97,13 +75,7 @@ class Case(unittest.TestCase):
 
     def run_main(self, *options, root=None):
         """(exit code, output lines, error output)"""
-        out, err = io.TextIOWrapper(io.BytesIO(), encoding="utf-8"), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            try:
-                code = scaffold.main([root or self.root, *options])
-            except SystemExit as e:
-                code = e.code
-        return code, out.buffer.getvalue().decode("utf-8").splitlines(), err.getvalue()
+        return run_captured(scaffold.main, [root or self.root, *options])
 
     def assert_run(self, code, lines, *options):
         """Runs it and compares; the repo lines can come in any order."""
@@ -377,8 +349,9 @@ class AlreadyThere(Case):
         self.assertEqual(lines[:5], [
             "BLOCKED: repos/red/file not a folder", "BLOCKED: repos/red/empty not a git repo",
             "BLOCKED: repos/red/other another repo, or one without this origin",
-            "BLOCKED: repos/red/broken another repo, or one without this origin",
-            "BLOCKED: repos/pink/sub pink is not a folder"])
+            lines[3], "BLOCKED: repos/pink/sub pink is not a folder"])
+        self.assertRegex(lines[3], "^BLOCKED: repos/red/broken git can't read it: "
+                                   "fatal: not a git repository")
         self.assertIn("CLONED: repos/red/good2", lines)
         self.assertEqual(lines[-1], "DONE: 1 cloned, 0 existing, 5 blocked, 0 moved, 0 failed")
         after = snapshot(self.path("repos", "red"))
@@ -406,6 +379,60 @@ class AlreadyThere(Case):
             "DONE: 0 cloned, 0 existing, 0 blocked, 1 moved, 0 failed"))
         self.assertTrue(os.path.isdir(self.path("repos", "red", "one")))
         self.assertFalse(os.path.lexists(self.path("repos", "blue")))
+
+    def test_unreadable_places_are_problems(self):
+        self.remote("one")
+        self.write_list("red/one")
+        git(self.temp, "init", "-q", self.path("repos", "blue", "bad"))
+        write(self.path("repos", "blue", "bad", ".git"), "config", text="[bad\n")
+        git(self.temp, "init", "-q", self.path("repos", "blue", "no-origin"))
+        os.mkdir(self.path("repos", "blue", "locked"))
+        scandir = os.scandir
+
+        def deny(path):
+            if str(path).endswith("locked"):
+                raise PermissionError(13, "Permission denied")
+            return scandir(path)
+
+        for options, last in ((("--dry-run",), "DONE: dry run, 1 to clone, 0 existing, 0 blocked, "
+                                               "0 moved"),
+                              ((), "DONE: 1 cloned, 0 existing, 0 blocked, 0 moved, 0 failed")):
+            with self.subTest(options), mock.patch.object(scaffold.os, "scandir", deny):
+                code, lines, err = self.run_main(*options)
+                self.assertEqual((code, lines[-1], err), (0, last, ""))
+                bad, locked = [line for line in lines if line.startswith("PROBLEM:")]
+                self.assertRegex(bad, "^PROBLEM: repos/blue/bad fatal: bad config")
+                self.assertEqual(locked, "PROBLEM: repos/blue/locked can't be read: "
+                                         "Permission denied")
+
+    def assert_one_problem(self, pattern):
+        code, lines, err = self.run_main("--dry-run")
+        self.assertEqual((code, len(lines), err), (0, 3, ""), lines)
+        self.assertRegex(lines[0], pattern)
+        self.assertEqual(lines[1:], [
+            f"WOULD CLONE: repos/red/one {BASE}one",
+            "DONE: dry run, 1 to clone, 0 existing, 0 blocked, 0 moved"])
+
+    def test_broken_git_folder_is_a_problem(self):
+        self.write_list("red/one")
+        git(self.root, "init", "-q")  # git must not answer for this one
+        git(self.root, "remote", "add", "origin", BASE + "one")
+        os.makedirs(self.path("repos", "blue", "one", ".git"))
+        self.assert_one_problem("^PROBLEM: repos/blue/one fatal: not a git repository")
+
+    def test_repo_of_another_owner_is_a_problem(self):
+        self.write_list("red/one")
+        git(self.temp, "init", "-q", self.path("repos", "blue", "one"))
+        git(self.path("repos", "blue", "one"), "remote", "add", "origin", BASE + "one")
+        with mock.patch.dict(os.environ, {"GIT_TEST_ASSUME_DIFFERENT_OWNER": "1"}):
+            self.assert_one_problem("^PROBLEM: repos/blue/one fatal: .*dubious ownership")
+
+    def test_repo_without_an_origin_is_no_problem(self):
+        self.write_list("red/one")
+        git(self.temp, "init", "-q", self.path("repos", "blue", "one"))
+        self.assertEqual(self.run_main("--dry-run"), (0, [
+            f"WOULD CLONE: repos/red/one {BASE}one",
+            "DONE: dry run, 1 to clone, 0 existing, 0 blocked, 0 moved"], ""))
 
     def test_dry_run_in_a_used_root(self):
         self.two_projects()

@@ -7,8 +7,6 @@ sys.path, has a file with that name, and unittest would load that one.
 Each script reads the file that the one before it wrote. az and gh are replaced, and
 the git settings put a temporary folder in place of the URLs, so nothing uses the network.
 """
-import contextlib
-import io
 import os
 import sys
 import unittest
@@ -20,9 +18,10 @@ import discover  # noqa: E402
 import legacy  # noqa: E402
 import repolist  # noqa: E402
 import scaffold  # noqa: E402
+from helpers_for_tests import git, run_captured  # noqa: E402
 from locate import locate  # noqa: E402
 from test_discover import BIN, FakeServices, ado_repo, gh_repo, project  # noqa: E402
-from test_scaffold import Case, git  # noqa: E402
+from test_scaffold import Case  # noqa: E402
 
 ADO_BASE = "https://dev.azure.com/contoso/P/_git/"
 
@@ -67,14 +66,8 @@ class Pipeline(Case):
 
     def run_script(self, script, *argv):
         """The output lines; the script must succeed."""
-        out, err = io.TextIOWrapper(io.BytesIO(), encoding="utf-8"), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            try:
-                code = script.main(list(argv))
-            except SystemExit as e:
-                code = e.code
-        lines = out.buffer.getvalue().decode("utf-8").splitlines()
-        self.assertEqual((code, err.getvalue()), (0, ""), lines)
+        code, lines, err = run_captured(script.main, list(argv))
+        self.assertEqual((code, err), (0, ""), lines)
         return lines
 
     def run_all(self):

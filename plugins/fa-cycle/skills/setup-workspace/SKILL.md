@@ -183,7 +183,7 @@ Exit code 1 means that there are `LIST:` lines, each with a row number as in the
 python3 '<this skill's base directory>/scaffold.py' '<root>' --dry-run
 ```
 
-With exit code 2, show the `WORKSPACE:` or `LIST:` line and solve it with the user first. Exit code 1 means that there are lines to show and explain: `BLOCKED:` (something else is in that place), `MOVED:` (the clone is in another folder) or `WORKSPACE:` (the workspace can't be used yet). Nothing is done about these: the user can solve them now, or go on without those repos.
+With exit code 2, show the `WORKSPACE:` or `LIST:` line and solve it with the user first. Exit code 1 means that there are lines to show and explain: `BLOCKED:` (something else is in that place), `MOVED:` (the clone is in another folder) or `WORKSPACE:` (the workspace can't be used yet). Nothing is done about these: the user can solve them now, or go on without those repos. With any exit code, also show the `PROBLEM:` lines: a folder or repo under `repos/` that could not be read, with the reason. If a repo of the list is in that place, it may be cloned a second time, so the user should look there first.
 
 Last, ask for a clear yes, with the numbers from the `DONE:` line: "I will now download 212 repos into `C:/code/shop`. This can take a long time and a lot of disk space. Shall I start?" Without a yes, stop, and say that running the command again continues from here. If the list changes after the yes, do the check, the dry run and the question again.
 
@@ -210,7 +210,7 @@ Do this also if there is nothing to clone: it creates the folders that are missi
 Report in this order:
 
 1. The `DONE:` line. If there is none, the script was stopped: say so, with its last lines.
-2. Every repo that is not cloned, with its reason: all `FAILED:`, `BLOCKED:` and `MOVED:` lines. Also all `SKIPPED:` and `WORKSPACE:` lines.
+2. Every repo that is not cloned, with its reason: all `FAILED:`, `BLOCKED:` and `MOVED:` lines. Also all `SKIPPED:` and `WORKSPACE:` lines, and the `PROBLEM:` lines of `scaffold.py`: a folder or repo under `repos/` that could not be read, so a repo in that place may have been cloned a second time.
 3. **Work to rescue by hand** from the legacy workspace: all its `WORK:`, `LOCAL ONLY:` and `PROBLEM:` lines. Say what they mean: changes that are not committed, pushed or only stashed; repos that exist only there; repos or folders that could not be checked. The new clones have none of this, so the user should keep the legacy workspace until it is rescued.
 
 Don't shorten these lists: what is left out here is work that gets lost.

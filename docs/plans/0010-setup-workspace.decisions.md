@@ -1175,3 +1175,135 @@
 - By: user
 - Cost if wrong: revert one commit
 - Date: 2027-01-01
+
+## S7 — repos that git can't open at all
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the spec or the code)
+- Basis: none
+- Source: concern
+- Options: print `PROBLEM:` for them too, with one more git call; leave it for later
+- Choice: print `PROBLEM:` for them too
+- By: user
+- Cost if wrong: edit one function and its tests
+- Date: 2027-01-01
+
+## S7 — where the `PROBLEM:` lines are printed
+
+- Class: C3
+- Rule: rule 4 (visible, not decided by the spec or the code)
+- Basis: none
+- Source: assumption
+- Options: before the clones, sorted by path; at the end before `DONE:`
+- Choice: before the clones, sorted by path
+- By: user
+- Cost if wrong: move one loop and edit its test
+- Date: 2027-01-01
+
+## S7 — when the search for clones elsewhere runs
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "when it looks for a repo that is already cloned elsewhere under `repos/`"
+- Source: assumption
+- Options: only if a repo is missing at its target, as before; on every run
+- Choice: only if a repo is missing
+- By: auto
+- Cost if wrong: edit one line
+- Date: 2027-01-01
+
+## S7 — a repo that is both `BLOCKED:` and unreadable
+
+- Class: C2
+- Rule: rule 2 (the basis rules out the alternatives)
+- Basis: spec: "each repo whose origin can't be read (`GitFailed`)"
+- Source: assumption
+- Options: both lines; only `BLOCKED:`
+- Choice: both lines
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01
+
+## S7 — the reason in the `PROBLEM:` line
+
+- Class: C2
+- Rule: rule 3 (wording only)
+- Basis: code: plugins/fa-cycle/skills/setup-workspace/legacy.py:209
+- Source: assumption
+- Options: git's first error line; the same with a prefix
+- Choice: git's first error line
+- By: auto
+- Cost if wrong: edit one string and its test
+- Date: 2027-01-01
+
+## S7 — the names of the shared helpers
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: `replace_file`, `stop_process`, `run_captured`; other names
+- Choice: `replace_file`, `stop_process`, `run_captured`
+- By: auto
+- Cost if wrong: rename three functions
+- Date: 2027-01-01
+
+## S7 — how `run_program` starts programs
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: spec: "also stops the children of the program, as `_kill` in `scaffold.py` does"
+- Source: assumption
+- Options: in their own session; stop only the direct process
+- Choice: in their own session
+- By: auto
+- Cost if wrong: edit one argument
+- Date: 2027-01-01
+
+## S7 — the time limit in the headless test
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: spec: "with a longer `--timeout` than 2 seconds"
+- Source: assumption
+- Options: 15 seconds; 10; 30
+- Choice: 15 seconds
+- By: auto
+- Cost if wrong: edit one number
+- Date: 2027-01-01
+
+## S7 — what the time limit test of `run_program` replaces
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: none
+- Source: assumption
+- Options: `Popen`, with the same checks; `subprocess.run`, which is no longer used
+- Choice: `Popen`, with the same checks
+- By: auto
+- Cost if wrong: edit one test
+- Date: 2027-01-01
+
+## S7 — helpers that are used in one test file only
+
+- Class: C2
+- Rule: rule 3 (not visible)
+- Basis: spec: "the helpers that are repeated"
+- Source: assumption
+- Options: leave them there; move them too
+- Choice: leave them there
+- By: auto
+- Cost if wrong: move two functions
+- Date: 2027-01-01
+
+## S7 — the reason in `BLOCKED:` for a target that git can't open
+
+- Class: C2
+- Rule: rule 3 (wording only)
+- Basis: none
+- Source: assumption
+- Options: "git can't read it: <error>"; the old text, "another repo, or one without this origin"
+- Choice: "git can't read it: <error>"
+- By: auto
+- Cost if wrong: edit one function and its test
+- Date: 2027-01-01

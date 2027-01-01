@@ -2,8 +2,6 @@
 
 No test uses the network, a real az or a real gh.
 """
-import contextlib
-import io
 import json
 import os
 import subprocess
@@ -16,6 +14,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import discover  # noqa: E402
+from helpers_for_tests import run_captured  # noqa: E402
 
 SCRIPT = os.path.join(HERE, "discover.py")
 BIN = os.path.abspath(os.path.join(os.sep, "bin"))
@@ -75,16 +74,10 @@ class Discover(unittest.TestCase):
 
     def run_main(self, services, *argv, missing=()):
         """(exit code, output lines, error output)"""
-        out, err = io.TextIOWrapper(io.BytesIO(), encoding="utf-8"), io.StringIO()
         with mock.patch.object(discover, "run_program", services), \
                 mock.patch.object(discover.shutil, "which", lambda name:
-                                  None if name in missing else os.path.join(BIN, name)), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            try:
-                code = discover.main(["--out", self.out, *argv])
-            except SystemExit as e:
-                code = e.code
-        return code, out.buffer.getvalue().decode("utf-8").splitlines(), err.getvalue()
+                                  None if name in missing else os.path.join(BIN, name)):
+            return run_captured(discover.main, ["--out", self.out, *argv])
 
     def written(self):
         with open(self.out, encoding="utf-8") as f:
@@ -312,13 +305,53 @@ class RunProgram(unittest.TestCase):
                    timeout=1)
         self.assertLess(time.monotonic() - start, 10)
 
+    def check_child_is_stopped(self, expected, interrupt):
+        """interrupt is called with the real wait and the program, once the child runs."""
+        folder = tempfile.TemporaryDirectory(prefix="fa-discover-")
+        self.addCleanup(folder.cleanup)
+        beats = os.path.join(folder.name, "beats")
+        child = ("import sys, time\n"
+                 "with open(sys.argv[1], 'wb', buffering=0) as f:\n"
+                 "    for _ in range(300):\n"
+                 "        f.write(b'x')\n"
+                 "        time.sleep(0.1)\n")
+        program = "import subprocess, sys; subprocess.run([sys.executable, '-c', *sys.argv[1:]])"
+        real, waits = subprocess.Popen.wait, []
+
+        def wait(process, timeout=None):
+            waits.append(timeout)
+            if len(waits) > 1:
+                return real(process, timeout)
+            deadline = time.monotonic() + 60
+            while not (os.path.exists(beats) and os.path.getsize(beats)):
+                self.assertLess(time.monotonic(), deadline, "the child did not start")
+                time.sleep(0.05)
+            return interrupt(real, process, timeout)
+
+        with mock.patch.object(subprocess.Popen, "wait", wait), self.assertRaises(expected):
+            discover.run_program([sys.executable, "-c", program, child, beats], timeout=1)
+        time.sleep(0.5)
+        size = os.path.getsize(beats)
+        time.sleep(1)
+        self.assertEqual(os.path.getsize(beats), size, "the child still runs")
+        self.assertLess(size, 300)  # it did not just end by itself
+
+    def test_timeout_stops_the_child(self):
+        self.check_child_is_stopped(discover.SourceFailed,
+                                    lambda wait, process, timeout: wait(process, timeout))
+
+    def test_ctrl_c_stops_the_child(self):
+        def ctrl_c(*_):
+            raise KeyboardInterrupt
+        self.check_child_is_stopped(KeyboardInterrupt, ctrl_c)
+
     def test_time_limit_and_no_shell(self):
-        with mock.patch.object(discover.subprocess, "run") as run:
-            run.return_value.returncode = 0
+        with mock.patch.object(discover.subprocess, "Popen") as popen:
+            popen.return_value.wait.return_value = 0
             discover.run_program(["az"])
-        self.assertEqual(run.call_args[0], (["az"],))
-        self.assertEqual(run.call_args[1]["timeout"], 300)
-        self.assertNotIn("shell", run.call_args[1])
+        self.assertEqual(popen.call_args[0], (["az"],))
+        popen.return_value.wait.assert_called_once_with(timeout=300)
+        self.assertNotIn("shell", popen.call_args[1])
 
     def test_output_in_the_code_page_of_the_system(self):
         with mock.patch.object(discover.locale, "getpreferredencoding", return_value="cp1252"):

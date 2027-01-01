@@ -1,7 +1,7 @@
 # 0010 — Set up a multi-repo workspace
 
 - Date: 2026-12-31
-- Status: In progress
+- Status: Done
 - Plugin: `fa-cycle` (`plugins/fa-cycle/`)
 - Verify: from .claude/skills/verify
 - Branch: `feat/setup-workspace`
@@ -267,13 +267,13 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
   - S5 concern: reading Confluence is from general knowledge and not tested: `acli` is not installed here, and the example REST address is the Confluence Cloud form, which a self-hosted Confluence doesn't use — dropped here; kept in `0010-setup-workspace.follow-ups.md` (user, 2027-01-01)
   - S5 concern: in a continued setup, a team that the user typed into `repos.csv` last time can be shown once among the rows where the sources name another team; it is only shown, and the user's value is kept — dropped here; kept in `0010-setup-workspace.follow-ups.md` (user, 2027-01-01)
 
-### [ ] S7. Clean up the open findings
+### [x] S7. Clean up the open findings
 
 - Value: the findings set aside during the plan are fixed before it ends
-- `scaffold.py`: when it looks for a repo that is already cloned elsewhere under `repos/`, print `PROBLEM: <path> <reason>` for each folder that `find_repos` can't read and each repo whose origin can't be read (`GitFailed`), with the path relative to the root as in `MOVED:`, also with `--dry-run`. A repo without an origin is no problem. As in `legacy.py`, these lines don't change the exit code or the `DONE:` line. Add the line to the docstring, and to parts 6 and 8 of `SKILL.md`, where it means that a repo in that place may have been cloned a second time.
+- `scaffold.py`: when it looks for a repo that is already cloned elsewhere under `repos/`, print `PROBLEM: <path> <reason>` for each folder that `find_repos` can't read and each repo whose origin can't be read (`GitFailed`), with the path relative to the root as in `MOVED:`, also with `--dry-run`. A repo without an origin is no problem. A repo that git can't open at all (another system user owns it, or its `.git` folder is broken) is a problem, although `git config --get` exits with 1 there as it does without an origin: check it with one more git call when the exit code is 1. The lines come sorted by path, after the `EXISTS:` and `BLOCKED:` lines and before the `MOVED:` lines. As in `legacy.py`, these lines don't change the exit code or the `DONE:` line. Add the line to the docstring, and to parts 6 and 8 of `SKILL.md`, where it means that a repo in that place may have been cloned a second time.
 - `discover.py`: one helper that replaces a file with the given bytes in one move (temporary file, `os.replace`, clean-up); `write_json` and `write_rows` of `repolist.py` both use it. What they write stays the same.
 - `legacy.py` and `scaffold.py`: one implementation of "is this folder inside that one"; `refusal` uses `is_inside`. The refused roots and the messages stay the same.
-- `discover.py`: after a timeout, `run_program` also stops the children of the program, as `_kill` in `scaffold.py` does. Both scripts use one helper, which is in `discover.py`. Correct the comment in `run_program` that says only the command shell is stopped.
+- `discover.py`: after a timeout, `run_program` also stops the children of the program, as `_kill` in `scaffold.py` does. It stops them on any other exception too, such as Ctrl+C. Both scripts use one helper, which is in `discover.py`. Correct the comment in `run_program` that says only the command shell is stopped.
 - Test files of `setup-workspace`: put the helpers that are repeated (`git`, `write`, `snapshot`, and the part of `run_main` that captures the output) in one helper module, whose name doesn't start with `test_`, so that unittest doesn't load it as a test.
 - `test_timeout_stops_the_session_children` in `run-plan/test_headless.py`: give the fake session enough time to write `child.pid` on a busy computer, with a longer `--timeout` than 2 seconds. It still has to show that the child is stopped after the timeout.
 - Depends on: none
@@ -281,9 +281,14 @@ It is an exception to the feature pause in plan 0007 (user, 2026-12-31).
 - Run: `sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/setup-workspace && sh plugins/fa-cycle/hooks/py.sh -m unittest discover -s plugins/fa-cycle/skills/run-plan -p test_headless.py`
 - Expected: all tests pass
 - Accept when:
-  - a test shows the `PROBLEM:` line for a repo under `repos/` whose origin can't be read, and that the exit code is 0 if nothing else is wrong
+  - a test shows the `PROBLEM:` line for a repo under `repos/` whose origin can't be read, and that the exit code is 0 if nothing else is wrong; tests show it also for a repo with a broken `.git` folder and for one that another system user owns (`GIT_TEST_ASSUME_DIFFERENT_OWNER=1`), and not for a repo without an origin
   - a test shows that a child process of a program that ran into the time limit of `run_program` is stopped
   - the temporary-file code, the folder check, the code that stops a process with its children, and the repeated test helpers each exist once in `setup-workspace`
   - no existing test case is removed or made weaker, and all tests of `setup-workspace` and `test_headless.py` pass
 - Notes:
   - from cleanup 2027-01-01
+  - refiner: READY 2027-01-01
+  - concern: the macOS branch of `stop_process` (`killpg`) was moved unchanged and not run; the new child tests cover it when they run on a Mac
+  - round 1/3: user decision (warn also about repos that git can't open)
+  - security: ran
+  - done 2027-01-01: 1 round, decisions asked 2, auto 9

@@ -47,13 +47,12 @@ import json
 import os
 import re
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "map-dependencies"))
 from depmap import CONTROL, emit  # noqa: E402
-from discover import load_repos, repo_key, strip_user  # noqa: E402
+from discover import load_repos, replace_file, repo_key, strip_user  # noqa: E402
 
 COLUMNS = ("include", "project", "folder", "org", "repo", "url", "source", "evidence",
            "conflict")
@@ -143,20 +142,11 @@ def load_rows(path):
 
 
 def write_rows(path, rows):
-    """Replace the file in one move, so a crash never leaves half a file."""
     text = io.StringIO(newline="")
     writer = csv.writer(text, lineterminator="\r\n")
     writer.writerow(COLUMNS)
     writer.writerows([_write_cell(row[c]) for c in COLUMNS] for row in rows)
-    folder, name = os.path.split(os.path.abspath(path))
-    handle, tmp = tempfile.mkstemp(prefix=name + ".", suffix=".tmp", dir=folder)
-    try:
-        with os.fdopen(handle, "wb") as f:
-            f.write(text.getvalue().encode("utf-8-sig", "replace"))
-        os.replace(tmp, path)
-    except BaseException:
-        os.remove(tmp)
-        raise
+    replace_file(path, text.getvalue().encode("utf-8-sig", "replace"))
 
 
 # --- check ---

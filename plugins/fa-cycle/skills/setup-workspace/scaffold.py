@@ -22,6 +22,10 @@ Prints one line per repo; targets and old paths are relative to the root:
     MOVED: <old path> <target>      the clone is in another folder; move it yourself
     FAILED: <target> <error>
 
+and one for each folder or repo under repos/ that can't be read when it looks for
+a clone in another folder; a repo in that place may be cloned a second time:
+    PROBLEM: <path> <reason>        doesn't change the exit code
+
 Then, from locate.py, and the totals:
     SKIPPED: <path> <reason>
     WORKSPACE: <problem>
@@ -37,7 +41,6 @@ import collections
 import concurrent.futures
 import os
 import shutil
-import signal
 import stat
 import subprocess
 import sys
@@ -49,9 +52,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "map-dependencies"))
 from depmap import emit  # noqa: E402
-from discover import SourceFailed, find_program, repo_key, strip_user  # noqa: E402
-from legacy import (ANY_USER_INFO, REPO_VARIABLES, GitFailed, find_repos, run_git,  # noqa: E402
-                    shown)
+from discover import (SourceFailed, find_program, repo_key, stop_process,  # noqa: E402
+                      strip_user)
+from legacy import (ANY_USER_INFO, REPO_VARIABLES, GitFailed, find_repos, is_inside,  # noqa: E402
+                    run_git, shown)
 from locate import MARKER, WorkspaceError, find_root, locate  # noqa: E402
 from repolist import load_rows, problems  # noqa: E402
 
@@ -74,16 +78,6 @@ class CloneFailed(Exception):
 
 # --- the root ---
 
-def _above(folder):
-    """The stat of the folder and of every folder above it."""
-    folder = os.path.realpath(folder)
-    found = [os.stat(folder)]
-    while os.path.dirname(folder) != folder:
-        folder = os.path.dirname(folder)
-        found.append(os.stat(folder))
-    return found
-
-
 def refusal(root, legacy):
     """Why the root can't be used, or None. The root is a real path."""
     parent = os.path.dirname(root)
@@ -92,10 +86,9 @@ def refusal(root, legacy):
         return f"{shown(root)} is inside another workspace: {shown(outer)}"
     if legacy is None:
         return None
-    above_root, above_legacy = _above(root), _above(legacy)
-    if any(os.path.samestat(above_legacy[0], folder) for folder in above_root):
+    if is_inside(root, legacy):
         return f"{shown(root)} is the legacy folder or inside it: {shown(legacy)}"
-    if any(os.path.samestat(above_root[0], folder) for folder in above_legacy):
+    if is_inside(legacy, root):
         return f"{shown(root)} contains the legacy folder: {shown(legacy)}"
     return None
 
@@ -120,25 +113,6 @@ def _error_line(text, code):
     line = next((line for line in lines if line.startswith(("fatal:", "error:"))),
                 lines[-1] if lines else f"exit code {code}")
     return ANY_USER_INFO.sub("://", line)
-
-
-def _kill(process):
-    """Stop the process and its children, which would go on writing to the clone."""
-    if os.name == "nt":
-        taskkill = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32",
-                                "taskkill.exe")
-        try:
-            subprocess.run([taskkill, "/T", "/F", "/PID", str(process.pid)],
-                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL)
-        except OSError:
-            pass
-    else:
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            pass
-    process.kill()
 
 
 class Runner:
@@ -176,7 +150,7 @@ class Runner:
                 raise CloneFailed(f"timed out after {CLONE_TIMEOUT} seconds") from None
             finally:
                 if process.poll() is None:
-                    _kill(process)
+                    stop_process(process)
                     process.wait()
                 with self._lock:
                     self._running.discard(process)
@@ -189,7 +163,7 @@ class Runner:
             self._stopped = True
             running = list(self._running)
         for process in running:
-            _kill(process)
+            stop_process(process)
 
 
 # --- clone ---
@@ -280,15 +254,23 @@ def clone_all(git, root, repos, jobs):
 
 # --- what is there already ---
 
+def _below(root, path):
+    """The path as it is printed, relative to the root."""
+    return shown(os.path.relpath(path, root))
+
+
 def read_key(git, folder):
     """The repo_key of origin, or None; GitFailed if it can't be read."""
     try:
         # "remote get-url" would apply insteadOf.
         url = run_git(git, folder, "config", "--get", "remote.origin.url")
     except GitFailed as e:
-        if e.code == 1:
-            return None
-        raise
+        if e.code != 1:
+            raise
+        # Git says the same of a repo that it can't open, because it is broken or
+        # another user owns it; this call fails then.
+        run_git(git, folder, "rev-parse", "--git-dir")
+        return None
     return repo_key(url.decode("utf-8", "replace"))
 
 
@@ -311,24 +293,30 @@ def blocked_by(git, root, repo):
 
 
 def find_clones(git, root, pool):
-    """{repo_key: path} of the repos below repos/."""
+    """{repo_key: path} of the repos below repos/; prints what can't be read there."""
     top = os.path.join(root, "repos")
     if not os.path.isdir(top):
         return {}
-    paths = [path for path in find_repos(top)[0] if path != top]
+    found, unreadable = find_repos(top)
+    paths = [path for path in found if path != top]
     # A worktree has a .git file; the clone it belongs to is the one to report.
     paths.sort(key=lambda path: not os.path.isdir(os.path.join(path, ".git")))
 
     def key_of(path):
+        """(repo_key or None, why origin can't be read or None)"""
         try:
-            return read_key(git, path)
-        except GitFailed:
-            return None
+            return read_key(git, path), None
+        except GitFailed as e:
+            return None, str(e)
 
     clones = {}
-    for path, key in zip(paths, pool.map(key_of, paths)):
-        if key:
+    for path, (key, reason) in zip(paths, pool.map(key_of, paths)):
+        if reason is not None:
+            unreadable.append((path, reason))
+        elif key:
             clones.setdefault(key, path)
+    for path, reason in sorted(unreadable):
+        emit(f"PROBLEM: {_below(root, path)} {reason}")
     return clones
 
 
@@ -352,7 +340,7 @@ def sort_out(git, root, repos, jobs):
     for repo in missing:
         if repo.key in clones:
             moved += 1
-            emit(f"MOVED: {shown(os.path.relpath(clones[repo.key], root))} {repo.target}")
+            emit(f"MOVED: {_below(root, clones[repo.key])} {repo.target}")
         else:
             to_clone.append(repo)
     return to_clone, existing, blocked, moved

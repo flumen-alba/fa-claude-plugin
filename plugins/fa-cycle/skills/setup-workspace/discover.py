@@ -30,6 +30,7 @@ import locale
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -105,9 +106,8 @@ def repo_key(url):
     return "/".join(names)
 
 
-def write_json(path, data):
+def replace_file(path, content):
     """Replace the file in one move, so a crash never leaves half a file."""
-    content = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8", "replace")
     folder, name = os.path.split(os.path.abspath(path))
     handle, tmp = tempfile.mkstemp(prefix=name + ".", suffix=".tmp", dir=folder)
     try:
@@ -119,6 +119,11 @@ def write_json(path, data):
         raise
 
 
+def write_json(path, data):
+    text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    replace_file(path, text.encode("utf-8", "replace"))
+
+
 def find_program(name):
     path = shutil.which(name)
     # On Windows, which also looks in the current folder, and that result is relative.
@@ -127,18 +132,48 @@ def find_program(name):
     return path
 
 
+def stop_process(process):
+    """Stop the process and its children, which would go on working without it.
+
+    It must have been started with start_new_session=True.
+    """
+    if os.name == "nt":
+        taskkill = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32",
+                                "taskkill.exe")
+        try:
+            subprocess.run([taskkill, "/T", "/F", "/PID", str(process.pid)],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    process.kill()
+
+
 def run_program(command, timeout=TIMEOUT):
     """The output, as bytes; SourceFailed if the program fails."""
-    # Files, not pipes: az is a .cmd file on Windows, and after a timeout only the
-    # command shell is stopped. Its child would keep a pipe open, and we would wait.
+    # Files, not pipes: a child that outlives the program would keep a pipe open, and
+    # we would wait for it.
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         try:
-            code = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
-                                  timeout=timeout).returncode
-        except subprocess.TimeoutExpired:
-            raise SourceFailed(f"timed out after {timeout} seconds") from None
+            # Its own session, so that its children can be stopped too: az is a .cmd file
+            # on Windows, which starts the real program.
+            process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out,
+                                       stderr=err, start_new_session=True)
         except (OSError, ValueError) as e:  # ValueError: a null character in an argument
             raise SourceFailed(f"can't be started: {e}") from None
+        try:
+            code = process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise SourceFailed(f"timed out after {timeout} seconds") from None
+        finally:  # also after Ctrl+C
+            if process.poll() is None:
+                stop_process(process)
+                process.wait()
         if code != 0:
             err.seek(0)
             lines = _decode(err.read()).splitlines()
