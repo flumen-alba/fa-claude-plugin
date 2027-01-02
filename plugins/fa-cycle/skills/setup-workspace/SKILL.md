@@ -218,10 +218,6 @@ Don't shorten these lists: what is left out here is work that gets lost.
 Then say:
 
 - Running `/fa-cycle:setup-workspace <root>` again continues: it clones what is missing and leaves the rest as it is.
-- To work on a ticket, add a worktree, which is a second folder of a repo with its own branch. Run this in the repo's clone, with the repo's own default branch in place of `main`:
-
-  ```
-  git worktree add -b feat/PROJ-123 '<root>/worktrees/PROJ-123/<repo>' main
-  ```
+- To work on a ticket, run `/fa-cycle:worktree-create-for-ticket PROJ-123 <repo>` in the workspace. It adds a worktree, which is a second folder of a repo with its own branch.
 
 - The next step is `/fa-cycle:map-dependencies`, which records what the repos share. Start Claude Code in `<root>` for it, so that it can read all the clones.
