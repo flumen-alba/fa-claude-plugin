@@ -56,8 +56,11 @@ class FakeServices:
             if isinstance(projects, Exception):
                 raise projects
             if args[:3] == ["devops", "project", "list"]:
-                skip, top = int(option("--skip")), int(option("--top"))
-                result = {"value": [p for p, _ in projects[skip:skip + top]]}
+                # Like some organizations, this ignores --skip.
+                start = int(option("--continuation-token")) if "--continuation-token" in args else 0
+                end = start + int(option("--top"))
+                result = {"continuationToken": str(end) if end < len(projects) else None,
+                          "value": [p for p, _ in projects[start:end]]}
             else:
                 result = next(r for p, r in projects if p["id"] == option("--project"))
         if isinstance(result, Exception):
@@ -86,25 +89,45 @@ class Discover(unittest.TestCase):
     def names(self):
         return [(r["source"], r["name"]) for r in self.written()["repos"]]
 
-    def test_two_project_pages(self):
-        projects = [(project(n), [ado_repo("acme", f"r{n}")]) for n in range(101)]
-        services = FakeServices({"acme": projects})
-        code, lines, _ = self.run_main(services, "--ado", "acme")
-        self.assertEqual((code, lines), (0, ["SOURCE: ado:acme 101 repos"]))
-        self.assertEqual(self.names(), sorted(("ado:acme", f"r{n}") for n in range(101)))
-        listing = [c for c in services.calls if "devops" in c]
-        self.assertEqual([c[c.index("--skip") + 1] for c in listing], ["0", "100", "200"])
+    def test_project_pages(self):
+        for count, tokens in ((7, [None]), (100, [None]), (101, [None, "100"]),
+                              (201, [None, "100", "200"])):
+            with self.subTest(count=count):
+                projects = [(project(n), [ado_repo("acme", f"r{n}")]) for n in range(count)]
+                services = FakeServices({"acme": projects})
+                code, lines, _ = self.run_main(services, "--ado", "acme")
+                self.assertEqual((code, lines), (0, [f"SOURCE: ado:acme {count} repos"]))
+                self.assertEqual(self.names(),
+                                 sorted(("ado:acme", f"r{n}") for n in range(count)))
+                listing = [c for c in services.calls if "devops" in c]
+                self.assertEqual([c[c.index("--continuation-token") + 1]
+                                  if "--continuation-token" in c else None
+                                  for c in listing], tokens)
+
+    def test_bad_page_tokens(self):
+        for token, calls, reason in (
+                ("100", 2, "az sent the same page of projects again"),
+                ("1&calc", 1, "az printed unexpected data"),
+                ("--debug", 1, "az printed unexpected data"),
+                (100, 1, "az printed unexpected data")):
+            with self.subTest(token=token):
+                page = json.dumps({"continuationToken": token, "value": [project(1)]})
+                # Ends the test, instead of a hang, if the paging doesn't stop.
+                services = mock.Mock(side_effect=[page.encode("utf-8")] * 3)
+                code, lines, _ = self.run_main(services, "--ado", "acme")
+                self.assertEqual((code, lines), (1, [f"FAILED: ado:acme {reason}"]))
+                self.assertEqual(services.call_count, calls)
 
     def test_commands(self):
         services = FakeServices({"acme": [(project(1), [])]}, {"me": []})
         self.run_main(services, "--ado", "acme", "--gh", "me")
-        for call in services.calls[:3]:
+        for call in services.calls[:2]:
             self.assertEqual(call[0], os.path.join(BIN, "az"))
             self.assertEqual(call[call.index("--detect") + 1], "false")
             self.assertIn("--only-show-errors", call)
             self.assertEqual(call[call.index("-o") + 1], "json")
             self.assertEqual(call[call.index("--org") + 1], "https://dev.azure.com/acme")
-        self.assertEqual(services.calls[3:], [[
+        self.assertEqual(services.calls[2:], [[
             os.path.join(BIN, "gh"), "repo", "list", "me", "--limit", "10000",
             "--json", "name,url,sshUrl,isArchived,isEmpty"]])
 
