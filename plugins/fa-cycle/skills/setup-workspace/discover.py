@@ -45,6 +45,7 @@ ADO_PAGE = 100
 GH_LIMIT = 10000
 ORG_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*")
 PROJECT_ID = re.compile(r"[0-9A-Fa-f-]+")
+PAGE_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9+/=_.-]*")
 TEXT_FIELDS = ("source", "org", "project", "name", "url", "ssh_url")
 FLAG_FIELDS = ("archived", "empty")
 
@@ -191,18 +192,23 @@ def _decode(data):
         return data.decode(locale.getpreferredencoding(False), "replace")
 
 
-def _read_list(program, *args, key=None):
-    """The list of objects that the program prints as JSON, or that is under key there."""
+def _read_json(program, *args):
     output = run_program([find_program(program), *args])
     try:
-        found = json.loads(_decode(output))
+        return json.loads(_decode(output))
     except (ValueError, RecursionError):
         raise SourceFailed(f"{program} printed no valid JSON") from None
-    if key and isinstance(found, dict):
-        found = found.get(key)
+
+
+def _object_list(program, found):
     if not isinstance(found, list) or not all(isinstance(item, dict) for item in found):
         raise SourceFailed(f"{program} printed unexpected data")
     return found
+
+
+def _read_list(program, *args):
+    """The list of objects that the program prints as JSON."""
+    return _object_list(program, _read_json(program, *args))
 
 
 def _is_repo(value):
@@ -218,20 +224,37 @@ def _checked(program, repos):
     return repos
 
 
+def _read_projects(url, options):
+    """All projects of the organization.
+
+    Paged by continuation token: some organizations ignore --skip and send the
+    first page each time.
+    """
+    projects, seen, more = [], set(), ()
+    while True:
+        page = _read_json("az", "devops", "project", "list", "--org", url,
+                          "--top", str(ADO_PAGE), *more, *options)
+        token = None
+        if isinstance(page, dict):
+            page, token = page.get("value"), page.get("continuationToken")
+        projects += _object_list("az", page)
+        if token is None or token == "":
+            return projects
+        # Like a project's id, the token goes through the command shell on Windows.
+        if not isinstance(token, str) or not PAGE_TOKEN.fullmatch(token):
+            raise SourceFailed("az printed unexpected data")
+        if token in seen:
+            raise SourceFailed("az sent the same page of projects again")
+        seen.add(token)
+        more = ("--continuation-token", token)
+
+
 def read_ado(org):
     """The repos of an Azure DevOps organization."""
     url = f"https://dev.azure.com/{org}"
     options = ("--detect", "false", "--only-show-errors", "-o", "json")
-    projects, skip = [], 0
-    while True:
-        page = _read_list("az", "devops", "project", "list", "--org", url, "--top", str(ADO_PAGE),
-                          "--skip", str(skip), *options, key="value")
-        if not page:
-            break
-        projects += page
-        skip += ADO_PAGE
     repos = []
-    for project in projects:
+    for project in _read_projects(url, options):
         # The id goes through the command shell on Windows, so it must be one.
         project_id = project.get("id")
         if not isinstance(project_id, str) or not PROJECT_ID.fullmatch(project_id):
