@@ -2,7 +2,7 @@
 
 A Claude Code marketplace (`flumen-alba`) that contains two plugins:
 
-- `fa-cycle`: the agentic plan cycle (`/fa-cycle:write-plan`, `/fa-cycle:check-plan`, `/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents). Three more skills work across repos: `/fa-cycle:setup-workspace` clones your repos into one workspace, `/fa-cycle:map-dependencies` records what your repos share with each other, and `/fa-cycle:what-can-break` checks what one change can break in the others.
+- `fa-cycle`: the agentic plan cycle (`/fa-cycle:write-plan`, `/fa-cycle:check-plan`, `/fa-cycle:run-plan`, plan-refiner, explorer, developer, reviewer, security-reviewer and phase-reviewer agents). Four more skills work across repos: `/fa-cycle:setup-workspace` clones your repos into one workspace, `/fa-cycle:worktree-create-for-ticket` prepares git worktrees there for a Jira ticket, `/fa-cycle:map-dependencies` records what your repos share with each other, and `/fa-cycle:what-can-break` checks what one change can break in the others.
 - `fa-general`: general skills and agents unrelated to the cycle (`/fa-general:redate`, `/fa-general:sounds`), and sounds when Claude finishes or waits for you. For people on call: `/fa-general:oncall-setup`, `/fa-general:oncall-alert-analyze`, `/fa-general:oncall-monitor`, `/fa-general:oncall-handoff` and the agent `fa-general:oncall-investigator`.
 
 Install either or both.
@@ -70,7 +70,7 @@ plugins/fa-cycle/templates/verify/          # template for a project's verify sk
 
 ## The cycle at a glance (fa-cycle)
 
-<!-- docs checked: fa-cycle 0.6.1 -->
+<!-- docs checked: fa-cycle 0.7.0 -->
 
 Blue is a skill, green is an agent (or a stage that uses one), and yellow is
 where you act or decide. The skills call the agents for you. The separate group
@@ -78,7 +78,9 @@ where you act or decide. The skills call the agents for you. The separate group
 yourself (see [Dependency map](#dependency-map-fa-cycle) and
 [What can break](#what-can-break-fa-cycle)). Not shown are `setup-workspace`,
 which you run before those two (see
-[Setting up a workspace](#setting-up-a-workspace-fa-cycle)), and the skills that
+[Setting up a workspace](#setting-up-a-workspace-fa-cycle)),
+`worktree-create-for-ticket`, which prepares the folders for a ticket (see
+[Worktrees for a ticket](#worktrees-for-a-ticket-fa-cycle)), and the skills that
 hold the cycle's rules: `plan-format`, `decision-policy`, `review-rubric` and
 `commit-conventions`.
 
@@ -645,6 +647,37 @@ Azure DevOps Server and GitHub Enterprise Server are not supported.
   Confluence or Jira, change the older workspace, clone before you approved the
   list, or overwrite, move or delete anything of yours.
 
+## Worktrees for a ticket (fa-cycle)
+
+`/fa-cycle:worktree-create-for-ticket` prepares the folders to start or continue
+work on a Jira ticket: a git worktree per repo, in
+`<root>/worktrees/<ticket>/<repo>/`. Run it anywhere in the
+[workspace](#workspace-layout-fa-cycle):
+
+```
+/fa-cycle:worktree-create-for-ticket PROJ-123 my-repo-1 my-repo-2
+/fa-cycle:worktree-create-for-ticket PROJ-123
+```
+
+Without repos it continues with those that already have a worktree for the
+ticket. If two teams have a repo of the same name, write `<team>/<repo>`.
+
+For each repo it fetches, then does the first of these that applies:
+
+1. The worktree exists: it is used as it is.
+2. A local or remote branch has the ticket's key in its name: that branch gets a
+   worktree. If there are several, you choose.
+3. Otherwise you confirm a name, and a new branch starts from the remote's
+   current default branch.
+
+A table at the end shows each repo's branch, path, uncommitted changes and
+distance from the default branch. A repo that fails doesn't stop the others.
+
+The ticket's summary and type come from `acli`, which only reads; log in with
+`acli jira auth login`. Without it, the skill still works. It never changes the
+checkout of a clone in `repos/`, forces anything, or removes a worktree. Files
+that git ignores, such as `.env` and `node_modules`, are not in a new worktree.
+
 ## Workspace layout (fa-cycle)
 
 The dependency map covers many repos, so it needs to know where they are.
@@ -680,14 +713,8 @@ or you can do it by hand:
 - **The map folder** is `knowledge-base/dependency-map/`. It doesn't have to
   exist yet.
 - **Worktrees** for a ticket go in `worktrees/<ticket>/<repo>/`, which is optional.
-  Run this in the repo's clone, with the repo's own default branch in place of
-  `main`:
-
-  ```sh
-  git worktree add -b feat/PROJ-123 <root>/worktrees/PROJ-123/repoA main
-  ```
-
-  `locate.py` ignores this folder, so `/fa-cycle:what-can-break` needs
+  [`/fa-cycle:worktree-create-for-ticket`](#worktrees-for-a-ticket-fa-cycle) adds
+  them. `locate.py` ignores this folder, so `/fa-cycle:what-can-break` needs
   `--name <repo>` there.
 
 Make `knowledge-base/` a git repo of its own that stays on your machine, so that
